@@ -42,14 +42,32 @@ export function LocalReviewWorkspace({onExit}:{onExit:()=>void}) {
     void perform(async current=>{
       const next=reviewClient(credential);
       const list=await next.projects();
-      if(current()){client.current=next;setProjects(list);setConnected(true);}
+      const saved=await next.selection();
+      if(!current())return;
+      let restoredSessions:Row[]=[];
+      let restoredSession:SavedSession|null=null;
+      if(saved.project_id!==null){
+        if(!list.some(item=>item.id===saved.project_id))throw new Error("Invalid saved project");
+        restoredSessions=await next.sessions(saved.project_id);
+        if(saved.session_id!==null){
+          if(!restoredSessions.some(item=>item.id===saved.session_id))throw new Error("Invalid saved session");
+          restoredSession=await next.session(saved.project_id,saved.session_id);
+        }
+      }
+      if(current()){
+        client.current=next;setProjects(list);setProject(saved.project_id);
+        setSessions(restoredSessions);setSession(restoredSession);setConnected(true);
+      }
     });
   }
   function selectProject(id:string){
     if(active.current)return;
     setProject(id);setSession(null);setSessions([]);setNote("");
     void perform(async current=>{
-      const list=await client.current!.sessions(id);
+      const connection=client.current!;
+      const list=await connection.sessions(id);
+      if(!current())return;
+      await connection.saveSelection(id,null);
       if(current())setSessions(list);
     });
   }
@@ -57,7 +75,10 @@ export function LocalReviewWorkspace({onExit}:{onExit:()=>void}) {
     if(!project||active.current)return;
     setSession(null);setNote("");
     void perform(async current=>{
-      const next=await client.current!.session(project,id);
+      const connection=client.current!;
+      const next=await connection.session(project,id);
+      if(!current())return;
+      await connection.saveSelection(project,id);
       if(current())setSession(next);
     });
   }
@@ -89,6 +110,13 @@ export function LocalReviewWorkspace({onExit}:{onExit:()=>void}) {
       if(current())setSession(next);
     });
   }
+  function clearSelection(){
+    if(active.current)return;
+    void perform(async current=>{
+      await client.current!.saveSelection(null,null);
+      if(current()){setProject(null);setSession(null);setSessions([]);setNote("");setTitle("");}
+    });
+  }
   function reload(){
     void perform(async current=>{
       const connection=client.current!;
@@ -113,6 +141,7 @@ export function LocalReviewWorkspace({onExit}:{onExit:()=>void}) {
         <button type="button" className="clear-button" disabled={busy||!/^[a-f0-9]{64}$/.test(token)} onClick={connect}>Connect to local review service</button>
         <p className="text-xs text-muted">Use the dedicated review credential, not the engine token. No browser storage.</p></>:<>
         <button type="button" className="clear-button" disabled={busy} onClick={reload}>Reload records</button>
+        <button type="button" className="clear-button" disabled={busy} onClick={clearSelection}>Clear saved selection</button>
         <label className="text-xs">New project<input className={inputClass} value={name} maxLength={160} disabled={busy} onChange={e=>setName(e.target.value)}/></label>
         <button type="button" className="clear-button" disabled={busy||!name.trim()} onClick={createProject}>Create project</button>
         {projects.map(item=><button key={item.id} type="button" disabled={busy} aria-pressed={item.id===project} className={cn(sidebarNavRowClassName(),item.id===project?SIDEBAR_ROW_INTERACTIVE_CLASS.active:SIDEBAR_ROW_INTERACTIVE_CLASS.idle)} onClick={()=>selectProject(item.id)}><Folder size={16} aria-hidden/><span className="truncate">{item.label}</span></button>)}
