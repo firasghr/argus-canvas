@@ -172,6 +172,7 @@ function Workspace() {
     }
   }
   const activeSession = selectSession(archive, projectId, sessionId);
+  const archiveMode = archive !== null || historyLoading || !!historyError;
   async function importFile(file: File) {
     const ticket = ++generation.current;
     setSnapshot(null);
@@ -247,7 +248,7 @@ function Workspace() {
           <div className="header-modes"><span className="state-label">OFFLINE</span><BrandBadge className="mode-badge">READ ONLY</BrandBadge></div>
         </header>
         <Divider />
-        {selected === "Chat" ? <ConversationWorkspace key={archive ? projectId + ":" + sessionId : "sample"} snapshot={archive ? null : snapshot} source={archive ? null : source} onLoadSample={loadDemo} archiveOpen={archive !== null || historyLoading || !!historyError} savedSession={activeSession} /> : <section className="page">
+        {selected === "Chat" ? <ConversationWorkspace key={archiveMode ? projectId + ":" + sessionId : "sample"} snapshot={archiveMode ? null : snapshot} source={archiveMode ? null : source} onLoadSample={loadDemo} archiveOpen={archiveMode} savedSession={activeSession} /> : <section className="page">
           <Typography.H1>{selected}</Typography.H1>
           <Typography.Paragraph className="muted">{section.detail}</Typography.Paragraph>
           <div className="import-controls">
