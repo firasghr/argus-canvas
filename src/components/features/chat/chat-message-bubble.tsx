@@ -10,8 +10,13 @@ interface ChatMessageBubbleProps extends ComponentPropsWithoutRef<"article"> {
 
 /** Shared presentation extracted from ChatMessage; no runtime or data imports. */
 export function ChatMessageBubble({
-  source, hasBubbleChildren = false, isFromPlanningAgent = false,
-  pendingStatus, className, children, ...props
+  source,
+  hasBubbleChildren = false,
+  isFromPlanningAgent = false,
+  pendingStatus,
+  className,
+  children,
+  ...props
 }: ChatMessageBubbleProps) {
   return (
     <article
@@ -23,9 +28,9 @@ export function ChatMessageBubble({
         hasBubbleChildren && "gap-2",
         source === "user" &&
           "mt-6 bg-tertiary scroll-fade-tertiary self-end px-4 py-2.5",
-        type === "agent" && "mt-6 w-full max-w-full bg-transparent",
+        source === "agent" && "mt-6 w-full max-w-full bg-transparent",
         isFromPlanningAgent &&
-          type === "agent" &&
+          source === "agent" &&
           "border border-[#597ff4] bg-tertiary scroll-fade-tertiary p-4 mt-2",
         pendingStatus === "error" && "border border-status-error/40",
         className,

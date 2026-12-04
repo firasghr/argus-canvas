@@ -24,7 +24,7 @@ const sample = [
   { source: "agent", message: "No. A stored SHA-256 value is provenance metadata. Verification requires checking the underlying artifact and its origin. This offline preview does not attest either." },
 ] as const;
 
-export function ConversationWorkspace({snapshot, source}: { snapshot: Snapshot | null; source: "demo" | "import" | null }) {
+export function ConversationWorkspace({snapshot, source, onLoadSample}: { snapshot: Snapshot | null; source: "demo" | "import" | null; onLoadSample: () => void }) {
   const [tab, setTab] = useState<Tab>("activity");
   const [panelOpen, setPanelOpen] = useState(true);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -76,8 +76,9 @@ export function ConversationWorkspace({snapshot, source}: { snapshot: Snapshot |
             <TabContentArea>
               <TabContainer label={chosen.label}>
                 <div className="argus-context-content p-4 overflow-y-auto text-sm">
+                  {!snapshot && <button type="button" className="clear-button mb-3" onClick={onLoadSample}>Load sample records</button>}
                   <Typography.H3>{chosen.label}</Typography.H3>
-                  <p className="text-muted mt-3">{source === "demo" ? "Fabricated sample records (not actual results)." : source === "import" ? "Imported snapshot metadata; not linked to the sample conversation." : "No local snapshot loaded. Import a file or load the sample in Records."}</p>
+                  <p className="text-muted mt-3">{source === "demo" ? "Fabricated sample records (not actual results)." : source === "import" ? "Imported snapshot metadata; not linked to the sample conversation." : "No local snapshot loaded. Import a file in Records or load fabricated sample records here."}</p>
                   {snapshot && tab === "activity" && <ol className="review-timeline mt-4">{snapshot.events.slice().sort((a,b)=>a.sequence-b.sequence).map(event=><li key={event.sequence}><strong>Recorded event #{event.sequence}</strong><time dateTime={event.at}>{event.at}</time></li>)}</ol>}
                   {snapshot && tab === "evidence" && <div className="grid gap-2 mt-4">{snapshot.evidence.map(item=><div className="digest" key={item.id}><span>{item.kind} · Unverified</span><code>{item.sha256}</code></div>)}</div>}
                   {snapshot && tab === "report" && <div className="grid gap-3 mt-4"><p>Imported records: {snapshot.jobs.length}</p><p>Completed records: {snapshot.jobs.filter(job=>job.state==="completed").length}</p><p>Synthetic evidence rows: {snapshot.evidence.length}</p><p className="text-muted">Completion is not security assurance.</p></div>}

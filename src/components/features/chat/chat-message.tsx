@@ -189,7 +189,6 @@ export function ChatMessage({
       onMouseLeave={() => {
         setIsHovering(false);
       }}
-
     >
       <div
         className={cn(

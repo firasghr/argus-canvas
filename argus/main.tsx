@@ -210,7 +210,7 @@ function Workspace() {
           <div className="header-modes"><span className="state-label">OFFLINE</span><BrandBadge className="mode-badge">READ ONLY</BrandBadge></div>
         </header>
         <Divider />
-        {selected === "Chat" ? <ConversationWorkspace snapshot={snapshot} source={source} /> : <section className="page">
+        {selected === "Chat" ? <ConversationWorkspace snapshot={snapshot} source={source} onLoadSample={loadDemo} /> : <section className="page">
           <Typography.H1>{selected}</Typography.H1>
           <Typography.Paragraph className="muted">{section.detail}</Typography.Paragraph>
           <div className="import-controls">

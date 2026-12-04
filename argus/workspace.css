@@ -100,3 +100,5 @@ button:focus-visible { outline: 2px solid var(--oh-accent); outline-offset: 3px;
 .argus-context-panel {display:flex;flex-direction:column;min-height:0;}
 .argus-context-content {overflow-wrap:anywhere;}
 @media(max-width:1100px){.argus-conversation-columns.with-panel{grid-template-columns:minmax(0,1fr);}.argus-context-panel{border-left:0;border-top:1px solid var(--oh-border);min-height:220px;}}
+
+.argus-context-panel > .relative {min-height:0;flex:1;}
