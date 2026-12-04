@@ -18,3 +18,16 @@ No backend or runtime functionality is added here.
 Build and browser validation remain pending. The separate entry is the first
 presentation-only isolation step, not a completed product or verified sandbox.
 The original upstream LICENSE remains intact.
+
+## Offline record data
+
+The local import accepts a JSON object with jobs, evidence and events arrays
+containing saved responses from the existing synthetic record endpoints. It
+accepts only fixture_check or hermes_research run records and explicitly
+synthetic evidence. The reader projects only bounded metadata, dropping
+paths, summaries, raw audit details, tokens and unknown fields. It does not
+verify origin or evidence bytes. A loaded snapshot is not a live connection.
+Limits: 1 MiB UI file size, 100 jobs, 500 evidence rows, 1000 events.
+
+Pure parser checks: node --test argus/snapshot.test.mjs. No runtime required.
+Do not commit real snapshots, credentials or private data to the public fork.
