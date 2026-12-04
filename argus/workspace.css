@@ -55,3 +55,19 @@ nav { display: grid; gap: 4px; }
   .navigation-item { white-space: nowrap; }
   .topbar { padding: 12px; }
 }
+
+.import-controls { display:flex; align-items:end; flex-wrap:wrap; gap:12px; padding:16px; border:1px solid #303742; border-radius:10px; background:#171c23; }
+.file-label { display:grid; gap:8px; min-width:0; font-size:13px; color:#dce4ed; }
+.file-label input { max-width:100%; font-size:12px; }
+.file-label input::file-selector-button,.clear-button { background:#25332f; color:#dce4ed; border:1px solid #3c5048; padding:8px 12px; border-radius:6px; margin-right:8px; }
+.clear-button:disabled { opacity:.45; cursor:default; }
+.import-error { border:1px solid #8d5656; color:#f0b9b9; padding:12px; border-radius:8px; }
+.record-panel { display:grid; gap:16px; min-width:0; }
+.metric,.record-card { display:grid; gap:12px; background:#171c23; border:1px solid #303742; padding:16px; border-radius:10px; min-width:0; }
+.metric strong { font-size:28px; font-weight:600; color:#a3d6c5; }
+.record-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.state-label { font-size:12px; color:#c4cbd5; padding:4px 8px; border:1px solid #303742; border-radius:6px; }
+.record-fields { display:grid; grid-template-columns:minmax(100px,160px) minmax(0,1fr); gap:8px 16px; font-size:13px; }
+.record-fields dt { color:#a1aab8; }
+.record-fields dd { overflow-wrap:anywhere; margin:0; }
+@media (max-width:650px) { .record-fields {grid-template-columns:1fr;gap:4px;} .record-fields dd {margin-bottom:8px;} }
