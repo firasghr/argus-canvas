@@ -31,3 +31,7 @@ Limits: 1 MiB UI file size, 100 jobs, 500 evidence rows, 1000 events.
 
 Pure parser checks: node --test argus/snapshot.test.mjs. No runtime required.
 Do not commit real snapshots, credentials or private data to the public fork.
+
+## Review workspace
+
+Use Load sample for explicitly fabricated demonstration records, or import a local supported snapshot. The record history supports search, status filters, record-scoped evidence and a sequence-ordered recorded timeline. It is not live agent activity. The source label distinguishes demo data from user-imported metadata. Clear removes the current display state; an outstanding file read cannot restore it. No browser storage or network calls are used. Pure view-model checks: `node --test argus/review.test.mjs`. Build and browser verification still pending.
