@@ -1,0 +1,57 @@
+@import "tailwindcss" source(none);
+@source "./main.tsx";
+@source "../src/ui/typography.tsx";
+@source "../src/ui/divider.tsx";
+@source "../src/components/shared/badge.tsx";
+
+/* Map the upstream presentation components onto ARGUS's local palette. */
+@theme {
+  --color-contrast: #e7ebf1;
+  --color-text-tertiary: #a1aab8;
+  --color-border: #303742;
+  --color-on-accent: #101a19;
+  --color-primary: #a3d6c5;
+  --text-title: 2rem;
+  --tracking-heading: -0.02em;
+}
+
+:root {
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #e7ebf1;
+  background: #101318;
+}
+body { margin: 0; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid #a3d6c5; outline-offset: 3px; }
+.workspace { min-height: 100dvh; display: grid; grid-template-columns: 216px minmax(0, 1fr); }
+.rail { padding: 20px 12px; border-right: 1px solid #303742; background: #161b22; display: flex; flex-direction: column; gap: 18px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px; font-size: 20px; font-weight: 650; letter-spacing: .08em; }
+.brand svg { color: #a3d6c5; }
+.rail-caption { padding: 0 8px; font-size: 10px; letter-spacing: .12em; }
+nav { display: grid; gap: 4px; }
+.navigation-item { display: flex; align-items: center; gap: 10px; min-height: 44px; border: 1px solid transparent; border-radius: 8px; color: #b8c0cd; padding: 8px 12px; text-align: left; background: transparent; }
+.navigation-item:hover { background: #252d36; }
+.navigation-item[aria-current] { color: #e7ebf1; background: #25332f; border-color: #3c5048; }
+.rail-footer { margin-top: auto; display: grid; gap: 12px; padding: 8px; }
+.content { display: flex; flex-direction: column; min-width: 0; }
+.topbar { padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.mode-badge { font-size: 10px; letter-spacing: .08em; padding: 6px 10px; white-space: nowrap; }
+.page { padding: clamp(20px, 4vw, 48px); max-width: 1100px; width: 100%; margin: 0 auto; display: grid; gap: 16px; }
+.muted { color: #a1aab8; }
+.empty-state { border: 1px solid #303742; background: #171c23; border-radius: 12px; min-height: 230px; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 24px; }
+.empty-state svg { color: #a3d6c5; }
+.empty-state p { max-width: 420px; }
+.overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; }
+.overview-card { text-align: left; display: grid; gap: 12px; min-height: 126px; background: #171c23; padding: 16px; border: 1px solid #303742; border-radius: 12px; }
+.overview-card:hover { border-color: #a3d6c5; }
+.overview-card svg { color: #a3d6c5; }
+.footer { margin-top: auto; padding: 16px 24px; color: #a1aab8; font-size: 12px; border-top: 1px solid #303742; }
+@media (max-width: 650px) {
+  .workspace { grid-template-columns: 1fr; }
+  .rail { border-right: 0; border-bottom: 1px solid #303742; gap: 8px; padding: 12px; }
+  .rail-caption, .rail-footer { display: none; }
+  nav { display: flex; overflow-x: auto; }
+  .navigation-item { white-space: nowrap; }
+  .topbar { padding: 12px; }
+}
