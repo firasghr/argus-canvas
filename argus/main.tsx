@@ -218,7 +218,7 @@ function Workspace() {
       isNavigating: false,
       navigate: (to) => {
         const next = sections.find((item) => (item.name === "Chat" ? "/" : "/" + item.name.toLowerCase()) === to);
-        if (next) setSelected(next.name);
+        if (next) { setReviewMode(false); setSelected(next.name); }
       },
     }}>
     <div className="app-shell-safe-area argus-shell flex flex-col md:flex-row bg-canvas-base">

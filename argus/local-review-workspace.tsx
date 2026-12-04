@@ -1,4 +1,4 @@
-import { useRef,useState } from "react";
+import { useEffect,useRef,useState } from "react";
 import { Folder,MessageSquare } from "lucide-react";
 import { sidebarNavRowClassName,SIDEBAR_ROW_INTERACTIVE_CLASS } from "#/components/features/sidebar/sidebar-layout";
 import { cn } from "./classnames";
@@ -22,6 +22,7 @@ export function LocalReviewWorkspace({onExit}:{onExit:()=>void}) {
   const [name,setName]=useState("");
   const [title,setTitle]=useState("");
   const [note,setNote]=useState("");
+  useEffect(()=>()=>{generation.current++;client.current=null;},[]);
 
   function exit(){
     generation.current++;client.current=null;setToken("");onExit();
@@ -45,6 +46,7 @@ export function LocalReviewWorkspace({onExit}:{onExit:()=>void}) {
     });
   }
   function selectProject(id:string){
+    if(active.current)return;
     setProject(id);setSession(null);setSessions([]);setNote("");
     void perform(async current=>{
       const list=await client.current!.sessions(id);
@@ -52,7 +54,7 @@ export function LocalReviewWorkspace({onExit}:{onExit:()=>void}) {
     });
   }
   function selectSession(id:string){
-    if(!project)return;
+    if(!project||active.current)return;
     setSession(null);setNote("");
     void perform(async current=>{
       const next=await client.current!.session(project,id);

@@ -1,4 +1,4 @@
-import { parseSessionArchive, type SavedSession } from "./session-archive.mjs";
+import type { SavedSession } from "./session-archive.mjs";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function identity(value: unknown): string {
@@ -38,9 +38,13 @@ export function reviewClient(token: string) {
     async sessions(project:string) {return rows(await request(path(project)),"title",100);},
     async session(project:string,session:string):Promise<SavedSession> {
       const raw=await request(path(project,session));
-      const parsed=parseSessionArchive({version:1,projects:[{id:project,name:"Review",sessions:[raw]}]}).projects[0].sessions[0];
-      if(parsed.id!==session||parsed.messages.some(message=>message.source!=="user"))throw new Error("Unexpected review session");
-      return parsed;
+      if (!raw || typeof raw !== "object" || Object.keys(raw).length !== 3 || !("id" in raw) || !("title" in raw) || !("messages" in raw)) throw new Error("Invalid review session");
+      if (identity(raw.id) !== session || typeof raw.title !== "string" || !raw.title.trim() || raw.title.length > 160 || !Array.isArray(raw.messages) || raw.messages.length > 200) throw new Error("Invalid review session");
+      const messages: SavedSession["messages"] = raw.messages.map(message => {
+        if (!message || typeof message !== "object" || Object.keys(message).length !== 2 || message.source !== "user" || typeof message.message !== "string" || message.message.length > 16000) throw new Error("Invalid review note");
+        return {source:"user",message:message.message};
+      });
+      return {id:session,title:raw.title,messages};
     },
     async createProject(name:string){await request("projects",{name});},
     async createSession(project:string,name:string){await request(path(project),{name});},
