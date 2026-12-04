@@ -35,3 +35,18 @@ Do not commit real snapshots, credentials or private data to the public fork.
 ## Review workspace
 
 Use Load sample for explicitly fabricated demonstration records, or import a local supported snapshot. The record history supports search, status filters, record-scoped evidence and a sequence-ordered recorded timeline. It is not live agent activity. The source label distinguishes demo data from user-imported metadata. Clear removes the current display state; an outstanding file read cannot restore it. No browser storage or network calls are used. Pure view-model checks: `node --test argus/review.test.mjs`. Build and browser verification still pending.
+
+## Upstream-first interface correction
+
+The ARGUS entry now directly imports the original OpenHands SidebarNavLink,
+NavigationProvider, sidebar layout utilities, Typography, Divider and BrandBadge.
+It imports the original src/tailwind.css stylesheet and uses the upstream default
+Neutral scale. The shell adapts the root-layout/sidebar structure with ARGUS
+branding and offline record content. Original files remain intact; the upstream
+license applies. The full upstream Sidebar, root providers, conversation runtime,
+and Electron process are not mounted, because those also include agent/backend
+controls and cloud/telemetry wiring. The local navigation provider selects views
+in memory; browser-history and desktop packaging are not implemented here.
+This is a first upstream component reuse correction, not full visual parity.
+Build, tooltip positioning under the offline CSP, responsive collapse and browser
+screenshots remain unverified. No live backend or execution capability is added.

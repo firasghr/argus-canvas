@@ -3,7 +3,11 @@ import { parseSnapshot, type Snapshot } from "./snapshot.mjs";
 import { selectRecords, recordDetail } from "./review.mjs";
 import { demoSnapshot } from "./demo";
 import { createRoot } from "react-dom/client";
-import { Activity, Database, FileText, Folder, LayoutDashboard, Shield } from "lucide-react";
+import { Activity, ChevronLeft, ChevronRight, Database, FileText, Folder, LayoutDashboard, Shield } from "lucide-react";
+import { SidebarNavLink } from "#/components/features/sidebar/sidebar-nav-link";
+import { NavigationProvider } from "#/context/navigation-context";
+import { sidebarHeaderRowClassName, sidebarNavListClassName, SIDEBAR_ICON_BUTTON_CLASS, SIDEBAR_ICON_SLOT_CLASS } from "#/components/features/sidebar/sidebar-layout";
+import { cn } from "./classnames";
 import { Typography } from "#/ui/typography";
 import { Divider } from "#/ui/divider";
 import { BrandBadge } from "#/components/shared/badge";
@@ -126,6 +130,7 @@ function RecordViews({ snapshot, section }: {snapshot: Snapshot; section: Sectio
 
 function Workspace() {
   const [selected, setSelected] = useState<Section>("Overview");
+  const [collapsed, setCollapsed] = useState(false);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   const [source, setSource] = useState<"demo" | "import" | null>(null);
@@ -169,34 +174,35 @@ function Workspace() {
   }
   const section = sections.find((item) => item.name === selected) ?? sections[0];
   return (
-    <div className="workspace">
-      <aside className="rail">
-        <div className="brand">
-          <Shield aria-hidden="true" size={24} />
-          <span>ARGUS</span>
+    <NavigationProvider value={{
+      currentPath: selected === "Overview" ? "/" : "/" + selected.toLowerCase(),
+      conversationId: null,
+      isNavigating: false,
+      navigate: (to) => {
+        const next = sections.find((item) => (item.name === "Overview" ? "/" : "/" + item.name.toLowerCase()) === to);
+        if (next) setSelected(next.name);
+      },
+    }}>
+    <div className="app-shell-safe-area argus-shell flex flex-col md:flex-row bg-canvas-base">
+      <aside aria-label="Workspace navigation" data-collapsed={collapsed} className={cn("argus-rail relative flex bg-canvas-base flex-col min-h-0 sidebar-text-scale md:border-r md:border-border", collapsed ? "md:w-15 md:min-w-15 md:px-2.5" : "md:w-[300px] md:min-w-[300px] pb-2 md:pl-2.5 md:pr-0")}>
+        <div className={sidebarHeaderRowClassName(collapsed)}>
+          <span className={SIDEBAR_ICON_SLOT_CLASS}><Shield aria-hidden="true" size={18} className="text-logo" /></span>
+          {!collapsed && <span className="text-sm font-semibold text-contrast">ARGUS</span>}
+          <button type="button" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)} className={cn(SIDEBAR_ICON_BUTTON_CLASS,"ml-auto hidden md:inline-flex text-muted hover:text-contrast hover:bg-surface-raised")}>
+            {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+          </button>
         </div>
-        <Typography.H3 className="rail-caption">LOCAL WORKSPACE</Typography.H3>
-        <Divider />
-        <nav aria-label="Workspace">
+        <nav aria-label="Workspace" className={cn(sidebarNavListClassName(collapsed),"argus-nav")}>
           {sections.map(({ name, icon: Icon }) => (
-            <button
-              type="button"
-              key={name}
-              aria-current={selected === name ? "page" : undefined}
-              className="navigation-item"
-              onClick={() => setSelected(name)}
-            >
-              <Icon aria-hidden="true" size={18} />
-              <span>{name}</span>
-            </button>
+            <SidebarNavLink key={name} to={name === "Overview" ? "/" : "/" + name.toLowerCase()} label={name} end collapsed={collapsed} icon={<Icon aria-hidden="true" size={18} />} />
           ))}
         </nav>
-        <div className="rail-footer">
+        <div className="mt-auto px-2.5 py-3 hidden md:grid gap-2">
           <Divider />
-          <Typography.Text className="muted">{snapshot ? "Local snapshot loaded" : "Offline preview"}</Typography.Text>
+          {!collapsed && <Typography.Text className="text-muted">{snapshot ? "Local snapshot loaded" : "Offline preview"}</Typography.Text>}
         </div>
       </aside>
-      <main className="content">
+      <main className="content min-w-0 flex-1">
         <header className="topbar">
           <Typography.Text className="muted">Workspace / {selected}</Typography.Text>
           <div className="header-modes"><span className="state-label">OFFLINE</span><BrandBadge className="mode-badge">READ ONLY</BrandBadge></div>
@@ -241,6 +247,7 @@ function Workspace() {
         <footer className="footer">ARGUS records workspace · Offline · No execution controls</footer>
       </main>
     </div>
+    </NavigationProvider>
   );
 }
 
