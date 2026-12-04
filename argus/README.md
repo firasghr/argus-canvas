@@ -1,4 +1,6 @@
-# ARGUS presentation entry
+# ARGUS offline prototype
+
+> Historical prototype. Follow the [reuse-first frontend product contract](../ARGUS_FRONTEND.md) for the chat-first application. This dashboard is not the final architecture and C4/C5 are not complete product milestones. Its code is retained for reference.
 
 This independent offline frontend build retains the fork's existing MIT-licensed
 Typography, Divider and BrandBadge presentation components and uses its pinned

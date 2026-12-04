@@ -1,5 +1,10 @@
 # Repository Notes
 
+## ARGUS adaptation — mandatory reuse-first direction
+
+On the ARGUS branch, first read [ARGUS_FRONTEND.md](ARGUS_FRONTEND.md). Its chat-first product direction, reuse requirement and local presentation boundaries govern ARGUS work. Preserve compatible upstream UI; do not recreate it from scratch. The upstream contribution guidance below still applies where compatible; original cloud/runtime/release instructions are not permission to enable those features in ARGUS.
+
+
 ## General
 
 - This repository is the OpenHands Agent Canvas React/TypeScript frontend.

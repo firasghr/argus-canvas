@@ -1,4 +1,6 @@
-# ARGUS visual previews
+# ARGUS prototype visual previews
+
+> Historical prototype illustrations. See the [current frontend direction](../../ARGUS_FRONTEND.md).
 
 Source revision: [cb4eecce](/firasghr/argus-canvas/commit/cb4eecce303c122a5690d0b4223da4aac04161ce).
 
