@@ -1,0 +1,49 @@
+import { parseSessionArchive, type SavedSession } from "./session-archive.mjs";
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function identity(value: unknown): string {
+  if (typeof value !== "string" || !uuid.test(value)) throw new Error("Invalid review identity");
+  return value;
+}
+function rows(value: unknown, kind: "name" | "title", max: number): {id:string; label:string}[] {
+  if (!Array.isArray(value) || value.length > max) throw new Error("Invalid review list");
+  const seen = new Set<string>();
+  return value.map(item => {
+    if (!item || typeof item !== "object" || Object.keys(item).length !== 2) throw new Error("Invalid review record");
+    const id = identity(item.id);
+    const label = item[kind];
+    if (seen.has(id) || typeof label !== "string" || !label.trim() || label.length > 160) throw new Error("Invalid review record");
+    seen.add(id);
+    return {id,label};
+  });
+}
+
+export function reviewClient(token: string) {
+  if (window.location.protocol !== "http:" || window.location.hostname !== "127.0.0.1" || !/^[a-f0-9]{64}$/.test(token)) throw new Error("Local review connection required");
+  async function request(path: string, body?: object): Promise<unknown> {
+    const response = await fetch("/review-api/" + path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: {Authorization:"Bearer "+token,...(body===undefined?{}:{"Content-Type":"application/json"})},
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials:"omit",cache:"no-store",redirect:"error",
+    });
+    if (!response.ok || !response.headers.get("content-type")?.startsWith("application/json")) throw new Error("Review request failed");
+    return response.json();
+  }
+  function path(project: string, session?: string) {
+    return "projects/"+identity(project)+"/sessions"+(session?"/"+identity(session):"");
+  }
+  return {
+    async projects() {return rows(await request("projects"),"name",50);},
+    async sessions(project:string) {return rows(await request(path(project)),"title",100);},
+    async session(project:string,session:string):Promise<SavedSession> {
+      const raw=await request(path(project,session));
+      const parsed=parseSessionArchive({version:1,projects:[{id:project,name:"Review",sessions:[raw]}]}).projects[0].sessions[0];
+      if(parsed.id!==session||parsed.messages.some(message=>message.source!=="user"))throw new Error("Unexpected review session");
+      return parsed;
+    },
+    async createProject(name:string){await request("projects",{name});},
+    async createSession(project:string,name:string){await request(path(project),{name});},
+    async append(project:string,session:string,message:string){await request(path(project,session)+"/notes",{message});},
+  };
+}

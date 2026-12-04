@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Activity, Database, FileText, PanelRight, MessageSquare } from "lucide-react";
 import { ChatMessageBubble } from "#/components/features/chat/chat-message-bubble";
 import { CHAT_BODY_CLASS_NAME, CHAT_SCROLL_CLASS_NAME, CHAT_SCROLL_BOTTOM_PADDING_CLASS_NAME, CHAT_COMPOSER_CLASS_NAME } from "#/components/features/chat/chat-layout";
@@ -25,7 +25,7 @@ const sample = [
   { source: "agent", message: "No. A stored SHA-256 value is provenance metadata. Verification requires checking the underlying artifact and its origin. This offline preview does not attest either." },
 ] as const;
 
-export function ConversationWorkspace({snapshot, source, onLoadSample, archiveOpen, savedSession}: { snapshot: Snapshot | null; source: "demo" | "import" | null; onLoadSample: () => void; archiveOpen: boolean; savedSession: SavedSession | null }) {
+export function ConversationWorkspace({snapshot, source, onLoadSample, archiveOpen, savedSession, localReview = false, composer}: { snapshot: Snapshot | null; source: "demo" | "import" | null; onLoadSample: () => void; archiveOpen: boolean; savedSession: SavedSession | null; localReview?: boolean; composer?: ReactNode }) {
   const [tab, setTab] = useState<Tab>("activity");
   const [panelOpen, setPanelOpen] = useState(true);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -44,7 +44,7 @@ export function ConversationWorkspace({snapshot, source, onLoadSample, archiveOp
       <header className="argus-conversation-header flex items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
           <Typography.H2>{savedSession?.title ?? "Conversation workspace"}</Typography.H2>
-          <Typography.Text className="text-muted">{archiveOpen ? "Local archive · Recorded history" : "Sample transcript · Offline preview"}</Typography.Text>
+          <Typography.Text className="text-muted">{localReview ? "Local review · Operator notes" : archiveOpen ? "Local archive · Recorded history" : "Sample transcript · Offline preview"}</Typography.Text>
         </div>
         <button type="button" aria-label={panelOpen ? "Hide context panel" : "Show context panel"} aria-expanded={panelOpen} onClick={() => setPanelOpen(!panelOpen)} className="button-base p-2 text-muted hover:text-contrast rounded-md"><PanelRight size={18} aria-hidden /></button>
       </header>
@@ -53,7 +53,7 @@ export function ConversationWorkspace({snapshot, source, onLoadSample, archiveOp
         <div className={CHAT_BODY_CLASS_NAME}>
           <div className={cn(CHAT_SCROLL_CLASS_NAME, CHAT_SCROLL_BOTTOM_PADDING_CLASS_NAME)}>
             <div className="argus-message-column mx-auto flex w-full min-w-0 flex-col gap-2">
-              <div className="text-xs text-muted flex gap-2 items-center"><MessageSquare size={14} aria-hidden /> {archiveOpen ? "Imported text — origin not independently verified" : "Fabricated example — not a live chat"}</div>
+              <div className="text-xs text-muted flex gap-2 items-center"><MessageSquare size={14} aria-hidden /> {localReview ? "Saved operator notes — not model output" : archiveOpen ? "Imported text — origin not independently verified" : "Fabricated example — not a live chat"}</div>
               {archiveOpen && !savedSession && <p className="text-muted">Select a project and conversation from the history sidebar.</p>}
               {archiveOpen && savedSession && !savedSession.messages.length && <p className="text-muted">No saved messages.</p>}
               {(archiveOpen ? savedSession?.messages ?? [] : sample).map((item, index) => (
@@ -65,9 +65,9 @@ export function ConversationWorkspace({snapshot, source, onLoadSample, archiveOp
             </div>
           </div>
           <div className={cn(CHAT_COMPOSER_CLASS_NAME,"argus-message-column mx-auto w-full")}>
-            <div className="rounded-xl border border-border bg-surface p-4 text-sm text-muted" role="note">
-              Conversation history preview only. Live messaging is not connected.
-            </div>
+            {composer ?? <div className="rounded-xl border border-border bg-surface p-4 text-sm text-muted" role="note">
+              {localReview ? "Connect and select a session to save operator notes." : "Conversation history preview only. Live messaging is not connected."}
+            </div>}
           </div>
         </div>
         {panelOpen && (
@@ -81,7 +81,7 @@ export function ConversationWorkspace({snapshot, source, onLoadSample, archiveOp
                 <div className="argus-context-content p-4 overflow-y-auto text-sm">
                   {!archiveOpen && !snapshot && <button type="button" className="clear-button mb-3" onClick={onLoadSample}>Load sample records</button>}
                   <Typography.H3>{chosen.label}</Typography.H3>
-                  <p className="text-muted mt-3">{archiveOpen ? "No evidence or activity links are established for imported conversation history." : source === "demo" ? "Fabricated sample records (not actual results)." : source === "import" ? "Imported snapshot metadata; not linked to the sample conversation." : "No local snapshot loaded. Import a file in Records or load fabricated sample records here."}</p>
+                  <p className="text-muted mt-3">{localReview ? "No evidence or activity links are established for review notes." : archiveOpen ? "No evidence or activity links are established for imported conversation history." : source === "demo" ? "Fabricated sample records (not actual results)." : source === "import" ? "Imported snapshot metadata; not linked to the sample conversation." : "No local snapshot loaded. Import a file in Records or load fabricated sample records here."}</p>
                   {snapshot && tab === "activity" && <ol className="review-timeline mt-4">{snapshot.events.slice().sort((a,b)=>a.sequence-b.sequence).map(event=><li key={event.sequence}><strong>Recorded event #{event.sequence}</strong><time dateTime={event.at}>{event.at}</time></li>)}</ol>}
                   {snapshot && tab === "evidence" && <div className="grid gap-2 mt-4">{snapshot.evidence.map(item=><div className="digest" key={item.id}><span>{item.kind} · Unverified</span><code>{item.sha256}</code></div>)}</div>}
                   {snapshot && tab === "report" && <div className="grid gap-3 mt-4"><p>Imported records: {snapshot.jobs.length}</p><p>Completed records: {snapshot.jobs.filter(job=>job.state==="completed").length}</p><p>Synthetic evidence rows: {snapshot.evidence.length}</p><p className="text-muted">Completion is not security assurance.</p></div>}

@@ -14,6 +14,7 @@ import { BrandBadge } from "#/components/shared/badge";
 import { ConversationWorkspace } from "./conversation-workspace";
 import { parseSessionArchive, selectSession, type SessionArchive } from "./session-archive.mjs";
 import { SessionHistory } from "./session-history";
+import { LocalReviewWorkspace } from "./local-review-workspace";
 import "./workspace.css";
 
 const sections = [
@@ -134,6 +135,7 @@ function RecordViews({ snapshot, section }: {snapshot: Snapshot; section: Sectio
 
 function Workspace() {
   const [selected, setSelected] = useState<Section>("Chat");
+  const [reviewMode, setReviewMode] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
@@ -233,7 +235,8 @@ function Workspace() {
             <SidebarNavLink key={name} to={name === "Chat" ? "/" : "/" + name.toLowerCase()} label={name} end collapsed={collapsed} icon={<Icon aria-hidden="true" size={18} />} />
           ))}
         </nav>
-        {!collapsed && <SessionHistory archive={archive} projectId={projectId} sessionId={sessionId} error={historyError} loading={historyLoading}
+        {!collapsed && !reviewMode && <button type="button" className="clear-button mx-2.5 mt-2" onClick={()=>{clearHistory();setReviewMode(true);setSelected("Chat");}}>Local review connection</button>}
+        {!collapsed && !reviewMode && <SessionHistory archive={archive} projectId={projectId} sessionId={sessionId} error={historyError} loading={historyLoading}
           onOpen={(file) => void openHistory(file)} onClear={clearHistory}
           onProject={(id) => { setProjectId(id); setSessionId(null); setSelected("Chat"); }}
           onSession={(id) => { setSessionId(id); setSelected("Chat"); }} />}
@@ -245,10 +248,10 @@ function Workspace() {
       <main className="content min-w-0 flex-1">
         <header className="topbar">
           <Typography.Text className="muted">Workspace / {selected}</Typography.Text>
-          <div className="header-modes"><span className="state-label">OFFLINE</span><BrandBadge className="mode-badge">READ ONLY</BrandBadge></div>
+          <div className="header-modes"><span className="state-label">{reviewMode ? "LOCAL REVIEW MODE" : "OFFLINE"}</span><BrandBadge className="mode-badge">{reviewMode ? "NOTES ONLY" : "READ ONLY"}</BrandBadge></div>
         </header>
         <Divider />
-        {selected === "Chat" ? <ConversationWorkspace key={archiveMode ? projectId + ":" + sessionId : "sample"} snapshot={archiveMode ? null : snapshot} source={archiveMode ? null : source} onLoadSample={loadDemo} archiveOpen={archiveMode} savedSession={activeSession} /> : <section className="page">
+        {reviewMode ? <LocalReviewWorkspace onExit={()=>setReviewMode(false)} /> : selected === "Chat" ? <ConversationWorkspace key={archiveMode ? projectId + ":" + sessionId : "sample"} snapshot={archiveMode ? null : snapshot} source={archiveMode ? null : source} onLoadSample={loadDemo} archiveOpen={archiveMode} savedSession={activeSession} /> : <section className="page">
           <Typography.H1>{selected}</Typography.H1>
           <Typography.Paragraph className="muted">{section.detail}</Typography.Paragraph>
           <div className="import-controls">
@@ -284,7 +287,7 @@ function Workspace() {
             </div>
           )}
         </section>}
-        <footer className="footer">ARGUS records workspace · Offline · No execution controls</footer>
+        <footer className="footer">ARGUS records workspace · {reviewMode ? "Local review mode" : "Offline"} · No execution controls</footer>
       </main>
     </div>
     </NavigationProvider>
