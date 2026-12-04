@@ -12,6 +12,8 @@ import { Typography } from "#/ui/typography";
 import { Divider } from "#/ui/divider";
 import { BrandBadge } from "#/components/shared/badge";
 import { ConversationWorkspace } from "./conversation-workspace";
+import { parseSessionArchive, selectSession, type SessionArchive } from "./session-archive.mjs";
+import { SessionHistory } from "./session-history";
 import "./workspace.css";
 
 const sections = [
@@ -139,6 +141,37 @@ function Workspace() {
   const [snapshotVersion, setSnapshotVersion] = useState(0);
   const [loading, setLoading] = useState(false);
   const generation = useRef(0);
+  const [archive, setArchive] = useState<SessionArchive | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState("");
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const historyGeneration = useRef(0);
+  function clearHistory() {
+    historyGeneration.current++;
+    setArchive(null);
+    setProjectId(null);
+    setSessionId(null);
+    setHistoryError("");
+    setHistoryLoading(false);
+  }
+  async function openHistory(file: File) {
+    clearHistory();
+    const ticket = historyGeneration.current;
+    setHistoryLoading(true);
+    setSelected("Chat");
+    try {
+      if (file.size > 1024 * 1024) throw new Error("File too large");
+      const next = parseSessionArchive(JSON.parse(await file.text()));
+      if (historyGeneration.current !== ticket) return;
+      setArchive(next);
+    } catch {
+      if (historyGeneration.current === ticket) setHistoryError("Invalid project history file. Choose a supported archive under 1 MiB.");
+    } finally {
+      if (historyGeneration.current === ticket) setHistoryLoading(false);
+    }
+  }
+  const activeSession = selectSession(archive, projectId, sessionId);
   async function importFile(file: File) {
     const ticket = ++generation.current;
     setSnapshot(null);
@@ -199,6 +232,10 @@ function Workspace() {
             <SidebarNavLink key={name} to={name === "Chat" ? "/" : "/" + name.toLowerCase()} label={name} end collapsed={collapsed} icon={<Icon aria-hidden="true" size={18} />} />
           ))}
         </nav>
+        {!collapsed && <SessionHistory archive={archive} projectId={projectId} sessionId={sessionId} error={historyError} loading={historyLoading}
+          onOpen={(file) => void openHistory(file)} onClear={clearHistory}
+          onProject={(id) => { setProjectId(id); setSessionId(null); setSelected("Chat"); }}
+          onSession={(id) => { setSessionId(id); setSelected("Chat"); }} />}
         <div className="mt-auto px-2.5 py-3 hidden md:grid gap-2">
           <Divider />
           {!collapsed && <Typography.Text className="text-muted">{snapshot ? "Local snapshot loaded" : "Offline preview"}</Typography.Text>}
@@ -210,7 +247,7 @@ function Workspace() {
           <div className="header-modes"><span className="state-label">OFFLINE</span><BrandBadge className="mode-badge">READ ONLY</BrandBadge></div>
         </header>
         <Divider />
-        {selected === "Chat" ? <ConversationWorkspace snapshot={snapshot} source={source} onLoadSample={loadDemo} /> : <section className="page">
+        {selected === "Chat" ? <ConversationWorkspace key={archive ? projectId + ":" + sessionId : "sample"} snapshot={archive ? null : snapshot} source={archive ? null : source} onLoadSample={loadDemo} archiveOpen={archive !== null || historyLoading || !!historyError} savedSession={activeSession} /> : <section className="page">
           <Typography.H1>{selected}</Typography.H1>
           <Typography.Paragraph className="muted">{section.detail}</Typography.Paragraph>
           <div className="import-controls">
