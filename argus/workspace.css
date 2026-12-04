@@ -1,6 +1,10 @@
 /* Reuse the actual OpenHands Tailwind theme and utilities, not a recreated theme. */
 @import "../src/tailwind.css";
 @source "./main.tsx";
+@source "./conversation-workspace.tsx";
+@source "../src/components/features/chat/chat-message-bubble.tsx";
+@source "../src/components/features/chat/chat-layout.ts";
+@source "../src/components/features/conversation/conversation-tabs";
 @source "../src/components/features/sidebar";
 @source "../src/components/shared/navigation-link.tsx";
 @source "../src/components/shared/buttons/styled-tooltip.tsx";
@@ -87,3 +91,12 @@ button:focus-visible { outline: 2px solid var(--oh-accent); outline-offset: 3px;
 .review-timeline time {color:var(--oh-muted);font-size:12px;}
 .digest {border:1px solid var(--oh-border-subtle);border-radius:6px;padding:10px;display:grid;gap:6px;font-size:12px;overflow-wrap:anywhere;}
 @media (max-width:800px) {.review-layout {grid-template-columns:1fr;}.review-list {grid-template-columns:repeat(auto-fit,minmax(150px,1fr));}}
+
+/* Layout sizing only; bubble, transcript and tab styling is owned by upstream. */
+.argus-conversation {display:flex;flex:1;min-width:0;min-height:0;flex-direction:column;}
+.argus-conversation-columns {display:grid;grid-template-columns:minmax(0,1fr);min-height:570px;flex:1;}
+.argus-conversation-columns.with-panel {grid-template-columns:minmax(0,1fr) minmax(240px,300px);}
+.argus-message-column {max-width:48rem;}
+.argus-context-panel {display:flex;flex-direction:column;min-height:0;}
+.argus-context-content {overflow-wrap:anywhere;}
+@media(max-width:1100px){.argus-conversation-columns.with-panel{grid-template-columns:minmax(0,1fr);}.argus-context-panel{border-left:0;border-top:1px solid var(--oh-border);min-height:220px;}}

@@ -8,7 +8,7 @@ import type { ConversationTab } from "#/stores/conversation-store";
  * strip plus one panel, and never both at once, so a constant panel id is
  * unambiguous.
  */
-export const CONVERSATION_TAB_PANEL_ID = "conversation-tab-panel";
+export { CONVERSATION_TAB_PANEL_ID } from "./conversation-panel-id";
 
 /** Each tab's name: shown in the strip and naming the panel it controls. */
 export const CONVERSATION_TAB_LABEL_KEYS: Record<ConversationTab, I18nKey> = {

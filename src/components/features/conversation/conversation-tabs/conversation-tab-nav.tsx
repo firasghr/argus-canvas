@@ -1,7 +1,7 @@
 import { ComponentType, KeyboardEvent, Ref } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "#/utils/utils";
-import { CONVERSATION_TAB_PANEL_ID } from "./conversation-tab-ids";
+import { CONVERSATION_TAB_PANEL_ID } from "./conversation-panel-id";
 
 const TAB_LABEL_MAX_WIDTH_PX = 160;
 

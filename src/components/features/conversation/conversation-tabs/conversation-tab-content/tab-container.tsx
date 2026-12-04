@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { CONVERSATION_TAB_PANEL_ID } from "../conversation-tab-ids";
+import { CONVERSATION_TAB_PANEL_ID } from "../conversation-panel-id";
 
 interface TabContainerProps {
   children: ReactNode;

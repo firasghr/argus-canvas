@@ -52,3 +52,18 @@ in memory; browser-history and desktop packaging are not implemented here.
 This is a first upstream component reuse correction, not full visual parity.
 Build, tooltip positioning under the offline CSP, responsive collapse and browser
 screenshots remain unverified. No live backend or execution capability is added.
+
+## Chat-first adaptation (2026-12-05)
+
+The new default Chat view uses the original OpenHands chat-layout class constants,
+ConversationTabNav, TabContainer and TabContentArea. The article/bubble JSX and
+class logic were extracted verbatim in substance from ChatMessage into
+ChatMessageBubble, used by both upstream ChatMessage and ARGUS. A panel-ID constant
+was extracted from the upstream tab IDs module to avoid importing generated i18n
+and store-related definitions in presentation-only tabs. Original theme and sidebar
+remain in use. The new workspace composes those pieces with static escaped text;
+it does not import ChatInterface, full ChatMessage (which enables HTML for agent
+messages), model APIs, tool controls, runtime stores or a send path. Sample dialogue
+is fabricated; contextual panel data is explicitly separate from it. No session
+persistence or live chat is implemented. The composer is an informative placeholder,
+not a functional control. Actual build and browser tests remain pending.

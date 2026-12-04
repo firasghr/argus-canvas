@@ -3,7 +3,7 @@ import { parseSnapshot, type Snapshot } from "./snapshot.mjs";
 import { selectRecords, recordDetail } from "./review.mjs";
 import { demoSnapshot } from "./demo";
 import { createRoot } from "react-dom/client";
-import { Activity, ChevronLeft, ChevronRight, Database, FileText, Folder, LayoutDashboard, Shield } from "lucide-react";
+import { Activity, ChevronLeft, ChevronRight, Database, FileText, Folder, LayoutDashboard, MessageSquare, Shield } from "lucide-react";
 import { SidebarNavLink } from "#/components/features/sidebar/sidebar-nav-link";
 import { NavigationProvider } from "#/context/navigation-context";
 import { sidebarHeaderRowClassName, sidebarNavListClassName, SIDEBAR_ICON_BUTTON_CLASS, SIDEBAR_ICON_SLOT_CLASS } from "#/components/features/sidebar/sidebar-layout";
@@ -11,9 +11,11 @@ import { cn } from "./classnames";
 import { Typography } from "#/ui/typography";
 import { Divider } from "#/ui/divider";
 import { BrandBadge } from "#/components/shared/badge";
+import { ConversationWorkspace } from "./conversation-workspace";
 import "./workspace.css";
 
 const sections = [
+  { name: "Chat", icon: MessageSquare, detail: "Review a conversation and its supporting records." },
   { name: "Overview", icon: LayoutDashboard, detail: "A private workspace for reviewing local records." },
   { name: "Records", icon: Folder, detail: "Review saved synthetic run metadata from a local file." },
   { name: "Evidence", icon: Database, detail: "Review recorded synthetic evidence hashes and verification limits." },
@@ -129,7 +131,7 @@ function RecordViews({ snapshot, section }: {snapshot: Snapshot; section: Sectio
 }
 
 function Workspace() {
-  const [selected, setSelected] = useState<Section>("Overview");
+  const [selected, setSelected] = useState<Section>("Chat");
   const [collapsed, setCollapsed] = useState(false);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
@@ -175,11 +177,11 @@ function Workspace() {
   const section = sections.find((item) => item.name === selected) ?? sections[0];
   return (
     <NavigationProvider value={{
-      currentPath: selected === "Overview" ? "/" : "/" + selected.toLowerCase(),
+      currentPath: selected === "Chat" ? "/" : "/" + selected.toLowerCase(),
       conversationId: null,
       isNavigating: false,
       navigate: (to) => {
-        const next = sections.find((item) => (item.name === "Overview" ? "/" : "/" + item.name.toLowerCase()) === to);
+        const next = sections.find((item) => (item.name === "Chat" ? "/" : "/" + item.name.toLowerCase()) === to);
         if (next) setSelected(next.name);
       },
     }}>
@@ -194,7 +196,7 @@ function Workspace() {
         </div>
         <nav aria-label="Workspace" className={cn(sidebarNavListClassName(collapsed),"argus-nav")}>
           {sections.map(({ name, icon: Icon }) => (
-            <SidebarNavLink key={name} to={name === "Overview" ? "/" : "/" + name.toLowerCase()} label={name} end collapsed={collapsed} icon={<Icon aria-hidden="true" size={18} />} />
+            <SidebarNavLink key={name} to={name === "Chat" ? "/" : "/" + name.toLowerCase()} label={name} end collapsed={collapsed} icon={<Icon aria-hidden="true" size={18} />} />
           ))}
         </nav>
         <div className="mt-auto px-2.5 py-3 hidden md:grid gap-2">
@@ -208,7 +210,7 @@ function Workspace() {
           <div className="header-modes"><span className="state-label">OFFLINE</span><BrandBadge className="mode-badge">READ ONLY</BrandBadge></div>
         </header>
         <Divider />
-        <section className="page">
+        {selected === "Chat" ? <ConversationWorkspace snapshot={snapshot} source={source} /> : <section className="page">
           <Typography.H1>{selected}</Typography.H1>
           <Typography.Paragraph className="muted">{section.detail}</Typography.Paragraph>
           <div className="import-controls">
@@ -234,7 +236,7 @@ function Workspace() {
           </div>}
           {!snapshot && selected === "Overview" && (
             <div className="overview-grid">
-              {sections.slice(1).map(({ name, icon: Icon }) => (
+              {sections.filter((item) => item.name !== "Overview").map(({ name, icon: Icon }) => (
                 <button className="overview-card" type="button" key={name} onClick={() => setSelected(name)}>
                   <Icon size={20} aria-hidden="true" />
                   <Typography.Text>{name}</Typography.Text>
@@ -243,7 +245,7 @@ function Workspace() {
               ))}
             </div>
           )}
-        </section>
+        </section>}
         <footer className="footer">ARGUS records workspace · Offline · No execution controls</footer>
       </main>
     </div>
