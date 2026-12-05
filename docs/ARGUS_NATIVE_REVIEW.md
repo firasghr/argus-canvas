@@ -30,6 +30,9 @@ open dist-argus-desktop/mac-arm64/ARGUS.app
 The first build downloads pinned Electron and the portable Python as needed.
 The `.app` uses a local ad-hoc signature. Developer ID signing, notarization,
 an installer, and Intel builds are outside this package.
+Rebuilds stage and verify the replacement bundle before changing the launch
+path. Keep enough free space to hold the previous and staged bundles together.
+[Phase 02 candidate verification](verification/argus-native-review/M4_PHASE_02.md)
 
 The desktop data directory is `~/Library/Application Support/ARGUS`. It must be
 owned by the current user with mode `0700`; the SQLite database is
@@ -67,8 +70,9 @@ does not install or supervise Ollama.
 If you already have an authorized Cairn ledger, add `cairnLedger` with its
 absolute path and `cairnWorkspaceRoots` with an array of approved absolute
 workspace roots. The app projects existing facts and provenance through the
-same completed-run and scope checks used by Engine. It holds no Cairn socket
-or access token.
+same completed-run and scope checks used by Engine. The ledger must already be
+initialized by an authorized Engine workflow. Desktop opens it read-only and
+holds no Cairn socket or access token.
 
 ## Browser development and combined service
 
