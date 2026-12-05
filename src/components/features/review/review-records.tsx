@@ -9,6 +9,7 @@ import {
   type RunRecords,
 } from "#/api/review/review-api";
 import { reviewCopy } from "#/api/review/review-copy";
+import { intelligenceCopy } from "#/api/review/review-intelligence-copy";
 import { I18nKey } from "#/i18n/declaration";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { ChatActionTooltip } from "#/components/features/chat/chat-action-tooltip";
@@ -16,6 +17,7 @@ import { ConversationTabNav } from "#/components/features/conversation/conversat
 import { CONVERSATION_TAB_PANEL_ID } from "#/components/features/conversation/conversation-tabs/conversation-tab-ids";
 import { settingsLikeMainScrollClassName } from "#/utils/settings-like-page-layout-classes";
 import { cn } from "#/utils/utils";
+import { projectPath } from "#/utils/project-paths";
 
 const tabs = [
   { id: "evidence", label: reviewCopy.evidence, icon: Fingerprint },
@@ -148,6 +150,44 @@ function CairnFacts({ graph }: { graph: NonNullable<RunRecords["cairn"]> }) {
               {graph.facts.length} / {graph.receipt.fact_count}
             </p>
           )}
+          {(graph.intents?.length ?? 0) > 0 && (
+            <section
+              aria-label={intelligenceCopy.cairnRelations}
+              className="flex flex-col gap-2"
+            >
+              <h4 className="font-medium">{intelligenceCopy.cairnRelations}</h4>
+              <ol className="flex flex-col gap-2">
+                {graph.intents.map((intent) => (
+                  <li
+                    key={intent.cairn_id}
+                    className="break-words rounded border border-control px-3 py-2 text-xs"
+                  >
+                    <strong>{intent.cairn_id}</strong>
+                    <span>{` · ${intent.source_ids.join(", ")} → ${intent.destination_id ?? intelligenceCopy.cairnUnresolved}`}</span>
+                    <p className="break-all text-muted">
+                      {evidenceDigestAlgorithm} {intent.description_sha256}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {graph.previous_receipt && (
+            <p className="break-all text-xs text-muted">
+              {intelligenceCopy.cairnSuperseded}
+              {` #${graph.previous_receipt.sequence} · ${new Date(graph.previous_receipt.recorded_at).toLocaleString()} · ${graph.previous_receipt.digest}`}
+            </p>
+          )}
+          {graph.changed_fact_ids?.length > 0 && (
+            <p className="break-words text-xs">
+              {intelligenceCopy.cairnChanged} ·{" "}
+              {graph.changed_fact_ids.join(", ")}
+            </p>
+          )}
+          {(graph.intents?.length ?? 0) < graph.receipt.intent_count && (
+            <p className="text-xs text-muted">{intelligenceCopy.cairnLimit}</p>
+          )}
+          <p className="text-xs text-muted">{intelligenceCopy.cairnLimits}</p>
         </>
       ) : (
         <p className="text-muted">
@@ -272,6 +312,28 @@ function RecordDetail({
               <>
                 <RecordedEvidence records={data} />
                 {data.cairn && <CairnFacts graph={data.cairn} />}
+                {project && Boolean(data.remediation_references?.length) && (
+                  <section
+                    aria-label={intelligenceCopy.linkedRemediation}
+                    className="text-sm"
+                  >
+                    <h3 className="font-medium">
+                      {intelligenceCopy.linkedRemediation}
+                    </h3>
+                    <ul>
+                      {data.remediation_references?.map((entry) => (
+                        <li key={entry.sequence}>
+                          <Link
+                            className="underline"
+                            to={`${projectPath(project)}#knowledge-remediation-${entry.sequence}`}
+                          >
+                            {new Date(entry.created_at).toLocaleString()}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
               </>
             )}
             {selected === "activity" && <RecordedActivity runId={runId} />}

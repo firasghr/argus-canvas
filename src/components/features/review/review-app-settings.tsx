@@ -10,6 +10,7 @@ import { SettingsInput } from "#/components/features/settings/settings-input";
 import { reviewCopy } from "#/api/review/review-copy";
 import { rememberReviewSelection } from "./review-selection";
 import { ReviewSystemStatus } from "./review-system-status";
+import { ReviewCapabilities } from "./review-capabilities";
 
 const availabilityLabels = {
   available: reviewCopy.modelAvailable,
@@ -91,6 +92,7 @@ export function ReviewAppSettings() {
       />
       <ThemeInput />
       <ReviewSystemStatus />
+      <ReviewCapabilities />
       <ReviewModelUsage />
       <p className="text-sm text-muted">{reviewCopy.reviewOnly}</p>
       <div className="flex flex-wrap gap-2">

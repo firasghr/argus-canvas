@@ -1,15 +1,17 @@
 import { operatorCopy } from "#/api/review/review-operator-copy";
 import React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import {
   reviewApi,
   reviewRecordPath,
   type DiscussionTurn,
+  type ProjectSource,
   type ReviewSession,
   type ReviewSessionSummary,
 } from "#/api/review/review-api";
 import { reviewCopy } from "#/api/review/review-copy";
+import { intelligenceCopy } from "#/api/review/review-intelligence-copy";
 import { ChatMessage } from "#/components/features/chat/chat-message";
 import { ChatMessagesSkeleton } from "#/components/features/chat/chat-messages-skeleton";
 import { ChatSuggestions } from "#/components/features/chat/chat-suggestions";
@@ -40,6 +42,11 @@ import { ReviewComposer } from "./review-composer";
 import { useRememberReviewSelection } from "./review-selection";
 import { ReviewRecords } from "./review-records";
 import { ReviewEvidencePicker } from "./review-evidence-picker";
+import {
+  knowledgeSearchKey,
+  ReviewDiscussionSources,
+  ReviewKnowledgeSearch,
+} from "./review-knowledge-search";
 
 const turnStatusLabels = {
   pending: reviewCopy.discussionPending,
@@ -64,16 +71,26 @@ function DiscussionMessages({
     .join(" · ");
   return (
     <div
+      id={`review-turn-${turn.id}`}
       className="flex flex-col"
       data-testid="review-discussion-turn"
       data-discussion-status={status}
     >
       <ChatMessage type="user" message={turn.message} plainText />
       <span className="mt-1 self-end text-xs text-muted">
-        {reviewCopy.evidenceQuestion} ·{" "}
-        <Link className="underline" to={reviewRecordPath(turn.run_id, project)}>
-          {turn.run_id.slice(0, 8)}
-        </Link>
+        {turn.run_id ? (
+          <>
+            {reviewCopy.evidenceQuestion} ·{" "}
+            <Link
+              className="underline"
+              to={reviewRecordPath(turn.run_id, project)}
+            >
+              {turn.run_id.slice(0, 8)}
+            </Link>
+          </>
+        ) : (
+          intelligenceCopy.question
+        )}
       </span>
       {turn.answer && (
         <>
@@ -95,6 +112,11 @@ function DiscussionMessages({
           {turnStatusLabels[status]}
         </p>
       )}
+      <ReviewDiscussionSources
+        project={project}
+        sources={turn.sources}
+        complete={status === "complete"}
+      />
     </div>
   );
 }
@@ -111,8 +133,11 @@ function ReviewChat({
   const scroll = React.useRef<HTMLDivElement>(null);
   const [error, setError] = React.useState<string>();
   const [showPicker, setShowPicker] = React.useState(false);
+  const [showContext, setShowContext] = React.useState(false);
+  const [sources, setSources] = React.useState<ProjectSource[]>([]);
   const knowledge = useReviewKnowledge(session.project_id, showPicker);
   const [run, setRun] = React.useState<{ id: string; label: string }>();
+  const asking = Boolean(run || sources.length);
   const [liveTurn, setLiveTurn] = React.useState<DiscussionTurn>();
   const [generating, setGenerating] = React.useState(false);
   const abort = React.useRef<AbortController | null>(null);
@@ -122,14 +147,21 @@ function ReviewChat({
   );
   const count = messages.length + Number(Boolean(liveTurn));
   const previousTurn = history.messages
-    .filter((entry) => entry.kind === "turn")
+    .filter((entry) => entry.kind === "turn" && entry.run_id)
     .at(-1);
+  const { hash } = useLocation();
 
   React.useEffect(() => () => abort.current?.abort(), []);
 
   React.useLayoutEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [count, liveTurn?.answer]);
+    if (hash) {
+      document
+        .getElementById(hash.slice(1))
+        ?.scrollIntoView({ block: "nearest" });
+    } else if (scroll.current) {
+      scroll.current.scrollTop = scroll.current.scrollHeight;
+    }
+  }, [count, hash, liveTurn?.answer]);
 
   const refreshHistory = () =>
     Promise.all([
@@ -137,10 +169,13 @@ function ReviewChat({
       client.invalidateQueries({
         queryKey: reviewKnowledgeKey(session.project_id),
       }),
+      client.invalidateQueries({
+        queryKey: knowledgeSearchKey(session.project_id),
+      }),
       refresh(),
     ]);
 
-  const discuss = async (selectedRun: string, question: string) => {
+  const discuss = async (selectedRun: string | undefined, question: string) => {
     if (Array.from(question).length > 2000 || question.includes("\0")) {
       setError(reviewCopy.questionInvalid);
       throw new RangeError(reviewCopy.questionInvalid);
@@ -156,6 +191,7 @@ function ReviewChat({
         session.id,
         selectedRun,
         question,
+        sources,
         (event) => {
           if (event.type === "started") {
             started = true;
@@ -163,7 +199,8 @@ function ReviewChat({
               kind: "turn",
               id: event.id,
               model: event.model,
-              run_id: selectedRun,
+              run_id: selectedRun ?? null,
+              sources: event.sources,
               status: "pending",
               message: question,
               answer: null,
@@ -215,7 +252,11 @@ function ReviewChat({
               project={session.project_id}
             />
           ) : (
-            <div key={`note-${entry.id ?? index}`} className="flex flex-col">
+            <div
+              id={`review-note-${entry.id ?? index}`}
+              key={`note-${entry.id ?? index}`}
+              className="flex flex-col"
+            >
               <ChatMessage type="user" message={entry.message} plainText />
               <span className="mt-1 self-end text-xs text-muted">
                 {reviewCopy.note}
@@ -251,25 +292,42 @@ function ReviewChat({
               >
                 {run ? reviewCopy.chooseDifferentEvidence : reviewCopy.discuss}
               </button>
-              {run ? (
+              <button
+                type="button"
+                className="underline"
+                disabled={generating}
+                aria-expanded={showContext}
+                onClick={() => {
+                  setShowPicker(false);
+                  setShowContext(!showContext);
+                }}
+              >
+                {intelligenceCopy.sourcePicker}
+                {sources.length > 0 && ` · ${sources.length}`}
+              </button>
+              {asking ? (
                 <button
                   type="button"
                   className="underline"
                   disabled={generating}
                   onClick={() => {
                     setRun(undefined);
+                    setSources([]);
                     setShowPicker(false);
+                    setShowContext(false);
                     setError(undefined);
                   }}
                 >
                   {reviewCopy.writeNote}
                 </button>
               ) : (
-                previousTurn && (
+                previousTurn?.kind === "turn" &&
+                previousTurn.run_id && (
                   <button
                     type="button"
                     className="underline"
                     onClick={() => {
+                      if (!previousTurn.run_id) return;
                       setRun({
                         id: previousTurn.run_id,
                         label: previousTurn.run_id.slice(0, 8),
@@ -309,6 +367,12 @@ function ReviewChat({
               {reviewCopy.knowledgeLoadFailed}
             </p>
           )}
+          {showContext && !generating && (
+            <ReviewKnowledgeSearch
+              project={session.project_id}
+              context={{ selected: sources, onChange: setSources }}
+            />
+          )}
           {error ? (
             <p className="text-sm text-danger" role="alert">
               {error}
@@ -316,14 +380,17 @@ function ReviewChat({
           ) : null}
           <ReviewComposer
             placeholder={
-              run ? reviewCopy.questionPlaceholder : reviewCopy.notePlaceholder
+              asking
+                ? reviewCopy.questionPlaceholder
+                : reviewCopy.notePlaceholder
             }
-            submitLabel={run ? reviewCopy.ask : reviewCopy.noteSave}
-            onStop={run ? () => abort.current?.abort() : undefined}
+            submitLabel={asking ? reviewCopy.ask : reviewCopy.noteSave}
+            onStop={asking ? () => abort.current?.abort() : undefined}
             onSubmit={async (message) => {
               setError(undefined);
-              if (run) {
-                await discuss(run.id, message);
+              if (asking) {
+                setShowContext(false);
+                await discuss(run?.id, message);
                 return;
               }
               if (
@@ -347,7 +414,9 @@ function ReviewChat({
                 (failure instanceof Error && failure.name === "AbortError")
               ))
                 setError(
-                  run ? reviewCopy.discussionRejected : reviewCopy.noteFailed,
+                  asking
+                    ? reviewCopy.discussionRejected
+                    : reviewCopy.noteFailed,
                 );
             }}
           />

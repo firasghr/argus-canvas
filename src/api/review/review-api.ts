@@ -31,11 +31,67 @@ export interface ReviewSession {
 export type DiscussionStatus =
   "pending" | "complete" | "failed" | "cancelled" | "interrupted";
 
+export type ProjectSourceKind =
+  | "objective"
+  | "report"
+  | "note"
+  | "remediation"
+  | "attachment"
+  | "conversation_note";
+export interface ProjectSource {
+  kind: ProjectSourceKind;
+  id: string;
+  version: string;
+}
+export interface KnowledgeResult {
+  kind: ProjectSourceKind | "discussion_question" | "model_response";
+  id: string;
+  version: string;
+  label: string;
+  preview: string;
+  recorded_at: string;
+  session_id: string | null;
+  run_id: string | null;
+  status: DiscussionStatus | null;
+}
+export interface DiscussionSource {
+  number: number;
+  kind: ProjectSourceKind | "evidence_receipts" | "prior_exchange";
+  id: string;
+  label?: string;
+  version?: string;
+  recorded_at?: string;
+  session_id?: string | null;
+  run_id?: string | null;
+  excerpt_sha256: string;
+  excerpt_bytes: number;
+  excerpt?: string;
+  truncated?: boolean;
+}
+export interface ReviewAttachment {
+  id: string;
+  filename: string;
+  sha256: string;
+  size_bytes: number;
+  created_at: string;
+}
+export interface ReviewCapabilities {
+  engine_version: string;
+  runtime_skills: string[];
+  capabilities: {
+    id: string;
+    version: string;
+    available: boolean;
+    permissions: string[];
+  }[];
+}
+
 export interface DiscussionTurn {
   kind: "turn";
   id: string;
   message: string;
-  run_id: string;
+  run_id: string | null;
+  sources?: DiscussionSource[] | null;
   model: string;
   status: DiscussionStatus;
   answer: string | null;
@@ -47,7 +103,7 @@ export type ReviewMessage =
   DiscussionTurn | { kind?: "note"; id?: string; message: string };
 
 type DiscussionEvent =
-  | { type: "started"; id: string; model: string }
+  | { type: "started"; id: string; model: string; sources: DiscussionSource[] }
   | { type: "delta"; text: string }
   | { type: "done"; input_tokens: number | null; output_tokens: number | null }
   | { type: "error"; code: "discussion_unavailable" | "provider_failed" };
@@ -76,22 +132,36 @@ export interface RunEvidence {
   collected_at: string;
 }
 
+export interface CairnReceipt {
+  sequence: number;
+  project_id: string;
+  digest: string;
+  recorded_at: string;
+  fact_count: number;
+  intent_count: number;
+  verification: "unverified";
+}
+
 export interface RunRecords {
   run: RunSummary;
   evidence: RunEvidence[];
   verified_synthetic_digests: string[];
+  remediation_references?: { sequence: number; created_at: string }[];
   cairn?:
     | { status: "not_configured" | "no_observation" | "unavailable" }
     | {
         status: "recorded";
-        receipt: {
-          sequence: number;
-          project_id: string;
-          digest: string;
-          recorded_at: string;
-          fact_count: number;
-        };
+        receipt: CairnReceipt;
         facts: { cairn_id: string; description_sha256: string }[];
+        intents: {
+          cairn_id: string;
+          source_ids: string[];
+          destination_id: string | null;
+          description_sha256: string;
+          authority: "none";
+        }[];
+        previous_receipt: CairnReceipt | null;
+        changed_fact_ids: string[];
       };
   report_metadata: {
     evidence_count: number;
@@ -287,15 +357,16 @@ export const reviewRecordPath = (runId: string, projectId?: string) =>
 async function discuss(
   projectId: string,
   sessionId: string,
-  runId: string,
+  runId: string | undefined,
   question: string,
+  sources: ProjectSource[],
   onEvent: (event: DiscussionEvent) => void,
   signal: AbortSignal,
 ) {
   const response = await responseFor(
     `${sessionPath(projectId, sessionId)}/discussion`,
     {
-      body: { run_id: runId, question },
+      body: { run_id: runId, question, sources },
       signal,
     },
   );
@@ -391,6 +462,32 @@ export const reviewApi = {
   discuss,
   knowledge: (project: string, signal?: AbortSignal) =>
     request<ReviewKnowledge>(knowledgePath(project), { signal }),
+  searchKnowledge: (
+    project: string,
+    query: string,
+    offset: number,
+    selectable: boolean,
+    signal?: AbortSignal,
+  ) =>
+    request<{ items: KnowledgeResult[]; next_offset: number | null }>(
+      `${knowledgePath(project)}/search`,
+      { body: { query, offset, selectable }, signal },
+    ),
+  attachments: (project: string, signal?: AbortSignal) =>
+    request<ReviewAttachment[]>(`${knowledgePath(project)}/attachments`, {
+      signal,
+    }),
+  attach: (project: string, filename: string, body: string) =>
+    request<ReviewAttachment>(`${knowledgePath(project)}/attachments`, {
+      body: { filename, body },
+    }),
+  attachment: (project: string, id: string, signal?: AbortSignal) =>
+    request<ReviewAttachment & { body: string }>(
+      `${knowledgePath(project)}/attachments/${encodeURIComponent(id)}`,
+      { signal },
+    ),
+  capabilities: (signal?: AbortSignal) =>
+    request<ReviewCapabilities>("/capabilities", { signal }),
   saveDocument: (
     project: string,
     kind: KnowledgeDocumentKind,
