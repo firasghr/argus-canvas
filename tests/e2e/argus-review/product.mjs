@@ -1,0 +1,258 @@
+import { join } from "node:path";
+import { expect } from "@playwright/test";
+
+const projectName = "Synthetic management review";
+const profileName = "Controlled review profile";
+const coverageName = "Evidence coverage";
+
+async function openProject(page, name) {
+  await page.getByTestId("sidebar-projects-link").click();
+  await page
+    .getByTestId("projects-page")
+    .getByRole("link", { name, exact: true })
+    .click();
+  await expect(page.getByTestId("project-name")).toHaveText(name);
+}
+
+async function view(page, name) {
+  await page
+    .getByRole("navigation", { name: "Project review views" })
+    .getByRole("link", { name, exact: true })
+    .click();
+}
+
+async function capture(locator, output, mode, name) {
+  if (output)
+    await locator.screenshot({
+      path: join(output, `${mode}-artex-${name}.png`),
+      animations: "disabled",
+    });
+}
+
+async function addLocalText(page, filename) {
+  const section = page.getByRole("region", { name: "Local text attachments" });
+  await section.getByLabel("Choose a local text file").setInputFiles({
+    name: filename,
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "Synthetic defensive evidence for the controlled comparison.",
+    ),
+  });
+  await section.getByRole("button", { name: "Attach text file" }).click();
+  await expect(
+    section.locator("summary").filter({ hasText: filename }),
+  ).toBeVisible();
+}
+
+async function observe(page, state, filename, annotation, age) {
+  const coverage = page.getByRole("region", { name: coverageName });
+  await coverage
+    .getByLabel("Control", { exact: true })
+    .selectOption("remediation_check");
+  await coverage.getByLabel("Evidence assessment").selectOption(state);
+  await coverage.getByRole("searchbox").fill(filename);
+  await coverage.getByRole("button", { name: "Apply filters" }).click();
+  const source = coverage.getByLabel("Evidence source", { exact: true });
+  const expected = source.locator("option").filter({ hasText: filename });
+  await expect(expected).toHaveCount(1);
+  await source.selectOption({ label: await expected.innerText() });
+  const date = new Date(Date.now() - age * 86400000).toISOString().slice(0, 10);
+  await coverage
+    .getByLabel("Observation date (UTC)", { exact: true })
+    .fill(date);
+  await coverage.getByLabel("Observation rationale").fill(annotation);
+  await coverage.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(coverage.getByLabel("Observation rationale")).toHaveValue("");
+}
+
+export async function exerciseProduct(page, { output, mode, model }) {
+  await openProject(page, projectName);
+  await view(page, "Assets");
+  const assets = page.getByRole("region", { name: "Authorized assets" });
+  await assets.getByRole("button", { name: "Add authorized asset" }).click();
+  const editor = page.getByRole("dialog", { name: "Add authorized asset" });
+  await editor.getByLabel("Asset name").fill("Synthetic service owner record");
+  await editor.getByLabel("Asset reference").fill("fixture:controlled-service");
+  await editor
+    .getByLabel("Authorization reference")
+    .fill("Synthetic review scope");
+  await editor.getByLabel("Asset category").selectOption("service");
+  await editor.getByLabel("Asset owner").fill("Defensive review team");
+  const run = editor.getByLabel("Associated recorded run");
+  const choice = run.getByRole("option", { name: /synthetic-management-run/ });
+  await expect(choice).toHaveCount(1);
+  await run.selectOption({ label: await choice.innerText() });
+  await editor.getByRole("button", { name: "Save asset" }).click();
+  await expect(assets).toContainText("Defensive review team");
+
+  await view(page, "Findings");
+  const findings = page.getByRole("region", { name: "Findings", exact: true });
+  await findings
+    .getByLabel("Severity", { exact: true })
+    .selectOption("critical");
+  await expect(findings).toContainText("No matching records.");
+  await findings.getByLabel("Severity", { exact: true }).selectOption("info");
+  await expect(
+    findings.getByRole("link", { name: "Synthetic service owner record" }),
+  ).toBeVisible();
+  await expect(findings).toContainText("Synthetic evidence");
+  await capture(findings, output, mode, "findings");
+  await capture(page, output, mode, "workspace");
+  await findings
+    .getByRole("link", { name: /Open associated evidence/ })
+    .click();
+  const evidence = page.getByRole("region", { name: "Evidence", exact: true });
+  await expect(
+    evidence.getByRole("link", { name: /View associated finding/ }),
+  ).toBeVisible();
+  await evidence.getByRole("link", { name: "Open originating report" }).click();
+  await expect(
+    page.getByRole("region", { name: "Recorded review report" }),
+  ).toContainText("Recorded integrity checks passed");
+
+  await openProject(page, projectName);
+  await view(page, "Intelligence");
+  await addLocalText(page, "controlled-before.txt");
+  await addLocalText(page, "controlled-after.txt");
+  await observe(
+    page,
+    "contradicts",
+    "controlled-before.txt",
+    "Earlier synthetic coverage gap",
+    3,
+  );
+  await observe(
+    page,
+    "supports",
+    "controlled-after.txt",
+    "Later synthetic supporting receipt",
+    1,
+  );
+  const coverage = page.getByRole("region", { name: coverageName });
+  await expect(coverage).toContainText("Contradicted");
+  const compare = coverage.getByRole("region", {
+    name: "Remediation comparison",
+    exact: true,
+  });
+  const earlier = compare.getByLabel("Before observation");
+  const later = compare.getByLabel("After observation");
+  await earlier.selectOption({
+    label: await earlier
+      .getByRole("option", { name: /Earlier synthetic/ })
+      .innerText(),
+  });
+  await later.selectOption({
+    label: await later
+      .getByRole("option", { name: /Later synthetic/ })
+      .innerText(),
+  });
+  await compare
+    .getByLabel("Recommended remediation")
+    .fill("Retain a dated confirmation receipt.");
+  await compare
+    .getByLabel("Operator-reported change")
+    .fill("Review operator added controlled confirmation.");
+  await compare
+    .getByRole("button", { name: "Save before-and-after comparison" })
+    .click();
+  await expect(compare).toContainText("Evidence-supported outcome");
+  await capture(compare, output, mode, "coverage");
+
+  await view(page, "Operations");
+  const ops = page.getByRole("region", { name: "Operations", exact: true });
+  await ops.getByLabel("State", { exact: true }).selectOption("completed");
+  await ops.getByRole("button", { name: "synthetic-management-run" }).click();
+  await expect(ops).toContainText("Recorded tasks");
+  await view(page, "Chat");
+  const inspector = page.getByRole("region", { name: "Session inspector" });
+  await inspector
+    .locator("summary")
+    .filter({ hasText: "Budgeted review discussion" })
+    .click();
+  await expect(inspector).toContainText("Turns with source attribution");
+
+  await openProject(page, "Persistent intelligence fixture");
+  await page.getByRole("link", { name: /synthetic-graph-history/ }).click();
+  const cairn = page.getByRole("region", { name: "Cairn fact provenance" });
+  await cairn
+    .locator("summary")
+    .filter({ hasText: "Interactive recorded Cairn graph" })
+    .click();
+  const graph = cairn.getByRole("region", {
+    name: "Interactive recorded Cairn graph",
+  });
+  await graph.getByLabel("Inspect graph node").selectOption("origin");
+  await expect(graph).toContainText("Changed digest");
+  await expect(graph).toContainText("Superseded observation");
+  await graph.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await graph.getByRole("button", { name: "Pan left", exact: true }).click();
+  await graph.getByRole("button", { name: "Fit graph", exact: true }).click();
+  await capture(graph, output, mode, "graph");
+  await graph.getByLabel("Inspect graph node").focus();
+  await expect(graph.getByLabel("Inspect graph node")).toBeFocused();
+  if (mode === "browser") {
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 820 });
+    await expect(graph.getByLabel("Inspect graph node")).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      )
+      .toBe(true);
+    await page.setViewportSize(viewport);
+  }
+
+  await page.getByTestId("review-settings-link").click();
+  const audited = page.getByLabel("Choose review project");
+  await audited.selectOption({ label: "Synthetic operator fixture" });
+  const approvals = page.getByRole("region", {
+    name: "Approval audit",
+    exact: true,
+  });
+  await expect(approvals).toContainText("approval requested");
+  const diagnostics = page.getByRole("region", {
+    name: "Diagnostics",
+    exact: true,
+  });
+  await diagnostics
+    .getByLabel("Component", { exact: true })
+    .selectOption("strix");
+  await expect(diagnostics).toContainText("strix recovery");
+  await capture(approvals, output, mode, "audit");
+  if (model) {
+    await page
+      .locator("summary")
+      .filter({ hasText: "Named local profiles" })
+      .click();
+    await page.getByLabel("Profile name").fill(profileName);
+    await page
+      .getByLabel("Installed model", { exact: true })
+      .selectOption({ label: model });
+    await page.getByRole("button", { name: "Save model profile" }).click();
+    await page.getByRole("button", { name: "Set active profile" }).click();
+    const selected = page.getByText(new RegExp(profileName));
+    await expect(selected).toBeVisible();
+    await expect(
+      selected.locator("..").getByText("Active", { exact: true }),
+    ).toBeVisible();
+  }
+}
+
+export async function verifyProductRecovery(page, model) {
+  await openProject(page, projectName);
+  await view(page, "Intelligence");
+  await expect(
+    page.getByRole("region", { name: "Remediation comparison", exact: true }),
+  ).toContainText("Evidence-supported outcome");
+  if (model) {
+    await page.getByTestId("review-settings-link").click();
+    await page
+      .locator("summary")
+      .filter({ hasText: "Named local profiles" })
+      .click();
+    const retained = page.getByText(new RegExp(profileName));
+    await expect(
+      retained.locator("..").getByText("Active", { exact: true }),
+    ).toBeVisible();
+  }
+}

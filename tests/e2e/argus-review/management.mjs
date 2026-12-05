@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { expect } from "@playwright/test";
 
+import { exerciseProduct, verifyProductRecovery } from "./product.mjs";
+
 const fixture = `
 import sys
 from pathlib import Path
@@ -190,6 +192,7 @@ export async function exerciseManagement(
   }
 
   await settings(page);
+  await exerciseProduct(page, { output, mode, model });
   const data = page.getByRole("region", {
     name: "Private backups and recovery",
   });
@@ -237,4 +240,5 @@ export async function verifyManagementRecovery(page, { model }) {
   await expect(page.getByText(afterSnapshot)).toHaveCount(0);
   await openProject(page);
   await expect(await openReport(page)).toContainText(decision);
+  await verifyProductRecovery(page, model);
 }
