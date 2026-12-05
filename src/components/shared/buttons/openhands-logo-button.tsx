@@ -1,8 +1,10 @@
 import { useTranslation } from "react-i18next";
 import OpenHandsLogo from "#/assets/branding/openhands-logo.svg?react";
+import { ScanEye } from "lucide-react";
 import { NavigationLink } from "#/components/shared/navigation-link";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
+import { APP_PRODUCT_NAME, ARGUS_REVIEW } from "#/utils/review-mode";
 
 const DEFAULT_LOGO_WIDTH = 46;
 const DEFAULT_LOGO_HEIGHT = 30;
@@ -23,7 +25,10 @@ export function OpenHandsLogoButton({
 }: OpenHandsLogoButtonProps = {}) {
   const { t } = useTranslation("openhands");
 
-  const ariaLabel = t(I18nKey.BRANDING$OPENHANDS_LOGO);
+  const ariaLabel = ARGUS_REVIEW
+    ? APP_PRODUCT_NAME
+    : t(I18nKey.BRANDING$OPENHANDS_LOGO);
+  const Logo = ARGUS_REVIEW ? ScanEye : OpenHandsLogo;
 
   return (
     <NavigationLink
@@ -31,7 +36,7 @@ export function OpenHandsLogoButton({
       aria-label={ariaLabel}
       className={cn(className)}
     >
-      <OpenHandsLogo
+      <Logo
         width={logoWidth}
         height={logoHeight}
         className={cn(

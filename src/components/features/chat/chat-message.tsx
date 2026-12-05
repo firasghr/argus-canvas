@@ -40,6 +40,8 @@ interface ChatMessageProps {
   timestamp?: string;
   /** The message is a reply still being streamed in. */
   isStreaming?: boolean;
+  /** Render recorded operator text without loading Markdown resources. */
+  plainText?: boolean;
 }
 
 export function ChatMessage({
@@ -56,6 +58,7 @@ export function ChatMessage({
   onStop,
   timestamp,
   isStreaming = false,
+  plainText = false,
 }: React.PropsWithChildren<ChatMessageProps>) {
   const { t } = useTranslation("openhands");
   const [isHovering, setIsHovering] = React.useState(false);
@@ -155,6 +158,7 @@ export function ChatMessage({
         isHovering={isHovering}
         isExpanded={isExpanded}
         onTruncatableChange={setIsTruncatable}
+        plainText={plainText}
       />
     </div>
   ) : (

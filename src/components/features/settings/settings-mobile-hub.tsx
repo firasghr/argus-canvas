@@ -7,6 +7,7 @@ import { AgentCanvasUpdateCard } from "#/components/features/settings/agent-canv
 import { BackendSyncedSettingsBadge } from "#/components/features/settings/backend-synced-settings-badge";
 import { CloudSettingsLink } from "#/components/features/settings/cloud-settings-link";
 import { IntegrationsSettingsLink } from "#/components/features/settings/integrations-settings-link";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
 
 interface SettingsMobileHubProps {
   navigationItems: SettingsNavRenderedItem[];
@@ -37,13 +38,15 @@ export function SettingsMobileHub({ navigationItems }: SettingsMobileHubProps) {
             icon={renderedItem.item.icon}
           />
         ))}
-        <IntegrationsSettingsLink />
-        <CloudSettingsLink />
+        {!ARGUS_REVIEW && <IntegrationsSettingsLink />}
+        {!ARGUS_REVIEW && <CloudSettingsLink />}
       </nav>
-      <AgentCanvasUpdateCard />
-      <div className="pt-1">
-        <BackendSyncedSettingsBadge />
-      </div>
+      {!ARGUS_REVIEW && <AgentCanvasUpdateCard />}
+      {!ARGUS_REVIEW && (
+        <div className="pt-1">
+          <BackendSyncedSettingsBadge />
+        </div>
+      )}
     </div>
   );
 }

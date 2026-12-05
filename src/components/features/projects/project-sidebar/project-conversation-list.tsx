@@ -32,6 +32,9 @@ import {
 import { formatTimeDelta } from "#/utils/format-time-delta";
 import { conversationStateLabel } from "#/utils/project-conversation-state";
 import { cn } from "#/utils/utils";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { reviewCopy } from "#/api/review/review-copy";
+import { reviewConversationPath } from "#/utils/review-paths";
 import { ProjectPanelGroup } from "#/components/features/projects/project-panel/project-panel-group";
 import {
   ATTENTION_LABEL,
@@ -243,7 +246,11 @@ function ConversationRow({
       )}
     >
       <NavigationLink
-        to={`/conversations/${id}`}
+        to={
+          ARGUS_REVIEW
+            ? reviewConversationPath(conversation.conversation_id)
+            : `/conversations/${id}`
+        }
         data-testid="project-conversation"
         data-attention={conversation.attention}
         aria-current={isCurrent ? "page" : undefined}
@@ -268,7 +275,11 @@ function ConversationRow({
             className="line-clamp-2 text-xs text-muted"
           >
             {isCurrent ? `${t(I18nKey.PROJECTS$YOU_ARE_HERE)} · ` : null}
-            <StatusLine conversation={conversation} statuses={statuses} />
+            {ARGUS_REVIEW ? (
+              reviewCopy.session
+            ) : (
+              <StatusLine conversation={conversation} statuses={statuses} />
+            )}
           </span>
         </span>
       </NavigationLink>
@@ -292,6 +303,40 @@ function ConversationRow({
         </div>
       ) : null}
     </li>
+  );
+}
+
+export function ReviewConversationList({
+  conversations,
+  conversationId,
+}: {
+  conversations: ProjectConversation[];
+  conversationId?: string;
+}) {
+  const current = projectIdKey(conversationId ?? "");
+  return (
+    <div data-testid="project-conversations" className="flex flex-col gap-3">
+      <ProjectPanelGroup
+        id="review-sessions"
+        label={reviewCopy.sessions}
+        count={conversations.length}
+      >
+        {conversations.map((conversation) => (
+          <ConversationRow
+            key={conversation.conversation_id}
+            conversation={conversation}
+            mark="idle"
+            title={conversation.title ?? conversation.conversation_id}
+            isCurrent={projectIdKey(conversation.conversation_id) === current}
+            fileCount={0}
+            statuses={new Map()}
+          />
+        ))}
+      </ProjectPanelGroup>
+      {conversations.length ? null : (
+        <p className="text-sm text-muted">{reviewCopy.noSessions}</p>
+      )}
+    </div>
   );
 }
 
@@ -341,6 +386,14 @@ export function ProjectConversationList({
   if (!board) {
     return <p className="text-sm text-muted">{t(I18nKey.PROJECTS$LOADING)}</p>;
   }
+
+  if (ARGUS_REVIEW)
+    return (
+      <ReviewConversationList
+        conversations={board.conversations}
+        conversationId={conversationId}
+      />
+    );
 
   const row = (conversation: ProjectConversation, title: string) => {
     const key = projectIdKey(conversation.conversation_id);

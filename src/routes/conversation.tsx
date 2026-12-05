@@ -35,6 +35,8 @@ import { WebSocketProviderWrapper } from "#/contexts/websocket-provider-wrapper"
 import { useErrorMessageStore } from "#/stores/error-message-store";
 import { I18nKey } from "#/i18n/declaration";
 import { useCloudSandboxAutoResume } from "#/hooks/mutation/use-cloud-sandbox-auto-resume";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { ReviewConversation } from "#/components/features/review/review-conversation";
 
 function AppContent() {
   const { t } = useTranslation("openhands");
@@ -260,6 +262,10 @@ function AppContent() {
 }
 
 export function ConversationView() {
+  return ARGUS_REVIEW ? <ReviewConversation /> : <OpenHandsConversationView />;
+}
+
+function OpenHandsConversationView() {
   const { conversationId } = useConversationId();
   if (conversationId.startsWith(CONVERSATION_LAUNCH_PREFIX))
     return <ConversationLaunchView launchId={conversationId} />;

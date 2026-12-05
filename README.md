@@ -1,5 +1,12 @@
 <a name="readme-top"></a>
 
+## ARGUS Local Review
+
+Build the ARGUS-branded Canvas with `npm run build:argus` and serve it from the
+authenticated ARGUS Engine review service. The [startup and compatibility
+guide](docs/ARGUS_NATIVE_REVIEW.md) covers both checkouts, supported review
+features, and browser verification.
+
 <div align="center">
   <img src="https://assets.openhands.dev/logo-whitebackground.png" alt="OpenHands logo" width="340">
   <h1 align="center" style="border-bottom: none">Agent Canvas</h1>

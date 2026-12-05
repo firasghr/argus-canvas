@@ -9,6 +9,7 @@ import { SettingsMobileHub } from "#/components/features/settings/settings-mobil
 import { getFirstAvailablePath } from "#/utils/settings-utils";
 import { getLockedCloudHost } from "#/api/agent-server-config";
 import { LOCKED_CLOUD_SETTINGS_NAV_PATH } from "#/constants/settings-nav";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
 
 export default function SettingsIndex() {
   const isMobile = useBreakpoint(SETTINGS_COMPACT_MAX_WIDTH);
@@ -22,7 +23,7 @@ export default function SettingsIndex() {
   // Locked-to-Cloud (SaaS / self-hosted OHE) lists only the Application page,
   // so land there instead of the Agent library (OHE-3168).
   const fallbackPath =
-    getLockedCloudHost() !== null
+    ARGUS_REVIEW || getLockedCloudHost() !== null
       ? LOCKED_CLOUD_SETTINGS_NAV_PATH
       : (getFirstAvailablePath(config?.feature_flags) ?? "/settings/app");
 
