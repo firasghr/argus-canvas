@@ -18,6 +18,8 @@ import { CONVERSATION_TAB_PANEL_ID } from "#/components/features/conversation/co
 import { settingsLikeMainScrollClassName } from "#/utils/settings-like-page-layout-classes";
 import { cn } from "#/utils/utils";
 import { projectPath } from "#/utils/project-paths";
+import { productCopy } from "#/api/review/review-product-copy";
+import { ReviewCairnGraph } from "./review-cairn-graph";
 import { ReviewRunReport } from "./review-run-report";
 
 const tabs = [
@@ -133,6 +135,10 @@ function CairnFacts({ graph }: { graph: NonNullable<RunRecords["cairn"]> }) {
       {graph.status === "recorded" ? (
         <>
           <p>{reviewCopy.cairnUnverified}</p>
+          <details>
+            <summary className="cursor-pointer">{productCopy.graph}</summary>
+            <ReviewCairnGraph graph={graph} />
+          </details>
           <p className="text-xs text-muted">
             {`${graph.receipt.project_id} · #${graph.receipt.sequence} · ${new Date(graph.receipt.recorded_at).toLocaleString()}`}
           </p>
@@ -237,8 +243,11 @@ function RecordDetail({
   onBack: () => void;
 }) {
   const { t } = useTranslation("openhands");
-  const [selected, setSelected] =
-    React.useState<(typeof tabs)[number]["id"]>("evidence");
+  const [params] = useSearchParams();
+  const initial = params.get("tab");
+  const [selected, setSelected] = React.useState<(typeof tabs)[number]["id"]>(
+    initial === "report" || initial === "activity" ? initial : "evidence",
+  );
   const tabRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
   const { data, isError } = useQuery({
     ...queryOptions,

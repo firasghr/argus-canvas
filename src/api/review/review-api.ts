@@ -1,3 +1,16 @@
+import type {
+  AuditEvent,
+  AuditKind,
+  CatalogPage,
+  CatalogQuery,
+  Coverage,
+  InspectedSession,
+  ModelProfiles,
+  NewComparison,
+  NewObservation,
+  ProfileInput,
+  ProjectOverview,
+} from "./review-product-types";
 import { isManagedDesktopReview } from "#/utils/desktop-shell";
 
 export interface ReviewProject {
@@ -165,6 +178,10 @@ export interface RunRecords {
         }[];
         previous_receipt: CairnReceipt | null;
         changed_fact_ids: string[];
+        previous_fact_digests?: {
+          cairn_id: string;
+          description_sha256: string;
+        }[];
       };
   report_metadata: {
     evidence_count: number;
@@ -234,6 +251,9 @@ export interface ReviewAccounting {
   budget: ReviewBudget;
   usage: ReviewModelSettings["usage"];
   linked_engine_operation_units: number;
+  remaining_attempts: number;
+  remaining_output: number;
+  statuses: Record<string, number>;
   provider_charge: null;
 }
 export interface ReviewBackup {
@@ -287,6 +307,7 @@ export interface ReviewSystemStatus {
     available: boolean | null;
     signal: string;
     verification: "current_probe" | "historical" | "unverified";
+    reference_revision?: string | null;
     version: string | null;
   }[];
 }
@@ -299,6 +320,9 @@ export interface ReviewAsset {
   revision: number;
   updated_at: string;
   retired_at: string | null;
+  category: "application" | "service" | "repository" | "data" | "other";
+  owner: string;
+  linked_run_id: string | null;
 }
 
 export interface OperationEvent {
@@ -416,8 +440,12 @@ const knowledgePath = (projectId: string) =>
 const reportPath = (projectId: string, runId: string) =>
   `${projectPath(projectId)}/reports/${encodeURIComponent(runId)}`;
 
-export const reviewRecordPath = (runId: string, projectId?: string) =>
-  `/records?${new URLSearchParams({ run: runId, ...(projectId ? { project: projectId } : {}) })}`;
+export const reviewRecordPath = (
+  runId: string,
+  projectId?: string,
+  tab?: "report" | "activity",
+) =>
+  `/records?${new URLSearchParams({ run: runId, ...(projectId ? { project: projectId } : {}), ...(tab ? { tab } : {}) })}`;
 
 async function discuss(
   projectId: string,
@@ -492,7 +520,10 @@ export const reviewApi = {
     body: Pick<
       ReviewAsset,
       "name" | "reference" | "authorization_reference" | "revision"
-    > & { retired: boolean },
+    > &
+      Pick<ReviewAsset, "category" | "owner" | "linked_run_id"> & {
+        retired: boolean;
+      },
   ) =>
     request<ReviewAsset>(
       `${projectPath(id)}/assets${assetId ? `/${encodeURIComponent(assetId)}` : ""}`,
@@ -579,6 +610,59 @@ export const reviewApi = {
   async exportKnowledge(project: string) {
     return (await responseFor(`${knowledgePath(project)}/export`)).blob();
   },
+  overview: (project: string, signal?: AbortSignal) =>
+    request<ProjectOverview>(`${projectPath(project)}/overview`, { signal }),
+  catalog: (project: string, body: CatalogQuery, signal?: AbortSignal) =>
+    request<CatalogPage>(`${projectPath(project)}/catalog`, { body, signal }),
+  async exportCatalog(project: string, body: CatalogQuery) {
+    return (
+      await responseFor(`${projectPath(project)}/catalog/export`, { body })
+    ).blob();
+  },
+  runs: (
+    project: string,
+    q: string,
+    state: string,
+    offset: number,
+    signal?: AbortSignal,
+  ) =>
+    request<RunSummary[]>(
+      `${projectPath(project)}/runs?${new URLSearchParams({ q, ...(state ? { state } : {}), offset: String(offset) })}`,
+      { signal },
+    ),
+  inspectSessions: (project: string, offset: number, signal?: AbortSignal) =>
+    request<InspectedSession[]>(
+      `${projectPath(project)}/session-inspector?offset=${offset}`,
+      { signal },
+    ),
+  audit: (
+    project: string,
+    category: AuditKind,
+    q: string,
+    offset: number,
+    component: string,
+    signal?: AbortSignal,
+  ) =>
+    request<AuditEvent[]>(
+      `${projectPath(project)}/audit?${new URLSearchParams({ category, q, offset: String(offset), ...(component ? { component } : {}) })}`,
+      { signal },
+    ),
+  coverage: (project: string, signal?: AbortSignal) =>
+    request<Coverage>(`${projectPath(project)}/coverage`, { signal }),
+  observe: (project: string, body: NewObservation) =>
+    request(`${projectPath(project)}/coverage/observations`, { body }),
+  compareEvidence: (project: string, body: NewComparison) =>
+    request(`${projectPath(project)}/coverage/comparisons`, { body }),
+  modelProfiles: (signal?: AbortSignal) =>
+    request<ModelProfiles>("/model/profiles", { signal }),
+  saveProfile: (id: string | undefined, body: ProfileInput) =>
+    request(`/model/profiles${id ? `/${encodeURIComponent(id)}` : ""}`, {
+      body,
+    }),
+  activateProfile: (id: string, revision: number) =>
+    request(`/model/profiles/${encodeURIComponent(id)}/activate`, {
+      body: { revision },
+    }),
   modelSettings: (signal?: AbortSignal) =>
     request<ReviewModelSettings>("/model", { signal }),
   localModels: (signal?: AbortSignal) =>

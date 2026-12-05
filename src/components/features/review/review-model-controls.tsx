@@ -5,6 +5,7 @@ import {
   type ReviewBudget,
   type ReviewModelSettings,
 } from "#/api/review/review-api";
+import { productCopy } from "#/api/review/review-product-copy";
 import { managementCopy as copy } from "#/api/review/review-management-copy";
 import { reviewCopy } from "#/api/review/review-copy";
 import { BrandButton } from "#/components/features/settings/brand-button";
@@ -250,6 +251,14 @@ export function ProjectReviewAccounting({
             <dd>{`${budget.attempted_turns} / ${budget.daily_turn_limit}`}</dd>
             <dt>{copy.outputAllocated}</dt>
             <dd>{`${budget.allocated_output_tokens} / ${budget.daily_output_limit}`}</dd>
+            <dt>{productCopy.remainingAttempts}</dt>
+            <dd>{accounting.data.remaining_attempts}</dd>
+            <dt>{productCopy.remainingOutput}</dt>
+            <dd>{accounting.data.remaining_output}</dd>
+            <dt>{productCopy.failed}</dt>
+            <dd>{accounting.data.statuses?.failed ?? 0}</dd>
+            <dt>{productCopy.interrupted}</dt>
+            <dd>{accounting.data.statuses?.interrupted ?? 0}</dd>
             <dt>{copy.resets}</dt>
             <dd>{new Date(budget.resets_at).toLocaleString()}</dd>
             <dt>{copy.engineUnits}</dt>

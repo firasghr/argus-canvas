@@ -1,3 +1,4 @@
+import { productCopy } from "#/api/review/review-product-copy";
 import { operatorCopy } from "#/api/review/review-operator-copy";
 import { useQuery } from "@tanstack/react-query";
 import { reviewApi } from "#/api/review/review-api";
@@ -108,6 +109,9 @@ export function ReviewSystemStatus() {
                     {signals[item.signal] ?? operatorCopy.signalUnavailable}
                   </span>
                 </div>
+                {item.reference_revision && (
+                  <p className="break-all text-xs text-muted">{`${productCopy.referenceRevision} · ${item.reference_revision}`}</p>
+                )}
               </li>
             ))}
           </ul>

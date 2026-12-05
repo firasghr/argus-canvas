@@ -87,7 +87,7 @@ function EventRows({
   );
 }
 
-function RecordedRun({
+export function RecordedRun({
   project,
   id,
   onRun,

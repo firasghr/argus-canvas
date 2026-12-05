@@ -13,6 +13,11 @@ import { rememberReviewSelection } from "./review-selection";
 import { ReviewSystemStatus } from "./review-system-status";
 import { ReviewCapabilities } from "./review-capabilities";
 import { LocalModelPicker, ModelUsageRows } from "./review-model-controls";
+import {
+  ReviewNamedProfiles,
+  ReviewSettingsAudit,
+  ReviewSettingsNavigation,
+} from "./review-product-settings";
 import { ReviewDataManagement } from "./review-data-management";
 
 const availabilityLabels = {
@@ -77,11 +82,22 @@ export function ReviewAppSettings() {
         }}
       />
       <ThemeInput />
-      <LocalModelPicker />
-      <ReviewSystemStatus />
-      <ReviewCapabilities />
-      <ReviewModelUsage />
-      <ReviewDataManagement />
+      <ReviewSettingsNavigation />
+      <div id="review-models" className="flex flex-col gap-3">
+        <LocalModelPicker />
+        <ReviewModelUsage />
+        <ReviewNamedProfiles />
+      </div>
+      <div id="review-components">
+        <ReviewSystemStatus />
+      </div>
+      <div id="review-capabilities">
+        <ReviewCapabilities />
+      </div>
+      <ReviewSettingsAudit />
+      <div id="review-storage">
+        <ReviewDataManagement />
+      </div>
       <p className="text-sm text-muted">{reviewCopy.reviewOnly}</p>
       <div className="flex flex-wrap gap-2">
         <BrandButton

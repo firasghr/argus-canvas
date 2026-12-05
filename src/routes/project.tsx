@@ -1,6 +1,6 @@
 import { operatorCopy } from "#/api/review/review-operator-copy";
 import React from "react";
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, MessageSquare, Pencil, Plus } from "lucide-react";
 import { HttpError } from "@openhands/typescript-client";
@@ -36,10 +36,23 @@ import { ReviewProjectKnowledge } from "#/components/features/review/review-proj
 import { reviewProjectMeta } from "#/api/review/review-projects";
 import { ReviewOperatorWorkspace } from "#/components/features/review/review-operator-workspace";
 
+import {
+  productView,
+  ReviewCatalogView,
+  ReviewOperations,
+  ReviewOverview,
+  ReviewSessionInspector,
+  ReviewViewNavigation,
+} from "#/components/features/review/review-product-workspace";
+import { ReviewCoverage } from "#/components/features/review/review-coverage";
+import { ReviewAssets } from "#/components/features/review/review-assets";
+
 /** /projects/:projectId: the coordinator, the board, the files and the memory. */
 export default function ProjectPage() {
   const { t } = useTranslation("openhands");
   const { projectId } = useParams();
+  const [params] = useSearchParams();
+  const view = productView(params.get("view"));
   const enabled = useProjectsEnabled();
   const { data: project, error } = useProject(projectId);
   const {
@@ -169,53 +182,88 @@ export default function ProjectPage() {
           </section>
         )}
 
-        <section
-          aria-labelledby="project-board-title"
-          className="flex flex-col gap-3"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2
-              id="project-board-title"
-              className="text-base font-medium text-foreground"
-            >
-              {ARGUS_REVIEW
-                ? reviewCopy.sessions
-                : t(I18nKey.PROJECTS$CONVERSATIONS)}
-            </h2>
-            {ARGUS_REVIEW && !archived && (
-              <BrandButton
-                type="button"
-                variant="primary"
-                startContent={<Plus size={16} />}
-                onClick={() => setIsCreatingSession(true)}
-              >
-                {reviewCopy.newSession}
-              </BrandButton>
+        {ARGUS_REVIEW && (
+          <>
+            <ReviewViewNavigation project={projectId} view={view} />
+            {view === "overview" && <ReviewOverview project={projectId} />}
+            {(view === "findings" || view === "evidence") && (
+              <ReviewCatalogView
+                key={`${view}-${params.get("search") ?? ""}`}
+                project={projectId}
+                kind={view}
+              />
             )}
-          </div>
-          {ARGUS_REVIEW && boardLoading ? (
-            <p className="text-sm text-muted">{t(I18nKey.PROJECTS$LOADING)}</p>
-          ) : ARGUS_REVIEW && boardError ? (
-            <p role="alert" className="text-sm text-danger">
-              {t(I18nKey.PROJECTS$LOAD_FAILED)}
-            </p>
-          ) : (
-            <ProjectBoard projectId={projectId} conversations={conversations} />
-          )}
-        </section>
+            {(view === "operations" || view === "reports") && (
+              <ReviewOperations
+                key={view}
+                project={projectId}
+                reports={view === "reports"}
+              />
+            )}
+            {view === "chat" && <ReviewSessionInspector project={projectId} />}
+            {view === "assets" && (
+              <ReviewAssets project={projectId} archived={archived} />
+            )}
+            {view === "intelligence" && (
+              <ReviewCoverage project={projectId} archived={archived} />
+            )}
+          </>
+        )}
+
+        {(!ARGUS_REVIEW || view === "overview" || view === "chat") && (
+          <section
+            aria-labelledby="project-board-title"
+            className="flex flex-col gap-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2
+                id="project-board-title"
+                className="text-base font-medium text-foreground"
+              >
+                {ARGUS_REVIEW
+                  ? reviewCopy.sessions
+                  : t(I18nKey.PROJECTS$CONVERSATIONS)}
+              </h2>
+              {ARGUS_REVIEW && !archived && (
+                <BrandButton
+                  type="button"
+                  variant="primary"
+                  startContent={<Plus size={16} />}
+                  onClick={() => setIsCreatingSession(true)}
+                >
+                  {reviewCopy.newSession}
+                </BrandButton>
+              )}
+            </div>
+            {ARGUS_REVIEW && boardLoading ? (
+              <p className="text-sm text-muted">
+                {t(I18nKey.PROJECTS$LOADING)}
+              </p>
+            ) : ARGUS_REVIEW && boardError ? (
+              <p role="alert" className="text-sm text-danger">
+                {t(I18nKey.PROJECTS$LOAD_FAILED)}
+              </p>
+            ) : (
+              <ProjectBoard
+                projectId={projectId}
+                conversations={conversations}
+              />
+            )}
+          </section>
+        )}
 
         {!ARGUS_REVIEW && (
           <ProjectFiles projectId={projectId} titles={titles} />
         )}
         {!ARGUS_REVIEW && <ProjectMemory projectId={projectId} />}
-        {ARGUS_REVIEW && (
+        {ARGUS_REVIEW && view === "overview" && (
           <ReviewOperatorWorkspace
             key={`operations-${projectId}`}
             project={projectId}
             archived={archived}
           />
         )}
-        {ARGUS_REVIEW && (
+        {ARGUS_REVIEW && (view === "overview" || view === "intelligence") && (
           <ReviewProjectKnowledge
             key={projectId}
             project={projectId}

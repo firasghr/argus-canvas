@@ -34,6 +34,8 @@ Rebuilds stage and verify the replacement bundle before changing the launch
 path. Keep enough free space to hold the previous and staged bundles together.
 [Phase 02 candidate verification](verification/argus-native-review/M4_PHASE_02.md)
 and [Phase 03 operator workspace verification](verification/argus-native-review/M4_PHASE_03.md).
+See [ARTEX-inspired workspace verification](verification/argus-native-review/M4_ARTEX.md)
+for the current paired candidate, startup commands, and production captures.
 
 The desktop data directory is `~/Library/Application Support/ARGUS`. It must be
 owned by the current user with mode `0700`; the SQLite database is

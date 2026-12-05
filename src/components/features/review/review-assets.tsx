@@ -1,7 +1,14 @@
+import { Link } from "react-router";
+import { productCopy, assetCategories } from "#/api/review/review-product-copy";
+import { useReviewKnowledge } from "#/hooks/query/use-review";
 import { operatorCopy } from "#/api/review/review-operator-copy";
 import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { reviewApi, type ReviewAsset } from "#/api/review/review-api";
+import {
+  reviewApi,
+  reviewRecordPath,
+  type ReviewAsset,
+} from "#/api/review/review-api";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
 import { ModalBody } from "#/components/shared/modals/modal-body";
@@ -22,6 +29,12 @@ function AssetEditor({
   const [authorization, setAuthorization] = React.useState(
     asset?.authorization_reference ?? "",
   );
+  const [category, setCategory] = React.useState<ReviewAsset["category"]>(
+    asset?.category ?? "other",
+  );
+  const [owner, setOwner] = React.useState(asset?.owner ?? "");
+  const [linkedRun, setLinkedRun] = React.useState(asset?.linked_run_id ?? "");
+  const knowledge = useReviewKnowledge(project);
   const [retired, setRetired] = React.useState(Boolean(asset?.retired_at));
   const title = asset
     ? operatorCopy.editAuthorizedAsset
@@ -34,6 +47,9 @@ function AssetEditor({
         authorization_reference: authorization,
         revision: asset?.revision ?? 0,
         retired,
+        category,
+        owner,
+        linked_run_id: linkedRun || null,
       }),
     meta: { disableToast: true },
     onSuccess: async () => {
@@ -45,6 +61,9 @@ function AssetEditor({
           queryKey: ["argus-review", "operations", project],
         }),
       ]);
+      await client.invalidateQueries({
+        queryKey: ["argus-review", "overview", project],
+      });
       onClose();
     },
   });
@@ -91,6 +110,47 @@ function AssetEditor({
               value={authorization}
               onChange={(event) => setAuthorization(event.target.value)}
             />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {productCopy.assetCategory}
+            <select
+              className={formControlFieldClassName}
+              value={category}
+              onChange={(event) =>
+                setCategory(event.target.value as ReviewAsset["category"])
+              }
+            >
+              {Object.entries(assetCategories).map(([key, label]) => (
+                <option value={key} key={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {productCopy.assetOwner}
+            <input
+              className={formControlFieldClassName}
+              value={owner}
+              maxLength={160}
+              onChange={(event) => setOwner(event.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {productCopy.assetRun}
+            <select
+              className={formControlFieldClassName}
+              value={linkedRun}
+              onChange={(event) => setLinkedRun(event.target.value)}
+            >
+              <option value="">{productCopy.noRun}</option>
+              {knowledge.data?.records.map(({ run }) => (
+                <option
+                  key={run.id}
+                  value={run.id}
+                >{`${run.project_id} · ${run.id.slice(0, 8)}`}</option>
+              ))}
+            </select>
           </label>
           {asset && (
             <label className="flex items-center gap-2 text-sm">
@@ -169,6 +229,7 @@ export function ReviewAssets({
             <li
               className="flex flex-wrap items-start justify-between gap-2 py-3"
               key={asset.id}
+              id={`asset-${asset.id}`}
             >
               <dl className="min-w-0">
                 <dt>
@@ -176,6 +237,21 @@ export function ReviewAssets({
                   {asset.retired_at && operatorCopy.retiredSuffix}
                 </dt>
                 <dd className="break-all">{asset.reference}</dd>
+                <dd className="text-muted">
+                  {[assetCategories[asset.category], asset.owner]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </dd>
+                {asset.linked_run_id && (
+                  <dd>
+                    <Link
+                      className="underline"
+                      to={reviewRecordPath(asset.linked_run_id, project)}
+                    >
+                      {productCopy.evidenceSource}
+                    </Link>
+                  </dd>
+                )}
                 <dd className="break-all text-muted">
                   {operatorCopy.authorizationReferenceLabel}{" "}
                   {asset.authorization_reference}
