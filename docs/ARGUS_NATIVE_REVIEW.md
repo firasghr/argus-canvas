@@ -188,6 +188,27 @@ The original project edit dialog supports rename, description, archive and
 restore. The **Archived projects** filter keeps saved conversations and exports
 reachable. Archived workspaces are read-only until restored.
 
+## Models, reports and private data
+
+In **Settings → Application**, select an installed **Local discussion model**
+or disable inference and save. The original Settings controls show the active
+model and recorded usage. Configure the loopback Ollama port in the service
+environment or the private desktop configuration. The model selector uses
+the inventory from that daemon.
+
+In a project, use **Project discussion budget** for daily UTC attempt and
+output-token allowances. Started attempts retain their allocation after
+failure or cancellation. A linked Engine record's **Report metadata** tab
+shows recorded integrity, provenance, findings, remediation and review notes.
+Export HTML for a readable report or JSON for the complete scoped project
+history. Review decisions carry no execution authority.
+
+**Private backups and recovery** keeps consistent copies beside the active
+database. Set the retention count and confirm removal of older snapshots.
+Restore creates a separate private database. See the [Phase 05 verification
+report](verification/argus-native-review/M4_PHASE_05.md) for launching the
+recovered copy and reproducing acceptance.
+
 ## Compatibility
 
 | OpenHands surface | ARGUS support | Adapter or limit |

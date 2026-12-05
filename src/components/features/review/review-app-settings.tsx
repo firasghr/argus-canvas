@@ -8,9 +8,12 @@ import { BrandButton } from "#/components/features/settings/brand-button";
 import { disconnectReview, reviewApi } from "#/api/review/review-api";
 import { SettingsInput } from "#/components/features/settings/settings-input";
 import { reviewCopy } from "#/api/review/review-copy";
+import { managementCopy } from "#/api/review/review-management-copy";
 import { rememberReviewSelection } from "./review-selection";
 import { ReviewSystemStatus } from "./review-system-status";
 import { ReviewCapabilities } from "./review-capabilities";
+import { LocalModelPicker, ModelUsageRows } from "./review-model-controls";
+import { ReviewDataManagement } from "./review-data-management";
 
 const availabilityLabels = {
   available: reviewCopy.modelAvailable,
@@ -46,27 +49,10 @@ function ReviewModelUsage() {
           .join(" · ")}
       />
       <h3 className="text-sm font-medium">{reviewCopy.recordedUsage}</h3>
-      {!status.data.usage.length && (
-        <p className="text-sm text-muted">{reviewCopy.noUsage}</p>
-      )}
-      {status.data.usage.map((item) => (
-        <div
-          key={item.model}
-          className="rounded-lg border border-control p-3 text-sm"
-        >
-          <strong>{item.model}</strong>
-          <dl className="mt-2 grid grid-cols-2 gap-1">
-            <dt>{reviewCopy.inputTokens}</dt>
-            <dd>{item.input_tokens ?? reviewCopy.usageUnavailable}</dd>
-            <dt>{reviewCopy.outputTokens}</dt>
-            <dd>{item.output_tokens ?? reviewCopy.usageUnavailable}</dd>
-            <dt>{reviewCopy.usagePartial}</dt>
-            <dd>
-              {item.incomplete_counts} / {item.turns}
-            </dd>
-          </dl>
-        </div>
-      ))}
+      <p className="text-xs text-muted">
+        {managementCopy.providerCharges} · {managementCopy.chargesUnknown}
+      </p>
+      <ModelUsageRows usage={status.data.usage} />
     </section>
   );
 }
@@ -91,9 +77,11 @@ export function ReviewAppSettings() {
         }}
       />
       <ThemeInput />
+      <LocalModelPicker />
       <ReviewSystemStatus />
       <ReviewCapabilities />
       <ReviewModelUsage />
+      <ReviewDataManagement />
       <p className="text-sm text-muted">{reviewCopy.reviewOnly}</p>
       <div className="flex flex-wrap gap-2">
         <BrandButton

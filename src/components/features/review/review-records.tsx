@@ -18,6 +18,7 @@ import { CONVERSATION_TAB_PANEL_ID } from "#/components/features/conversation/co
 import { settingsLikeMainScrollClassName } from "#/utils/settings-like-page-layout-classes";
 import { cn } from "#/utils/utils";
 import { projectPath } from "#/utils/project-paths";
+import { ReviewRunReport } from "./review-run-report";
 
 const tabs = [
   { id: "evidence", label: reviewCopy.evidence, icon: Fingerprint },
@@ -337,7 +338,12 @@ function RecordDetail({
               </>
             )}
             {selected === "activity" && <RecordedActivity runId={runId} />}
-            {selected === "report" && <ReportMetadata records={data} />}
+            {selected === "report" &&
+              (project ? (
+                <ReviewRunReport key={runId} project={project} run={runId} />
+              ) : (
+                <ReportMetadata records={data} />
+              ))}
           </div>
         </>
       ) : (

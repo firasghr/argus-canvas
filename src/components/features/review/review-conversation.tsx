@@ -12,6 +12,7 @@ import {
 } from "#/api/review/review-api";
 import { reviewCopy } from "#/api/review/review-copy";
 import { intelligenceCopy } from "#/api/review/review-intelligence-copy";
+import { managementCopy } from "#/api/review/review-management-copy";
 import { ChatMessage } from "#/components/features/chat/chat-message";
 import { ChatMessagesSkeleton } from "#/components/features/chat/chat-messages-skeleton";
 import { ChatSuggestions } from "#/components/features/chat/chat-suggestions";
@@ -42,6 +43,7 @@ import { ReviewComposer } from "./review-composer";
 import { useRememberReviewSelection } from "./review-selection";
 import { ReviewRecords } from "./review-records";
 import { ReviewEvidencePicker } from "./review-evidence-picker";
+import { reviewAccountingKey } from "./review-model-controls";
 import {
   knowledgeSearchKey,
   ReviewDiscussionSources,
@@ -172,6 +174,9 @@ function ReviewChat({
       client.invalidateQueries({
         queryKey: knowledgeSearchKey(session.project_id),
       }),
+      client.invalidateQueries({
+        queryKey: reviewAccountingKey(session.project_id),
+      }),
       refresh(),
     ]);
 
@@ -184,7 +189,7 @@ function ReviewChat({
     abort.current = controller;
     setGenerating(true);
     let started = false;
-    let rejected = false;
+    let rejected: string | undefined;
     try {
       await reviewApi.discuss(
         session.project_id,
@@ -216,13 +221,16 @@ function ReviewChat({
                 },
             );
           } else if (event.type === "error" && !started) {
-            rejected = true;
-            setError(reviewCopy.discussionBusy);
+            rejected =
+              event.code === "budget_exhausted"
+                ? managementCopy.budgetExhausted
+                : reviewCopy.discussionBusy;
+            setError(rejected);
           }
         },
         controller.signal,
       );
-      if (rejected) throw new RangeError(reviewCopy.discussionBusy);
+      if (rejected) throw new RangeError(rejected);
     } catch (failure) {
       if (!started) throw failure;
     } finally {
