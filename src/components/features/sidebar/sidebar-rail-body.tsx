@@ -1,3 +1,4 @@
+import styles from "../review/review-workspace.module.css";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -150,7 +151,12 @@ export function SidebarRailBody({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className={sidebarHeaderRowClassName(collapsed)}>
+      <div
+        className={cn(
+          sidebarHeaderRowClassName(collapsed),
+          ARGUS_REVIEW && styles["review-brand-row"],
+        )}
+      >
         <div
           className={cn(
             collapsed && showCollapseToggle
@@ -171,6 +177,7 @@ export function SidebarRailBody({
               logoHeight={SIDEBAR_LOGO_HEIGHT}
               logoClassName="max-w-none"
               className={cn(SIDEBAR_ICON_SLOT_CLASS, "overflow-visible")}
+              showReviewWordmark={!collapsed}
             />
           </div>
           {collapsed && showCollapseToggle ? (

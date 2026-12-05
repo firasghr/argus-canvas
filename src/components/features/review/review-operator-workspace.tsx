@@ -1,4 +1,5 @@
 import { operatorCopy } from "#/api/review/review-operator-copy";
+import { productCopy } from "#/api/review/review-product-copy";
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -236,7 +237,13 @@ export function RecordedRun({
   );
 }
 
-function OperationalHistory({ project }: { project: string }) {
+export function OperationalHistory({
+  project,
+  compact = false,
+}: {
+  project: string;
+  compact?: boolean;
+}) {
   const [offset, setOffset] = React.useState(0);
   const [runId, setRunId] = React.useState("");
   const knowledge = useReviewKnowledge(project);
@@ -247,28 +254,36 @@ function OperationalHistory({ project }: { project: string }) {
     retry: false,
     meta: { disableToast: true },
   });
+  const title = compact
+    ? productCopy.recentActivity
+    : operatorCopy.operationalHistory;
   return (
-    <section aria-label={operatorCopy.operationalHistory} className={panel}>
+    <section
+      aria-label={title}
+      className={compact ? "flex min-w-0 flex-col gap-2" : panel}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">
-          {operatorCopy.operationalHistory}
-        </h3>
-        <BrandButton
-          type="button"
-          variant="secondary"
-          isDisabled={events.isFetching}
-          onClick={() => void events.refetch()}
-        >
-          {operatorCopy.refreshHistory}
-        </BrandButton>
+        <h3 className="text-sm font-medium">{title}</h3>
+        {!compact && (
+          <BrandButton
+            type="button"
+            variant="secondary"
+            isDisabled={events.isFetching}
+            onClick={() => void events.refetch()}
+          >
+            {operatorCopy.refreshHistory}
+          </BrandButton>
+        )}
       </div>
-      <p className="text-sm text-muted">{operatorCopy.historyScope}</p>
-      {knowledge.isError && (
+      {!compact && (
+        <p className="text-sm text-muted">{operatorCopy.historyScope}</p>
+      )}
+      {!compact && knowledge.isError && (
         <p role="alert" className="text-sm text-danger">
           {operatorCopy.linkedRunsLoadFailed}
         </p>
       )}
-      {knowledge.data?.records.length ? (
+      {!compact && knowledge.data?.records.length ? (
         <label className="flex flex-col gap-1 text-sm">
           {operatorCopy.inspectRun}
           <select
@@ -296,9 +311,12 @@ function OperationalHistory({ project }: { project: string }) {
       ) : !events.data.length ? (
         <p className="text-sm text-muted">{operatorCopy.noActivity}</p>
       ) : (
-        <EventRows events={events.data.slice(0, pageSize)} onRun={setRunId} />
+        <EventRows
+          events={events.data.slice(0, compact ? 3 : pageSize)}
+          onRun={setRunId}
+        />
       )}
-      {(offset > 0 || (events.data?.length ?? 0) > pageSize) && (
+      {!compact && (offset > 0 || (events.data?.length ?? 0) > pageSize) && (
         <div className="flex flex-wrap gap-2">
           <BrandButton
             type="button"
@@ -331,8 +349,8 @@ export function ReviewOperatorWorkspace({
   archived: boolean;
 }) {
   return (
-    <details className="rounded-lg border border-control px-4 py-3">
-      <summary className="cursor-pointer text-base font-medium">
+    <details className="border-t border-border/50 py-3">
+      <summary className="cursor-pointer text-sm font-medium text-muted">
         {operatorCopy.operatorWorkspace}
       </summary>
       <div className="flex flex-col gap-3 pt-3">

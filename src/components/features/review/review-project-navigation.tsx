@@ -1,6 +1,8 @@
+import styles from "./review-workspace.module.css";
 import {
   Activity,
   Boxes,
+  ChevronDown,
   ClipboardList,
   Files,
   Fingerprint,
@@ -14,6 +16,9 @@ import { NavigationLink } from "#/components/shared/navigation-link";
 import { SidebarNavLink } from "#/components/features/sidebar/sidebar-nav-link";
 import { projectPath } from "#/utils/project-paths";
 import { cn } from "#/utils/utils";
+import { useNavigation } from "#/context/navigation-context";
+import { useProjects } from "#/hooks/query/use-projects";
+import { formControlFieldClassName } from "#/utils/form-control-classes";
 
 const sections = {
   overview: LayoutDashboard,
@@ -44,12 +49,55 @@ export function productPath(
   return `${projectPath(project)}?${new URLSearchParams({ view, ...(search ? { search } : {}) })}`;
 }
 
+export function ReviewProjectSelector({
+  project,
+  name,
+  view,
+}: {
+  project: string;
+  name: string;
+  view: ProjectView;
+}) {
+  const { data } = useProjects();
+  const { navigate } = useNavigation();
+  const choices = data?.filter(({ id }) => id !== project) ?? [];
+
+  return (
+    <div className="relative min-w-0">
+      <select
+        aria-label={copy.reviewProject}
+        title={name}
+        value={project}
+        onChange={(event) => navigate(productPath(event.target.value, view))}
+        className={cn(
+          formControlFieldClassName,
+          `${styles["review-control"]} appearance-none truncate pr-8 text-sm font-medium`,
+        )}
+      >
+        <option value={project}>{name}</option>
+        {choices.map(({ id, name: title }) => (
+          <option key={id} value={id}>
+            {title}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        aria-hidden
+        className="pointer-events-none absolute right-2 top-2.5 size-3 text-muted"
+      />
+    </div>
+  );
+}
+
 export function ReviewProjectRail({ project }: { project: string }) {
   const [params] = useSearchParams();
   const view = productView(params.get("view"));
   if (!usesReviewWorkspaceLayout(view)) return null;
   return (
-    <nav aria-label={copy.areas} className="max-md:hidden mb-3 px-1">
+    <nav
+      aria-label={copy.areas}
+      className={`${styles["review-project-links"]} max-md:hidden mb-4`}
+    >
       {views.map((entry) => {
         const Icon = sections[entry];
         return (
@@ -80,7 +128,7 @@ export function ReviewViewNavigation({
       className={cn(
         "flex max-w-full flex-wrap items-center gap-0.5 text-sm",
         usesReviewWorkspaceLayout(view)
-          ? "border-t border-border px-4 py-1.5"
+          ? `${styles["review-workspace-tabs"]} flex-nowrap overflow-x-auto px-4 py-1`
           : "w-fit rounded-md bg-surface-raised p-0.5",
       )}
     >

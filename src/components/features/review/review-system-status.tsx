@@ -1,3 +1,4 @@
+import styles from "./review-workspace.module.css";
 import { productCopy } from "#/api/review/review-product-copy";
 import { operatorCopy } from "#/api/review/review-operator-copy";
 import { useQuery } from "@tanstack/react-query";
@@ -9,6 +10,7 @@ import {
   settingsListDividerClassName,
 } from "#/utils/settings-list-classes";
 import { cn } from "#/utils/utils";
+import { NavigationLink } from "#/components/shared/navigation-link";
 
 const titles = {
   engine: "Engine",
@@ -40,7 +42,9 @@ const verification = {
   unverified: "Unverified",
 };
 
-export function ReviewSystemStatus() {
+export function ReviewSystemStatus({
+  compact = false,
+}: { compact?: boolean } = {}) {
   const status = useQuery({
     queryKey: ["argus-review", "system-status"],
     queryFn: ({ signal }) => reviewApi.systemStatus(signal),
@@ -55,15 +59,30 @@ export function ReviewSystemStatus() {
       className="flex flex-col gap-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-medium">{operatorCopy.systemStatus}</h2>
-        <BrandButton
-          type="button"
-          variant="secondary"
-          isDisabled={status.isFetching}
-          onClick={() => void status.refetch()}
+        <h2
+          className={
+            compact ? "text-sm font-semibold" : "text-base font-medium"
+          }
         >
-          {operatorCopy.refreshStatus}
-        </BrandButton>
+          {operatorCopy.systemStatus}
+        </h2>
+        {compact ? (
+          <NavigationLink
+            to="/settings#review-components"
+            className={`${styles["review-record-link"]} text-xs text-accent`}
+          >
+            {productCopy.statusDetails}
+          </NavigationLink>
+        ) : (
+          <BrandButton
+            type="button"
+            variant="secondary"
+            isDisabled={status.isFetching}
+            onClick={() => void status.refetch()}
+          >
+            {operatorCopy.refreshStatus}
+          </BrandButton>
+        )}
       </div>
       {status.isError ? (
         <p role="alert" className="text-sm text-danger">
@@ -71,23 +90,32 @@ export function ReviewSystemStatus() {
         </p>
       ) : status.data ? (
         <>
-          <p className="text-sm text-muted">
-            {modes[status.data.mode]} {operatorCopy.checked}{" "}
-            {new Date(status.data.checked_at).toLocaleString()}
-          </p>
+          {!compact && (
+            <p className="text-sm text-muted">
+              {modes[status.data.mode]} {operatorCopy.checked}{" "}
+              {new Date(status.data.checked_at).toLocaleString()}
+            </p>
+          )}
           <ul
-            className={cn(
-              settingsListContainerClassName,
-              settingsListDividerClassName,
-              "px-3 text-sm",
-            )}
+            className={
+              compact
+                ? "divide-y divide-border/45 text-xs"
+                : cn(
+                    settingsListContainerClassName,
+                    settingsListDividerClassName,
+                    "px-3 text-sm",
+                  )
+            }
           >
             {status.data.components.map((item) => (
-              <li key={item.component} className="flex flex-col gap-1 py-3">
+              <li
+                key={item.component}
+                className={compact ? "py-2" : "flex flex-col gap-1 py-3"}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <strong>
+                  <strong className={compact ? "font-medium" : undefined}>
                     {titles[item.component]}
-                    {item.version ? ` · ${item.version}` : ""}
+                    {!compact && item.version ? ` · ${item.version}` : ""}
                   </strong>
                   <ReviewStatus
                     tone={
@@ -111,27 +139,29 @@ export function ReviewSystemStatus() {
                           : operatorCopy.unconfigured}
                   </ReviewStatus>
                 </div>
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-                  <span>
-                    {item.installed === true
-                      ? item.component === "ollama"
-                        ? operatorCopy.modelInstalled
-                        : operatorCopy.installed
-                      : item.installed === false
-                        ? operatorCopy.localModelMissing
-                        : operatorCopy.installationUnknown}
-                  </span>
-                  <span>
-                    {item.configured
-                      ? operatorCopy.configured
-                      : operatorCopy.unconfigured}
-                  </span>
-                  <span>{verification[item.verification]}</span>
-                  <span>
-                    {signals[item.signal] ?? operatorCopy.signalUnavailable}
-                  </span>
-                </div>
-                {item.reference_revision && (
+                {!compact && (
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+                    <span>
+                      {item.installed === true
+                        ? item.component === "ollama"
+                          ? operatorCopy.modelInstalled
+                          : operatorCopy.installed
+                        : item.installed === false
+                          ? operatorCopy.localModelMissing
+                          : operatorCopy.installationUnknown}
+                    </span>
+                    <span>
+                      {item.configured
+                        ? operatorCopy.configured
+                        : operatorCopy.unconfigured}
+                    </span>
+                    <span>{verification[item.verification]}</span>
+                    <span>
+                      {signals[item.signal] ?? operatorCopy.signalUnavailable}
+                    </span>
+                  </div>
+                )}
+                {!compact && item.reference_revision && (
                   <p className="break-all text-xs text-muted">{`${productCopy.referenceRevision} · ${item.reference_revision}`}</p>
                 )}
               </li>
@@ -143,7 +173,11 @@ export function ReviewSystemStatus() {
           {operatorCopy.checkingSystemStatus}
         </p>
       )}
-      <p className="text-sm text-muted">{operatorCopy.nativeAcceptanceOpen}</p>
+      {!compact && (
+        <p className="text-sm text-muted">
+          {operatorCopy.nativeAcceptanceOpen}
+        </p>
+      )}
     </section>
   );
 }

@@ -1,4 +1,6 @@
+import styles from "../review/review-workspace.module.css";
 import React from "react";
+import { matchPath } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   SidebarRailBody,
@@ -19,6 +21,12 @@ import { useModalFocus } from "#/components/shared/modals/use-modal-focus";
 import { useBackendsHealth } from "#/hooks/query/use-backends-health";
 import { useResizableDrawerWidth } from "#/hooks/use-resizable-drawer-width";
 import { ResizeHandle } from "#/components/ui/resize-handle";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { PROJECTS_PATH } from "#/utils/project-paths";
+import {
+  productView,
+  usesReviewWorkspaceLayout,
+} from "#/components/features/review/review-project-navigation";
 import {
   SIDEBAR_DEFAULT_WIDTH_PX,
   SIDEBAR_MAX_WIDTH_PX,
@@ -49,6 +57,7 @@ const ManageBackendsModal = React.lazy(() =>
 );
 
 const MOBILE_DRAWER_TRANSITION_MS = 250;
+const REVIEW_SIDEBAR_WIDTH_STORAGE_KEY = "argus-review-sidebar-width";
 const MOBILE_DRAWER_TRANSITION_STYLE = {
   "--mobile-drawer-transition-duration": `${MOBILE_DRAWER_TRANSITION_MS}ms`,
 } as React.CSSProperties;
@@ -109,7 +118,13 @@ function MobileSidebarDrawer({
 
 export function Sidebar() {
   const { t } = useTranslation("openhands");
-  const { currentPath } = useNavigation();
+  const { currentPath, currentSearch } = useNavigation();
+  const reviewWorkspace =
+    ARGUS_REVIEW &&
+    Boolean(matchPath(`${PROJECTS_PATH}/:projectId`, currentPath)) &&
+    usesReviewWorkspaceLayout(
+      productView(new URLSearchParams(currentSearch).get("view")),
+    );
   const { data: config } = useConfig();
   const {
     data: settings,
@@ -154,19 +169,29 @@ export function Sidebar() {
   );
   const settingsErrorStatus = getErrorStatus(settingsError);
   const desktopSidebarRef = React.useRef<HTMLElement>(null);
-  const {
-    drawerWidth: sidebarWidth,
-    isDragging: isResizingSidebar,
-    handleMouseDown: handleSidebarResizeStart,
-  } = useResizableDrawerWidth({
+  const canvasSidebar = useResizableDrawerWidth({
     containerRef: desktopSidebarRef,
     defaultWidth: SIDEBAR_DEFAULT_WIDTH_PX,
     minWidth: SIDEBAR_MIN_WIDTH_PX,
     maxWidth: SIDEBAR_MAX_WIDTH_PX,
     storageKey: SIDEBAR_WIDTH_STORAGE_KEY,
-    enabled: !collapsed,
+    enabled: !collapsed && !reviewWorkspace,
     edge: "left",
   });
+  const projectSidebar = useResizableDrawerWidth({
+    containerRef: desktopSidebarRef,
+    defaultWidth: 240,
+    minWidth: 232,
+    maxWidth: 248,
+    storageKey: REVIEW_SIDEBAR_WIDTH_STORAGE_KEY,
+    enabled: !collapsed && reviewWorkspace,
+    edge: "left",
+  });
+  const {
+    drawerWidth: sidebarWidth,
+    isDragging: isResizingSidebar,
+    handleMouseDown: handleSidebarResizeStart,
+  } = reviewWorkspace ? projectSidebar : canvasSidebar;
 
   React.useEffect(() => {
     closeMobileNav();
@@ -325,6 +350,7 @@ export function Sidebar() {
           "max-md:hidden relative flex bg-canvas-base flex-col min-h-0 sidebar-text-scale",
           !isResizingSidebar && "transition-sidebar-width duration-200",
           "md:border-r md:border-border md:h-full",
+          reviewWorkspace && styles["review-workspace-sidebar"],
           collapsed
             ? "md:w-15 md:min-w-15 md:px-2.5"
             : "md:sidebar-expanded-width pb-2 md:pl-2.5 md:pr-0",

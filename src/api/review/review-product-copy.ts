@@ -8,6 +8,11 @@ export const productCopy = {
   searchFindings: "Search findings",
   allVerification: "All verification states",
   findingDetails: "Finding details",
+  closeFinding: "Close finding details",
+  recordedLabel: "Recorded finding",
+  untitledFinding: "Unlabeled finding",
+  recordId: "Record ID",
+  noEvidence: "No linked evidence is available for this record.",
   reportShort: "Report",
   assets: "Assets",
   intelligence: "Intelligence",
@@ -15,6 +20,8 @@ export const productCopy = {
   reports: "Reports",
   models: "Models",
   components: "Components",
+  statusDetails: "View details",
+  recentActivity: "Recent activity",
   capabilities: "Capabilities",
   approvalAudit: "Approval audit",
   diagnostics: "Diagnostics",
@@ -45,6 +52,7 @@ export const productCopy = {
   exportPage: "Export page as HTML",
   severity: "Severity",
   verification: "Recorded verification",
+  verificationShort: "Verification",
   sort: "Sort by",
   latest: "Newest first",
   oldest: "Oldest first",
@@ -55,8 +63,7 @@ export const productCopy = {
   recorded: "Stored claim",
   evidenceHelp:
     "Receipts and local text attachments show recorded provenance. HTTP request and response payloads have no reviewed import contract.",
-  findingHelp:
-    "Stored findings retain their recorded status. Review decisions and synthetic evidence remain distinct from independent validation.",
+  findingHelp: "Review recorded findings and trace their evidence and reports.",
   reportHelp:
     "Open the report for a linked run to inspect its replay, evidence, remediation and decisions.",
   label: "Record",

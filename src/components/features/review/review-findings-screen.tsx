@@ -1,12 +1,14 @@
-import { Fragment, useState, type ReactNode } from "react";
+import styles from "./review-workspace.module.css";
+import { useRef, useState, type ReactNode } from "react";
 import {
-  Bug,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Download,
   FileText,
+  Paperclip,
   Search,
-  ShieldAlert,
+  X,
 } from "lucide-react";
 import { reviewRecordPath } from "#/api/review/review-api";
 import {
@@ -19,17 +21,16 @@ import type {
   CatalogPage,
   CatalogQuery,
   RecordedStatus,
-  Severity,
 } from "#/api/review/review-product-types";
 import { SegmentedToggle } from "#/components/features/files-tab/segmented-toggle";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { NavigationLink } from "#/components/shared/navigation-link";
+import { useCloseOnEscape } from "#/hooks/use-close-on-escape";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
 import { cn } from "#/utils/utils";
 import { productPath } from "./review-project-navigation";
 import { ReviewStatus } from "./review-table";
 import { IssueSeverity } from "./strix/severity-summary";
-import { RunDetailsField } from "./strix/run-details-field";
 
 const severityOptions = [
   { value: "all" as const, label: copy.all },
@@ -40,12 +41,26 @@ const severityOptions = [
 ];
 const headings = [
   copy.severity,
-  copy.label,
+  copy.recordedLabel,
   copy.assets,
-  copy.verification,
+  copy.verificationShort,
   copy.date,
   copy.reports,
 ];
+const detailId = "review-finding-detail";
+const date = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+const findingLabel = (item: CatalogItem) =>
+  item.run_label ?? copy.untitledFinding;
+const isSynthetic = (item: CatalogItem) =>
+  item.synthetic ||
+  item.supporting_evidence.some((receipt) => receipt.synthetic);
+const focusDetail = (node: HTMLButtonElement | null) =>
+  node?.focus({ preventScroll: true });
 
 function FindingsSummary({
   counts,
@@ -54,34 +69,27 @@ function FindingsSummary({
 }) {
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-      <div className="rounded-lg border border-border bg-canvas-base px-4 py-3">
+    <dl
+      className={`${styles["review-outline"]} ${styles["review-soft"]} ${styles["review-metrics"]} ${styles["review-findings-metrics"]} grid grid-cols-3 sm:grid-cols-6`}
+    >
+      <div className="px-3 py-3 sm:px-4">
         <dt className="text-xs font-medium text-muted">{copy.totalFindings}</dt>
-        <dd className="mt-2 flex items-center gap-2 text-2xl font-semibold tabular-nums text-contrast">
-          <Bug className="size-4" aria-hidden />
+        <dd className="mt-1 text-xl font-semibold leading-6 tabular-nums text-contrast">
           {total}
         </dd>
       </div>
       {severityLevels.map((severity) => (
         <div
           key={severity}
-          className="rounded-lg border border-border bg-canvas-base px-4 py-3"
+          data-review-severity={severity}
+          className="px-3 py-3 sm:px-4"
         >
           <dt className="text-xs font-medium capitalize text-muted">
             {severity}
           </dt>
-          <dd className="mt-2 flex items-center gap-2 text-2xl font-semibold tabular-nums text-contrast">
-            <ShieldAlert
-              className={cn(
-                "size-4",
-                severity === "critical"
-                  ? "text-danger"
-                  : severity === "medium" || severity === "high"
-                    ? "text-warning"
-                    : "text-info",
-              )}
-              aria-hidden
-            />
+          <dd
+            className={`${styles["review-severity-ink"]} mt-1 text-xl font-semibold leading-6 tabular-nums`}
+          >
             {counts[severity] ?? 0}
           </dd>
         </div>
@@ -90,70 +98,169 @@ function FindingsSummary({
   );
 }
 
-function EvidenceReferences({
-  item,
-  project,
-}: {
-  item: CatalogItem;
-  project: string;
-}) {
+function RecordedVerification({ status }: { status: RecordedStatus }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {item.supporting_evidence.map((receipt) => (
-        <NavigationLink
-          className="rounded-full border border-border px-2 py-0.5 text-xs text-muted hover:text-contrast hover:underline"
-          key={receipt.id}
-          to={productPath(project, "evidence", receipt.id)}
-          aria-label={`${copy.scopedEvidence} · ${receipt.id.slice(0, 8)}`}
-        >
-          {`${copy.evidence} · ${receipt.id.slice(0, 8)}`}
-        </NavigationLink>
-      ))}
-    </div>
+    <ReviewStatus
+      tone={
+        status === "validated"
+          ? "success"
+          : status === "unverified"
+            ? "warning"
+            : "danger"
+      }
+    >
+      {status[0].toUpperCase() + status.slice(1)}
+    </ReviewStatus>
   );
 }
 
-// Screen-level composition follows Strix App.tsx's FindingsList → VulnerabilityDetail
-// reading flow (6b7ae2ebe4d47037a927aade23265ff4e4f27e84, Apache-2.0), with the
-// inline disclosure and field order of the ARTEX findings reference.
-function FindingDetail({
+function FindingReportLink({
+  project,
+  run,
+  expanded = false,
+}: {
+  project: string;
+  run: string;
+  expanded?: boolean;
+}) {
+  return (
+    <NavigationLink
+      to={reviewRecordPath(run, project, "report")}
+      className={`${styles["review-record-link"]} inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-accent`}
+      aria-label={copy.reportLink}
+    >
+      <FileText className="size-4 shrink-0" aria-hidden />
+      {expanded ? copy.reportLink : copy.reportShort}
+    </NavigationLink>
+  );
+}
+
+function FindingAssets({
   item,
   project,
-  id,
 }: {
   item: CatalogItem;
   project: string;
-  id: string;
+}) {
+  return item.assets.map((asset) => (
+    <NavigationLink
+      key={asset.id}
+      className={`${styles["review-record-link"]} block truncate text-contrast`}
+      title={asset.name}
+      to={`${productPath(project, "assets")}#asset-${asset.id}`}
+    >
+      {asset.name}
+    </NavigationLink>
+  ));
+}
+
+// The selected item gets a separate reading area, as in Strix's viewer.
+// The table stays mounted so the operator can return to the same trigger.
+function FindingDetail({
+  item,
+  project,
+  onClose,
+  closeRef,
+}: {
+  item: CatalogItem;
+  project: string;
+  onClose: () => void;
+  closeRef: React.Ref<HTMLButtonElement>;
 }) {
   return (
     <section
-      id={id}
+      id={detailId}
       aria-label={copy.findingDetails}
-      className="grid gap-5 border-l-2 border-accent bg-surface-raised/45 px-4 py-4 sm:grid-cols-2"
+      className={`${styles["review-finding-panel"]} flex min-w-0 flex-col`}
     >
-      <div className="min-w-0 space-y-2">
-        <h3 className="font-semibold text-contrast">{copy.evidence}</h3>
-        <EvidenceReferences item={item} project={project} />
-        {item.evidence_ids.length === 0 && (
-          <p className="text-xs text-muted">{copy.noRecords}</p>
-        )}
-        <p className="text-xs text-muted">{`${copy.decisions} ${item.review_decision_count} · ${copy.remediation} ${item.remediation_count}`}</p>
+      <div
+        className={`${styles["review-rule"]} flex items-center justify-between gap-2 border-b px-4 py-2`}
+      >
+        <h2 className="text-sm font-semibold text-contrast">
+          {copy.findingDetails}
+        </h2>
+        <BrandButton
+          ref={closeRef}
+          type="button"
+          variant="secondary"
+          ariaLabel={copy.closeFinding}
+          onClick={onClose}
+          className={`${styles["review-control"]} shrink-0 px-2`}
+        >
+          <X className="size-4" aria-hidden />
+        </BrandButton>
       </div>
-      <dl className="min-w-0 space-y-2">
-        <RunDetailsField label={copy.label}>
-          <code className="break-all text-xs">{item.id}</code>
-        </RunDetailsField>
-        {item.run_label && (
-          <RunDetailsField label={copy.linkedRuns}>
-            {item.run_label}
-          </RunDetailsField>
+      <div className="space-y-4 overflow-auto px-4 py-4 text-sm">
+        <div>
+          <h3 className="break-words text-lg font-semibold leading-6 text-contrast">
+            {findingLabel(item)}
+          </h3>
+          <p className="mt-1 text-xs text-muted">
+            {isSynthetic(item) ? copy.synthetic : copy.recorded}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {item.severity && <IssueSeverity severity={item.severity} />}
+            {item.recorded_status && (
+              <RecordedVerification status={item.recorded_status} />
+            )}
+          </div>
+        </div>
+        <dl
+          className={`${styles["review-rule"]} grid grid-cols-2 gap-x-3 gap-y-3 border-y py-3 text-xs`}
+        >
+          <div>
+            <dt className="text-muted">{copy.date}</dt>
+            <dd className="mt-1 text-contrast">
+              <time dateTime={item.at}>{date.format(new Date(item.at))}</time>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted">{copy.assets}</dt>
+            <dd className="mt-1">
+              <FindingAssets item={item} project={project} />
+              {item.assets.length === 0 && copy.unknown}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted">{copy.decisions}</dt>
+            <dd className="mt-1 tabular-nums">{item.review_decision_count}</dd>
+          </div>
+          <div>
+            <dt className="text-muted">{copy.remediation}</dt>
+            <dd className="mt-1 tabular-nums">{item.remediation_count}</dd>
+          </div>
+          <div className="col-span-2">
+            <dt className="text-muted">{copy.recordId}</dt>
+            <dd className="mt-1">
+              <code className="break-all">{item.id}</code>
+            </dd>
+          </div>
+        </dl>
+        <section className="space-y-2">
+          <h4 className="font-semibold text-contrast">{copy.evidence}</h4>
+          {item.supporting_evidence.length ? (
+            <ul className="space-y-1">
+              {item.supporting_evidence.map((receipt) => (
+                <li key={receipt.id}>
+                  <NavigationLink
+                    className={`${styles["review-record-link"]} inline-flex items-center gap-2 text-accent`}
+                    to={productPath(project, "evidence", receipt.id)}
+                    aria-label={`${copy.scopedEvidence} · ${receipt.id.slice(0, 8)}`}
+                  >
+                    <Paperclip className="size-3.5" aria-hidden />
+                    {`${copy.evidence} · ${receipt.id.slice(0, 8)}`}
+                  </NavigationLink>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-muted">{copy.noEvidence}</p>
+          )}
+        </section>
+        {item.run_id && (
+          <FindingReportLink project={project} run={item.run_id} expanded />
         )}
-        {item.recorded_status && (
-          <RunDetailsField label={copy.verification}>
-            <ReviewStatus>{item.recorded_status}</ReviewStatus>
-          </RunDetailsField>
-        )}
-      </dl>
+      </div>
     </section>
   );
 }
@@ -179,20 +286,39 @@ export function ReviewFindingsScreen({
   exportPending: boolean;
   feedback: ReactNode;
 }) {
-  const [expanded, setExpanded] = useState<string>();
-  const change = (patch: Partial<CatalogQuery>) =>
+  const [selection, setSelection] = useState<string>();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const selected = data?.items.find(({ id }) => id === selection);
+  const change = (patch: Partial<CatalogQuery>) => {
+    setSelection(undefined);
     onQuery({ ...query, offset: 0, ...patch });
+  };
+  const close = () => {
+    setSelection(undefined);
+    trigger.current?.focus();
+  };
+  useCloseOnEscape(Boolean(selected), () => setSelection(undefined), trigger);
+  const movePage = (offset: number) => {
+    setSelection(undefined);
+    onQuery({ ...query, offset });
+  };
+  const filterClass = cn(
+    formControlFieldClassName,
+    `${styles["review-control"]} w-auto appearance-none pr-8 text-xs`,
+  );
   return (
     <section
       aria-label={copy.findings}
-      className="flex min-w-0 flex-col gap-5 text-sm"
+      className="flex min-w-0 flex-col gap-4 text-sm"
     >
-      <div className="flex items-start justify-between gap-4">
+      <header className="flex flex-wrap items-start justify-between gap-2 sm:flex-nowrap">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-contrast">
+          <h1 className="text-2xl font-semibold leading-8 tracking-tight text-contrast">
             {copy.findings}
           </h1>
-          <p className="mt-1 text-sm text-muted">{copy.findingHelp}</p>
+          <p className="mt-1 max-w-prose text-sm text-muted">
+            {copy.findingHelp}
+          </p>
         </div>
         <BrandButton
           type="button"
@@ -200,27 +326,30 @@ export function ReviewFindingsScreen({
           startContent={<Download className="size-4" aria-hidden />}
           onClick={onExport}
           isDisabled={!data || exportPending}
-          className="shrink-0 whitespace-nowrap"
+          className={`${styles["review-control"]} whitespace-nowrap`}
         >
           {copy.exportPage}
         </BrandButton>
-      </div>
+      </header>
       {data && <FindingsSummary counts={data.severity_counts} />}
-      <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-canvas-base">
+      <div className={`${styles["review-outline"]} min-w-0`}>
         <form
-          className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-3"
+          className={`${styles["review-rule"]} flex flex-wrap items-center gap-2 border-b px-3 py-3`}
           onSubmit={(event) => {
             event.preventDefault();
             change({ q: draft });
           }}
         >
-          <label className="relative min-w-28 flex-1 sm:max-w-64">
+          <label className="relative min-w-36 flex-1 sm:max-w-60">
             <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+              className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted"
               aria-hidden
             />
             <input
-              className={cn(formControlFieldClassName, "min-h-8 w-full pl-8")}
+              className={cn(
+                formControlFieldClassName,
+                `${styles["review-control"]} w-full pl-8 text-xs`,
+              )}
               type="search"
               aria-label={copy.searchFindings}
               placeholder={copy.searchFindings}
@@ -233,199 +362,201 @@ export function ReviewFindingsScreen({
             ariaLabel={copy.severity}
             value={query.severity ?? "all"}
             options={severityOptions}
-            className="flex-wrap"
+            className={`${styles["review-control"]} ${styles["review-severity-filter"]} overflow-auto whitespace-nowrap px-1`}
             onChange={(severity) =>
-              change({
-                severity:
-                  severity === "all" ? undefined : (severity as Severity),
-              })
+              change({ severity: severity === "all" ? undefined : severity })
             }
           />
-          <select
-            aria-label={copy.verification}
-            className={cn(
-              formControlFieldClassName,
-              "min-h-8 w-auto max-w-full text-xs",
-            )}
-            value={query.status ?? ""}
-            onChange={(event) =>
-              change({
-                status: (event.target.value || undefined) as
-                  RecordedStatus | undefined,
-              })
-            }
+          <div className="relative">
+            <select
+              aria-label={copy.verification}
+              className={filterClass}
+              value={query.status ?? ""}
+              onChange={(event) =>
+                change({
+                  status: (event.target.value || undefined) as
+                    RecordedStatus | undefined,
+                })
+              }
+            >
+              <option value="">{copy.allVerification}</option>
+              {recordedStatuses.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-2.5 top-2.5 size-3 text-muted"
+              aria-hidden
+            />
+          </div>
+          <div className="relative">
+            <select
+              aria-label={copy.sort}
+              className={filterClass}
+              value={query.sort}
+              onChange={(event) =>
+                change({ sort: event.target.value as CatalogQuery["sort"] })
+              }
+            >
+              <option value="newest">{copy.latest}</option>
+              <option value="oldest">{copy.oldest}</option>
+              <option value="severity">{copy.severity}</option>
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-2.5 top-2.5 size-3 text-muted"
+              aria-hidden
+            />
+          </div>
+          <BrandButton
+            className={styles["review-control"]}
+            type="submit"
+            variant="secondary"
           >
-            <option value="">{copy.allVerification}</option>
-            {recordedStatuses.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label={copy.sort}
-            className={cn(
-              formControlFieldClassName,
-              "min-h-8 w-auto max-w-full text-xs",
-            )}
-            value={query.sort}
-            onChange={(event) =>
-              change({ sort: event.target.value as CatalogQuery["sort"] })
-            }
-          >
-            <option value="newest">{copy.latest}</option>
-            <option value="oldest">{copy.oldest}</option>
-            <option value="severity">{copy.severity}</option>
-          </select>
-          <BrandButton className="min-h-8" type="submit" variant="secondary">
             {copy.apply}
           </BrandButton>
         </form>
-        {feedback && <div className="p-3 empty:hidden">{feedback}</div>}
+        {feedback && <div className="px-4 py-8 empty:hidden">{feedback}</div>}
         {data && data.items.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-172 text-left">
-              <thead className="border-b border-border bg-surface-raised/55 text-xs font-medium text-muted">
-                <tr>
-                  {headings.map((heading) => (
-                    <th
-                      key={heading}
-                      className="px-3 py-2.5 font-medium"
-                      scope="col"
-                    >
-                      {heading}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {data.items.map((item) => {
-                  const open = expanded === item.id;
-                  const id = `finding-detail-${item.id}`;
-                  return (
-                    <Fragment key={item.id}>
-                      <tr
-                        className={cn(
-                          "transition-colors hover:bg-interactive-hover-low",
-                          open && "bg-surface-raised/40",
-                        )}
-                      >
-                        <td className="w-24 px-3 py-2">
+          <div
+            className={cn(
+              "min-w-0",
+              selected && styles["review-with-selection"],
+            )}
+          >
+            <div className={`${styles["review-table-viewport"]} min-w-0`}>
+              <table className={`${styles["review-findings-table"]} text-left`}>
+                <thead
+                  className={`${styles["review-soft"]} text-xs text-muted`}
+                >
+                  <tr>
+                    {headings.map((heading) => (
+                      <th key={heading} scope="col">
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.items.map((item) => {
+                    const open = selected?.id === item.id;
+                    const receipt =
+                      item.supporting_evidence.length === 1
+                        ? item.supporting_evidence[0]
+                        : undefined;
+                    const evidenceCount = (
+                      <>
+                        <Paperclip className="size-3" aria-hidden />
+                        <span className="max-sm:sr-only">{copy.evidence}</span>
+                        {item.evidence_ids.length}
+                      </>
+                    );
+                    return (
+                      <tr key={item.id} data-selected={open ? "" : undefined}>
+                        <td>
                           {item.severity && (
                             <IssueSeverity severity={item.severity} />
                           )}
                         </td>
-                        <td className="w-2/5 px-3 py-2">
+                        <td>
                           <button
                             type="button"
                             aria-expanded={open}
-                            aria-controls={open ? id : undefined}
-                            className="flex w-full items-center gap-2 text-left font-medium text-contrast hover:underline"
-                            onClick={() =>
-                              setExpanded(open ? undefined : item.id)
-                            }
+                            aria-controls={open ? detailId : undefined}
+                            className={`${styles["review-record-button"]} flex min-w-0 items-center gap-1 text-sm font-semibold leading-5 text-contrast`}
+                            onClick={(event) => {
+                              if (open) {
+                                close();
+                                return;
+                              }
+                              trigger.current = event.currentTarget;
+                              setSelection(item.id);
+                            }}
                           >
+                            <span
+                              className="truncate"
+                              title={findingLabel(item)}
+                            >
+                              {findingLabel(item)}
+                            </span>
                             <ChevronRight
-                              className={cn(
-                                "size-4 shrink-0 text-muted transition-transform",
-                                open && "rotate-90",
-                              )}
+                              className="size-3.5 shrink-0 text-muted"
                               aria-hidden
                             />
-                            <span className="break-words">
-                              {item.run_label ?? item.id}
-                            </span>
                           </button>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 pl-6">
-                            <p className="text-xs text-muted">
-                              {`#${item.id.slice(0, 8)}`}
-                              {(item.synthetic ||
-                                item.supporting_evidence.some(
-                                  (entry) => entry.synthetic,
-                                )) &&
-                                ` · ${copy.synthetic}`}
-                            </p>
-                            <EvidenceReferences project={project} item={item} />
-                          </div>
+                          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted sm:gap-x-3">
+                            <span>
+                              {isSynthetic(item)
+                                ? copy.synthetic
+                                : copy.recorded}
+                            </span>
+                            {receipt ? (
+                              <NavigationLink
+                                to={productPath(
+                                  project,
+                                  "evidence",
+                                  receipt.id,
+                                )}
+                                aria-label={`${copy.scopedEvidence} · ${receipt.id.slice(0, 8)}`}
+                                className={`${styles["review-record-link"]} inline-flex items-center gap-1 whitespace-nowrap text-accent`}
+                              >
+                                {evidenceCount}
+                              </NavigationLink>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                                {evidenceCount}
+                              </span>
+                            )}
+                          </p>
                         </td>
-                        <td className="px-3 py-2.5 text-xs">
-                          {item.assets.map((asset) => (
-                            <NavigationLink
-                              key={asset.id}
-                              className="block break-words text-contrast hover:underline"
-                              to={`${productPath(project, "assets")}#asset-${asset.id}`}
-                            >
-                              {asset.name}
-                            </NavigationLink>
-                          ))}
-                          {item.assets.length === 0 && (
-                            <span className="text-muted">—</span>
-                          )}
+                        <td className="text-xs">
+                          <FindingAssets project={project} item={item} />
+                          {item.assets.length === 0 && copy.unknown}
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td>
                           {item.recorded_status && (
-                            <ReviewStatus
-                              tone={
-                                item.recorded_status === "validated"
-                                  ? "success"
-                                  : item.recorded_status === "unverified"
-                                    ? "warning"
-                                    : undefined
-                              }
-                            >
-                              {item.recorded_status}
-                            </ReviewStatus>
+                            <RecordedVerification
+                              status={item.recorded_status}
+                            />
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-xs tabular-nums text-muted">
+                        <td className="text-xs tabular-nums text-muted">
                           <time dateTime={item.at}>
-                            {new Date(item.at).toLocaleString(undefined, {
-                              month: "short",
-                              day: "numeric",
-                              hour: "numeric",
-                              minute: "2-digit",
-                            })}
+                            {date.format(new Date(item.at))}
                           </time>
                         </td>
-                        <td className="px-3 py-2.5 text-xs">
+                        <td>
                           {item.run_id && (
-                            <NavigationLink
-                              to={reviewRecordPath(
-                                item.run_id,
-                                project,
-                                "report",
-                              )}
-                              className="inline-flex items-center gap-1.5 whitespace-nowrap text-contrast hover:underline"
-                              aria-label={copy.reportLink}
-                            >
-                              <FileText className="size-4" aria-hidden />
-                              {copy.reportShort}
-                            </NavigationLink>
+                            <FindingReportLink
+                              project={project}
+                              run={item.run_id}
+                            />
                           )}
                         </td>
                       </tr>
-                      {open && (
-                        <tr>
-                          <td colSpan={headings.length} className="p-0">
-                            <FindingDetail
-                              id={id}
-                              item={item}
-                              project={project}
-                            />
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {selected && (
+              <FindingDetail
+                key={selected.id}
+                item={selected}
+                project={project}
+                onClose={close}
+                closeRef={focusDetail}
+              />
+            )}
           </div>
         )}
         {data && (
-          <div className="flex items-center justify-between gap-3 border-t border-border px-3 py-2 text-xs tabular-nums text-muted">
+          <footer
+            className={`${styles["review-rule"]} flex min-h-10 items-center justify-between gap-3 border-t px-3 py-1 text-xs tabular-nums text-muted`}
+          >
             <span>
-              {data.total > 0
+              {data.total
                 ? `${query.offset + 1}–${query.offset + data.items.length} / ${data.total}`
                 : "0"}
             </span>
@@ -434,34 +565,26 @@ export function ReviewFindingsScreen({
                 <BrandButton
                   type="button"
                   variant="secondary"
+                  className={`${styles["review-control"]} px-2`}
                   ariaLabel={copy.previous}
                   isDisabled={query.offset === 0}
-                  onClick={() =>
-                    onQuery({
-                      ...query,
-                      offset: Math.max(0, query.offset - 20),
-                    })
-                  }
+                  onClick={() => movePage(Math.max(0, query.offset - 20))}
                 >
                   <ChevronLeft className="size-4" aria-hidden />
                 </BrandButton>
                 <BrandButton
                   type="button"
                   variant="secondary"
+                  className={`${styles["review-control"]} px-2`}
                   ariaLabel={copy.next}
                   isDisabled={data.next_offset === null}
-                  onClick={() =>
-                    onQuery({
-                      ...query,
-                      offset: data.next_offset ?? query.offset,
-                    })
-                  }
+                  onClick={() => movePage(data.next_offset ?? query.offset)}
                 >
                   <ChevronRight className="size-4" aria-hidden />
                 </BrandButton>
               </div>
             )}
-          </div>
+          </footer>
         )}
       </div>
     </section>

@@ -1,3 +1,4 @@
+import styles from "./review-workspace.module.css";
 import React from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
@@ -15,7 +16,7 @@ import { formControlFieldClassName } from "#/utils/form-control-classes";
 import { projectPath } from "#/utils/project-paths";
 import { reviewConversationPath } from "#/utils/review-paths";
 import { downloadBlob } from "#/utils/utils";
-import { RecordedRun } from "./review-operator-workspace";
+import { OperationalHistory, RecordedRun } from "./review-operator-workspace";
 import { ReviewSystemStatus } from "./review-system-status";
 import {
   ReviewCell,
@@ -478,95 +479,89 @@ export function ReviewOverview({
     >
       <ProductFeedback error={overview.isError} loading={overview.isPending} />
       {data && (
-        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <dl
+          className={`${styles["review-outline"]} ${styles["review-soft"]} ${styles["review-metrics"]} ${styles["review-overview-metrics"]} grid grid-cols-2 sm:grid-cols-4`}
+        >
           {activity.map(([name, value, view]) => (
-            <div
-              key={name}
-              className="rounded-lg border border-border bg-canvas-base px-4 py-3"
-            >
+            <div key={name} className="px-4 py-3">
               <dt>
                 <Link
                   to={productPath(project, view)}
-                  className="text-xs font-medium text-muted hover:text-contrast hover:underline"
+                  className={`${styles["review-record-link"]} text-xs font-medium text-muted`}
                 >
                   {name}
                 </Link>
               </dt>
-              <dd className="mt-2 text-2xl font-semibold tabular-nums text-contrast">
+              <dd className="mt-1 text-xl font-semibold leading-6 tabular-nums text-contrast">
                 {value}
               </dd>
             </div>
           ))}
         </dl>
       )}
-      {/* The viewer overview keeps the assessment summary in the main reading
-          column and supporting status in secondary panels. */}
-      <div className="grid min-w-0 gap-4 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+      <div
+        className={`${styles["review-overview-columns"]} grid min-w-0 gap-6`}
+      >
+        <div className="grid min-w-0 content-start gap-5">
           {data?.objective && (
-            <div className="rounded-lg border border-border bg-canvas-base p-4">
-              <h2 className="text-base font-semibold text-contrast">
+            <section>
+              <h2 className="text-sm font-semibold text-contrast">
                 {copy.objective}
               </h2>
-              <p className="mt-2 whitespace-pre-wrap break-words text-muted">
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-muted">
                 {data.objective}
               </p>
-            </div>
+            </section>
           )}
           {data && (
-            <IssueSeveritySummary
-              findings={data.severity_counts}
-              unit={copy.findings}
-            />
+            <div className={`${styles["review-rule"]} border-y py-4`}>
+              <IssueSeveritySummary
+                findings={data.severity_counts}
+                unit={copy.findings}
+              />
+            </div>
           )}
-          <div className="rounded-lg border border-border bg-canvas-base p-4">
+          <OperationalHistory project={project} compact />
+          <div className={`${styles["review-rule"]} border-t pt-4`}>
             {sessions}
           </div>
         </div>
-        <div className="flex min-w-0 flex-col gap-3">
+        <div
+          className={`${styles["review-overview-secondary"]} min-w-0 self-start`}
+        >
           {data && (
-            <div className="rounded-lg border border-border bg-canvas-base px-4 py-3">
+            <section className={`${styles["review-rule"]} border-b pb-3`}>
               <h2 className="text-sm font-semibold text-contrast">
                 {copy.intelligence}
               </h2>
-              <dl className="mt-2 divide-y divide-border">
+              <dl className="mt-2">
                 {intelligence.map(([name, value, view]) => (
                   <div
                     key={name}
-                    className="flex items-baseline justify-between gap-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-3 py-1.5 text-xs"
                   >
                     <dt>
                       <Link
                         to={productPath(project, view)}
-                        className="text-muted hover:text-contrast hover:underline"
+                        className={`${styles["review-record-link"]} text-muted`}
                       >
                         {name}
                       </Link>
                     </dt>
-                    <dd className="font-semibold tabular-nums text-contrast">
+                    <dd className="text-sm font-semibold tabular-nums text-contrast">
                       {value}
                     </dd>
                   </div>
                 ))}
               </dl>
-            </div>
+            </section>
           )}
-          <details className="rounded-lg border border-border bg-canvas-base px-4 py-3">
-            <summary className="cursor-pointer font-medium text-contrast">
-              {copy.components}
-            </summary>
-            <div className="mt-3">
-              <ReviewSystemStatus />
-            </div>
-          </details>
-          <details className="rounded-lg border border-border bg-canvas-base px-4 py-3">
-            <summary className="cursor-pointer font-medium text-contrast">
-              {copy.notifications}
-            </summary>
-            <div className="mt-3">
-              <ReviewAudit project={project} category="notifications" compact />
-            </div>
-          </details>
+          <div className="py-4">
+            <ReviewSystemStatus compact />
+          </div>
+          <div className={`${styles["review-rule"]} border-t pt-4`}>
+            <ReviewAudit project={project} category="notifications" compact />
+          </div>
         </div>
       </div>
     </section>

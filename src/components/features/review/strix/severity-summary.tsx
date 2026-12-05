@@ -2,6 +2,7 @@
 // Adapted from Strix IssueSeveritySummary.tsx at 6b7ae2ebe4d47037a927aade23265ff4e4f27e84.
 // ARGUS adds the information severity and uses Canvas appearance tokens.
 import type { Severity } from "#/api/review/review-product-types";
+import styles from "../review-workspace.module.css";
 import { cn } from "#/utils/utils";
 import { statusToneBadgeClassName } from "#/utils/status-tone-classes";
 
@@ -17,14 +18,18 @@ export function IssueSeverity({ severity }: { severity: string }) {
   const entry = severities.find(({ key }) => key === severity);
   return (
     <span
+      data-review-severity={entry?.key}
       className={cn(
-        "inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium capitalize",
+        `${styles["review-severity-badge"]} inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium capitalize`,
         entry && statusToneBadgeClassName[entry.tone],
       )}
     >
       <span
         aria-hidden
-        className={cn("size-1.5 rounded-full", entry?.dotClass)}
+        className={cn(
+          `${styles["review-severity-dot"]} size-1.5 rounded-full`,
+          entry?.dotClass,
+        )}
       />
       {severity}
     </span>
@@ -44,7 +49,7 @@ export function IssueSeveritySummary({
   );
   let left = 0;
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
         <div className="flex items-baseline gap-2">
           <span className="text-2xl font-semibold tabular-nums text-contrast">
@@ -81,6 +86,7 @@ export function IssueSeveritySummary({
               x={`${x}%`}
               width={`${width}%`}
               height="100%"
+              data-review-severity={key}
               className={dotClass}
             />
           );

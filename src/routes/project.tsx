@@ -1,3 +1,4 @@
+import styles from "../components/features/review/review-workspace.module.css";
 import { operatorCopy } from "#/api/review/review-operator-copy";
 import React from "react";
 import { useParams, useSearchParams } from "react-router";
@@ -50,6 +51,7 @@ import {
 } from "#/components/features/review/review-product-workspace";
 import {
   productView,
+  ReviewProjectSelector,
   ReviewViewNavigation,
   usesReviewWorkspaceLayout,
 } from "#/components/features/review/review-project-navigation";
@@ -104,6 +106,7 @@ export default function ProjectPage() {
       variant="primary"
       startContent={<Plus size={16} />}
       onClick={() => setIsCreatingSession(true)}
+      className={checkpoint ? styles["review-control"] : undefined}
     >
       {reviewCopy.newSession}
     </BrandButton>
@@ -180,7 +183,7 @@ export default function ProjectPage() {
                 className={cn(
                   "text-foreground",
                   checkpoint
-                    ? "text-2xl font-semibold tracking-tight"
+                    ? "text-2xl font-semibold leading-8 tracking-tight"
                     : "text-xl font-medium leading-6",
                 )}
               >
@@ -262,7 +265,7 @@ export default function ProjectPage() {
             )}
             {(view === "findings" || view === "evidence") && (
               <ReviewCatalogView
-                key={`${view}-${params.get("search") ?? ""}`}
+                key={`${projectId}-${view}-${params.get("search") ?? ""}`}
                 project={projectId}
                 kind={view}
               />
@@ -341,22 +344,31 @@ export default function ProjectPage() {
         <ReviewWorkspaceLayout
           toolbar={
             <>
-              <div className="flex min-w-0 items-center gap-2">
-                {back}
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <div className="hidden md:contents">{back}</div>
                 {project && (
                   <>
                     <ChevronRight
-                      className="size-4 shrink-0 text-muted"
+                      className="hidden size-3 shrink-0 text-muted md:block"
                       aria-hidden
                     />
                     <span
                       data-testid={
                         view === "findings" ? "project-name" : undefined
                       }
-                      className="truncate text-sm font-medium text-contrast"
+                      className="hidden truncate text-sm font-medium text-contrast md:block"
                     >
                       {project.name}
                     </span>
+                    {projectId && (
+                      <div className="min-w-0 flex-1 md:hidden">
+                        <ReviewProjectSelector
+                          project={projectId}
+                          name={project.name}
+                          view={view}
+                        />
+                      </div>
+                    )}
                     {view === "findings" && editProject}
                   </>
                 )}
