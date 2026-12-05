@@ -8,8 +8,13 @@
 
 interface DesktopShellBridge {
   platform?: string;
+  managedReview?: boolean;
   isFullScreen?: () => boolean;
   onFullScreenChange?: (cb: (isFullScreen: boolean) => void) => () => void;
+}
+
+export function isManagedDesktopReview(): boolean {
+  return getDesktopShell()?.managedReview === true;
 }
 
 declare global {

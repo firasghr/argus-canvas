@@ -15,6 +15,7 @@ import { installMarsWebBridge } from "./api/mars/mars-web-bridge";
 import { waitForI18n } from "./i18n";
 import { shouldStartMockWorker } from "./mocks/should-start-mock-worker";
 import { withBasePathSlash } from "./utils/base-path-url";
+import { ARGUS_REVIEW } from "./utils/review-mode";
 
 // Sign-in lands on the bare base path; the router only matches it with a
 // trailing slash, so add the slash before hydrating.
@@ -24,6 +25,10 @@ if (slashedUrl) {
 }
 
 async function prepareApp() {
+  if (ARGUS_REVIEW) {
+    await waitForI18n();
+    return;
+  }
   // DigitalOcean Managed Agents in the browser: present only when the server
   // this page came from hosts the MARS bridge (scripts/mars-web-bridge.mjs).
   // Must settle before render — the UI reads `window.marsBridge` synchronously.
@@ -50,7 +55,7 @@ prepareApp().then(() =>
       document,
       <StrictMode>
         <AgentServerUIProviders
-          analytics={DEFAULT_AGENT_SERVER_ANALYTICS}
+          analytics={ARGUS_REVIEW ? false : DEFAULT_AGENT_SERVER_ANALYTICS}
           withStyleRoot={false}
         >
           <HydratedRouter />

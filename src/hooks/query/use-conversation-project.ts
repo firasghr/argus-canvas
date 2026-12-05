@@ -5,6 +5,8 @@ import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 import { PROJECTS_PATH } from "#/utils/project-paths";
 import { useActiveConversation } from "./use-active-conversation";
 import { useProjectsEnabled } from "./use-projects";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { useReviewSession } from "./use-review";
 
 export interface ProjectView {
   projectId: string;
@@ -29,7 +31,7 @@ export function useConversationProjectId(): string | undefined {
  * While the next conversation loads, the last answer holds, so walking from
  * one project conversation to another does not flash the full list.
  */
-export function useProjectView(): ProjectView | undefined {
+function useOpenHandsProjectView(): ProjectView | undefined {
   const enabled = useProjectsEnabled();
   // The navigation context, not the router: the sidebar also renders
   // without a router (desktop shell, tests).
@@ -52,3 +54,18 @@ export function useProjectView(): ProjectView | undefined {
   last.current = view;
   return view;
 }
+
+function useReviewProjectView(): ProjectView | undefined {
+  const { currentPath, conversationId } = useNavigation();
+  const page = matchPath(`${PROJECTS_PATH}/:projectId`, currentPath);
+  const { session } = useReviewSession(conversationId);
+  if (page?.params.projectId)
+    return { projectId: page.params.projectId, onProjectPage: true };
+  return session
+    ? { projectId: session.project_id, onProjectPage: false }
+    : undefined;
+}
+
+export const useProjectView = ARGUS_REVIEW
+  ? useReviewProjectView
+  : useOpenHandsProjectView;

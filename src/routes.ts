@@ -5,7 +5,9 @@ import {
   route,
 } from "@react-router/dev/routes";
 
-export default [
+import { reviewRoutes } from "./review-routes";
+
+const openHandsRoutes = [
   layout("routes/root-layout.tsx", [
     index("routes/index-home.tsx"),
     route("conversations", "routes/home.tsx"),
@@ -56,3 +58,7 @@ export default [
     "routes/shared-conversation.tsx",
   ),
 ] satisfies RouteConfig;
+
+export default process.env.VITE_ARGUS_REVIEW === "true"
+  ? reviewRoutes(openHandsRoutes)
+  : openHandsRoutes;

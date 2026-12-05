@@ -1,0 +1,7 @@
+{
+  "name": "ARGUS",
+  "short_name": "ARGUS",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [{ "src": "argus.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

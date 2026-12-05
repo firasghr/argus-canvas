@@ -29,8 +29,10 @@ import {
 } from "#/utils/settings-utils";
 import { SettingsSectionHeaderProvider } from "#/contexts/settings-section-header-context";
 import { getLockedCloudHost } from "#/api/agent-server-config";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
 
 export const clientLoader = async ({ request }: Route.ClientLoaderArgs) => {
+  if (ARGUS_REVIEW) return null;
   const url = new URL(request.url);
   const { pathname } = url;
 
@@ -118,7 +120,7 @@ function SettingsScreen() {
             {!shouldHideTitle && (
               <header className="space-y-1">
                 <Typography.H2>{t(currentSectionTitle)}</Typography.H2>
-                {currentSectionSubtitle ? (
+                {!ARGUS_REVIEW && currentSectionSubtitle ? (
                   <p
                     data-testid="settings-page-subtitle"
                     className="text-sm leading-5 text-tertiary-light"

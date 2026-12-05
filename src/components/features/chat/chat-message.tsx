@@ -40,6 +40,8 @@ interface ChatMessageProps {
   timestamp?: string;
   /** The message is a reply still being streamed in. */
   isStreaming?: boolean;
+  /** Render untrusted text without loading Markdown resources. */
+  plainText?: boolean;
 }
 
 export function ChatMessage({
@@ -56,6 +58,7 @@ export function ChatMessage({
   onStop,
   timestamp,
   isStreaming = false,
+  plainText = false,
 }: React.PropsWithChildren<ChatMessageProps>) {
   const { t } = useTranslation("openhands");
   const [isHovering, setIsHovering] = React.useState(false);
@@ -155,6 +158,7 @@ export function ChatMessage({
         isHovering={isHovering}
         isExpanded={isExpanded}
         onTruncatableChange={setIsTruncatable}
+        plainText={plainText}
       />
     </div>
   ) : (
@@ -162,15 +166,19 @@ export function ChatMessage({
       ref={pendingMessageContentRef}
       className="min-w-0 text-sm leading-6 whitespace-normal message-word-break"
     >
-      <MarkdownRenderer
-        includeStandard
-        includeHeadings
-        allowHtml
-        components={chatBubbleMarkdownComponents}
-        streaming={isStreaming}
-      >
-        {message}
-      </MarkdownRenderer>
+      {plainText ? (
+        <p className="whitespace-pre-wrap">{message}</p>
+      ) : (
+        <MarkdownRenderer
+          includeStandard
+          includeHeadings
+          allowHtml
+          components={chatBubbleMarkdownComponents}
+          streaming={isStreaming}
+        >
+          {message}
+        </MarkdownRenderer>
+      )}
     </div>
   );
 

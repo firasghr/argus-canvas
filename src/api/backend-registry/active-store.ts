@@ -1,4 +1,5 @@
 import { getBackendHealthEntry } from "./health-store";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
 import {
   readStoredActiveBackend,
   readStoredBackends,
@@ -121,10 +122,10 @@ function readInitialSelection(backends: Backend[]): BackendSelection | null {
   return readStoredActiveBackend();
 }
 
-const initialBackends = readStoredBackends();
+const initialBackends = ARGUS_REVIEW ? [] : readStoredBackends();
 let snapshot: Snapshot = computeSnapshot(
   initialBackends,
-  readInitialSelection(initialBackends),
+  ARGUS_REVIEW ? null : readInitialSelection(initialBackends),
 );
 
 const listeners = new Set<Listener>();

@@ -1,5 +1,6 @@
 import { redirect } from "react-router";
 import { readPinnedHomeRoute } from "#/hooks/use-pinned-home-route";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
 
 /**
  * With a home pin set for the active backend + org, `/` redirects to the
@@ -9,6 +10,7 @@ import { readPinnedHomeRoute } from "#/hooks/use-pinned-home-route";
  * reachable unmodified at /conversations.
  */
 export const clientLoader = () => {
+  if (ARGUS_REVIEW) return null;
   const pinnedRoute = readPinnedHomeRoute();
   if (pinnedRoute) return redirect(pinnedRoute);
   return null;

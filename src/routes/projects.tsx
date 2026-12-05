@@ -16,6 +16,8 @@ import type { Project } from "#/api/projects-service/projects-service.api";
 import { useNavigation } from "#/context/navigation-context";
 import { settingsLikeMainScrollClassName } from "#/utils/settings-like-page-layout-classes";
 import { projectPath } from "#/utils/project-paths";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { reviewCopy } from "#/api/review/review-copy";
 
 /** One project in the list, with how many of its conversations need the user. */
 function ProjectRow({ project }: { project: Project }) {
@@ -106,7 +108,9 @@ export default function ProjectsPage() {
                 {t(I18nKey.PROJECTS$TITLE)}
               </h1>
               <p className="max-w-2xl text-sm text-muted">
-                {t(I18nKey.PROJECTS$DESCRIPTION)}
+                {ARGUS_REVIEW
+                  ? reviewCopy.projectDescription
+                  : t(I18nKey.PROJECTS$DESCRIPTION)}
               </p>
             </div>
             {enabled ? (

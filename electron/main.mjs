@@ -56,6 +56,7 @@ import { spawnSync } from "node:child_process";
 
 import { isExternalBrowsableUrl, isLoopbackAppUrl } from "./lib/window-url-policy.mjs";
 import { resolveBundledRuntimeDir } from "./lib/bundled-runtime-dir.mjs";
+import { canvasWindowOptions } from "./lib/canvas-window.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -383,26 +384,10 @@ function createLoadingWindow() {
 }
 
 function createMainWindow() {
-  mainWin = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 800,
-    minHeight: 600,
-    show: false,
-    // App-shell background (--oh-background in src/index.css) — avoids white
-    // flashes during the show → maximize repaint after the splash closes.
-    backgroundColor: "#0b0e14",
-    // hiddenInset hides the native title bar but keeps the traffic lights
-    // floating over the app shell; the renderer reserves a drag band for them.
-    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
-    icon: appIconPath,
-    webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true,
-      // Desktop-shell state and the MARS tunnel bridge (see preload-main.cjs).
-      preload: join(__dirname, "preload-main.cjs"),
-    },
-  });
+  mainWin = new BrowserWindow(canvasWindowOptions(appIconPath, {
+    // Desktop-shell state and the MARS tunnel bridge (see preload-main.cjs).
+    preload: join(__dirname, "preload-main.cjs"),
+  }));
 
   // The renderer drops its reserved traffic-light band in fullscreen, where
   // macOS hides the buttons. Only transitions are pushed; the preload reads the

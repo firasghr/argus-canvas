@@ -1,7 +1,7 @@
 import React from "react";
 import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, MessageSquare, Pencil } from "lucide-react";
+import { ArrowLeft, MessageSquare, Pencil, Plus } from "lucide-react";
 import { HttpError } from "@openhands/typescript-client";
 import { I18nKey } from "#/i18n/declaration";
 import { NavigationLink } from "#/components/shared/navigation-link";
@@ -25,6 +25,13 @@ import { formControlButtonClassName } from "#/utils/form-control-classes";
 import { cn } from "#/utils/utils";
 import { settingsLikeMainScrollClassName } from "#/utils/settings-like-page-layout-classes";
 import { PROJECTS_PATH } from "#/utils/project-paths";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { ReviewApiError } from "#/api/review/review-api";
+import { reviewCopy } from "#/api/review/review-copy";
+import { BrandButton } from "#/components/features/settings/brand-button";
+import { NewReviewSessionModal } from "#/components/features/review/new-review-session-modal";
+import { useRememberReviewSelection } from "#/components/features/review/review-selection";
+import { ReviewProjectKnowledge } from "#/components/features/review/review-project-knowledge";
 
 /** /projects/:projectId: the coordinator, the board, the files and the memory. */
 export default function ProjectPage() {
@@ -32,9 +39,15 @@ export default function ProjectPage() {
   const { projectId } = useParams();
   const enabled = useProjectsEnabled();
   const { data: project, error } = useProject(projectId);
-  const { data: board } = useProjectConversations(projectId);
+  const {
+    data: board,
+    isError: boardError,
+    isLoading: boardLoading,
+  } = useProjectConversations(projectId);
   const { navigate } = useNavigation();
   const [isEditing, setIsEditing] = React.useState(false);
+  const [isCreatingSession, setIsCreatingSession] = React.useState(false);
+  useRememberReviewSelection(ARGUS_REVIEW ? project?.id : undefined);
 
   const coordinator = board?.coordinator ?? null;
   const conversations = board?.conversations ?? [];
@@ -51,9 +64,20 @@ export default function ProjectPage() {
   let body: React.ReactNode;
   if (!enabled) {
     body = <ProjectsOffNotice />;
-  } else if (error instanceof HttpError && error.status === 404) {
+  } else if (
+    (error instanceof HttpError || error instanceof ReviewApiError) &&
+    error.status === 404
+  ) {
     body = (
-      <p className="text-sm text-muted">{t(I18nKey.PROJECTS$NOT_FOUND)}</p>
+      <p className="text-sm text-muted">
+        {ARGUS_REVIEW
+          ? reviewCopy.projectNotFound
+          : t(I18nKey.PROJECTS$NOT_FOUND)}
+      </p>
+    );
+  } else if (ARGUS_REVIEW && error) {
+    body = (
+      <p className="text-sm text-danger">{t(I18nKey.PROJECTS$LOAD_FAILED)}</p>
     );
   } else if (!project || !projectId) {
     body = <p className="text-sm text-muted">{t(I18nKey.PROJECTS$LOADING)}</p>;
@@ -68,16 +92,18 @@ export default function ProjectPage() {
             >
               {project.name}
             </h1>
-            <button
-              type="button"
-              data-testid="project-edit"
-              aria-label={t(I18nKey.PROJECTS$EDIT)}
-              title={t(I18nKey.PROJECTS$EDIT)}
-              className="rounded p-1 text-muted hover:text-foreground"
-              onClick={() => setIsEditing(true)}
-            >
-              <Pencil width={14} height={14} aria-hidden />
-            </button>
+            {!ARGUS_REVIEW && (
+              <button
+                type="button"
+                data-testid="project-edit"
+                aria-label={t(I18nKey.PROJECTS$EDIT)}
+                title={t(I18nKey.PROJECTS$EDIT)}
+                className="rounded p-1 text-muted hover:text-foreground"
+                onClick={() => setIsEditing(true)}
+              >
+                <Pencil width={14} height={14} aria-hidden />
+              </button>
+            )}
           </div>
           {project.description ? (
             <p className="max-w-prose whitespace-pre-wrap text-sm text-muted">
@@ -86,68 +112,110 @@ export default function ProjectPage() {
           ) : null}
         </div>
 
-        <section
-          data-testid="project-coordinator"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-control bg-base-secondary px-4 py-3"
-        >
-          <div className="min-w-0 space-y-0.5">
-            <h2 className="text-sm font-medium text-foreground">
-              {t(I18nKey.PROJECTS$COORDINATOR)}
-            </h2>
-            <p className="text-xs text-muted">
-              {coordinatorId
-                ? t(I18nKey.PROJECTS$COORDINATOR_HINT)
-                : t(I18nKey.PROJECTS$NO_COORDINATOR)}
-            </p>
-            {coordinator ? (
-              <p
-                data-testid="project-coordinator-state"
-                data-attention={coordinator.attention}
+        {!ARGUS_REVIEW && (
+          <section
+            data-testid="project-coordinator"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-control bg-base-secondary px-4 py-3"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <h2 className="text-sm font-medium text-foreground">
+                {t(I18nKey.PROJECTS$COORDINATOR)}
+              </h2>
+              <p className="text-xs text-muted">
+                {coordinatorId
+                  ? t(I18nKey.PROJECTS$COORDINATOR_HINT)
+                  : t(I18nKey.PROJECTS$NO_COORDINATOR)}
+              </p>
+              {coordinator ? (
+                <p
+                  data-testid="project-coordinator-state"
+                  data-attention={coordinator.attention}
+                  className={cn(
+                    "text-xs",
+                    needsUser(coordinator)
+                      ? "font-medium text-foreground"
+                      : "text-muted",
+                  )}
+                >
+                  {t(conversationStateLabel(coordinator))}
+                  {coordinator.turn === "asking" && coordinator.ask
+                    ? `: ${coordinator.ask}`
+                    : null}
+                </p>
+              ) : null}
+            </div>
+            {coordinatorId ? (
+              <NavigationLink
+                to={`/conversations/${projectIdKey(coordinatorId)}`}
+                data-testid="project-open-coordinator"
                 className={cn(
-                  "text-xs",
-                  needsUser(coordinator)
-                    ? "font-medium text-foreground"
-                    : "text-muted",
+                  formControlButtonClassName,
+                  "flex items-center gap-2 bg-primary text-[var(--oh-accent-foreground)] hover:opacity-80",
                 )}
               >
-                {t(conversationStateLabel(coordinator))}
-                {coordinator.turn === "asking" && coordinator.ask
-                  ? `: ${coordinator.ask}`
-                  : null}
-              </p>
+                <MessageSquare width={16} height={16} aria-hidden />
+                {t(I18nKey.PROJECTS$OPEN_COORDINATOR)}
+              </NavigationLink>
             ) : null}
-          </div>
-          {coordinatorId ? (
-            <NavigationLink
-              to={`/conversations/${projectIdKey(coordinatorId)}`}
-              data-testid="project-open-coordinator"
-              className={cn(
-                formControlButtonClassName,
-                "flex items-center gap-2 bg-primary text-[var(--oh-accent-foreground)] hover:opacity-80",
-              )}
-            >
-              <MessageSquare width={16} height={16} aria-hidden />
-              {t(I18nKey.PROJECTS$OPEN_COORDINATOR)}
-            </NavigationLink>
-          ) : null}
-        </section>
+          </section>
+        )}
 
         <section
           aria-labelledby="project-board-title"
           className="flex flex-col gap-3"
         >
-          <h2
-            id="project-board-title"
-            className="text-base font-medium text-foreground"
-          >
-            {t(I18nKey.PROJECTS$CONVERSATIONS)}
-          </h2>
-          <ProjectBoard projectId={projectId} conversations={conversations} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2
+              id="project-board-title"
+              className="text-base font-medium text-foreground"
+            >
+              {ARGUS_REVIEW
+                ? reviewCopy.sessions
+                : t(I18nKey.PROJECTS$CONVERSATIONS)}
+            </h2>
+            {ARGUS_REVIEW && (
+              <BrandButton
+                type="button"
+                variant="primary"
+                startContent={<Plus size={16} />}
+                onClick={() => setIsCreatingSession(true)}
+              >
+                {reviewCopy.newSession}
+              </BrandButton>
+            )}
+          </div>
+          {ARGUS_REVIEW && boardLoading ? (
+            <p className="text-sm text-muted">{t(I18nKey.PROJECTS$LOADING)}</p>
+          ) : ARGUS_REVIEW && boardError ? (
+            <p role="alert" className="text-sm text-danger">
+              {t(I18nKey.PROJECTS$LOAD_FAILED)}
+            </p>
+          ) : (
+            <ProjectBoard projectId={projectId} conversations={conversations} />
+          )}
         </section>
 
-        <ProjectFiles projectId={projectId} titles={titles} />
-        <ProjectMemory projectId={projectId} />
-        {isEditing ? (
+        {!ARGUS_REVIEW && (
+          <ProjectFiles projectId={projectId} titles={titles} />
+        )}
+        {!ARGUS_REVIEW && <ProjectMemory projectId={projectId} />}
+        {ARGUS_REVIEW && (
+          <ReviewProjectKnowledge
+            key={projectId}
+            project={projectId}
+            sessions={conversations.map((item) => ({
+              id: item.conversation_id,
+              title: item.title ?? item.conversation_id,
+            }))}
+          />
+        )}
+        {ARGUS_REVIEW && isCreatingSession && (
+          <NewReviewSessionModal
+            projectId={projectId}
+            onClose={() => setIsCreatingSession(false)}
+          />
+        )}
+        {!ARGUS_REVIEW && isEditing ? (
           <EditProjectModal
             project={project}
             onClose={() => setIsEditing(false)}

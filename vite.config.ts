@@ -107,7 +107,7 @@ const appBuildConfig = {
   },
 };
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const {
     VITE_BACKEND_HOST = "127.0.0.1:8000",
     VITE_USE_TLS = "false",
@@ -120,6 +120,7 @@ export default defineConfig(({ mode }) => {
   } = loadEnv(mode, process.cwd());
 
   const isLibraryBuild = process.env.BUILD_LIB === "true";
+  const reviewBuild = process.env.VITE_ARGUS_REVIEW === "true";
   const USE_TLS = VITE_USE_TLS === "true";
   const INSECURE_SKIP_VERIFY = VITE_INSECURE_SKIP_VERIFY === "true";
   const PROTOCOL = USE_TLS ? "https" : "http";
@@ -128,10 +129,11 @@ export default defineConfig(({ mode }) => {
   const API_URL = `${PROTOCOL}://${VITE_BACKEND_HOST}/`;
   const WS_URL = `${WS_PROTOCOL}://${VITE_BACKEND_HOST}/`;
   const FE_PORT = Number.parseInt(VITE_FRONTEND_PORT, 10);
-  const base = normalizeBasePath(VITE_BASE_PATH);
+  const base = normalizeBasePath(reviewBuild ? undefined : VITE_BASE_PATH);
 
   return {
     base,
+    envPrefix: reviewBuild ? "VITE_ARGUS_REVIEW" : "VITE_",
     define: {
       // Empty string for library builds so consumers aren't bound to this
       // machine's node_modules path; agent-server-adapter falls back to
@@ -142,20 +144,21 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       {
-        name: "bundle-newsreader-license",
+        name: "bundle-font-licenses",
         apply: "build",
         async generateBundle() {
-          this.emitFile({
-            type: "asset",
-            fileName: "assets/newsreader-OFL.txt",
-            source: await readFile(
-              new URL(
-                "./src/themes/color-theme/definitions/paper/newsreader-OFL.txt",
-                import.meta.url,
-              ),
-              "utf8",
-            ),
-          });
+          const licenses = [
+            "./src/themes/color-theme/definitions/paper/newsreader-OFL.txt",
+            "./src/assets/fonts/outfit-OFL.txt",
+            "./src/assets/fonts/ibm-plex-mono-OFL.txt",
+          ];
+          for (const path of licenses) {
+            this.emitFile({
+              type: "asset",
+              fileName: `assets/${path.split("/").at(-1)}`,
+              source: await readFile(new URL(path, import.meta.url), "utf8"),
+            });
+          }
         },
       },
       {
@@ -500,9 +503,12 @@ export default defineConfig(({ mode }) => {
             }
           : {}),
       },
-      watch: {
-        ignored: ["**/node_modules/**", "**/.git/**"],
-      },
+      watch:
+        reviewBuild && command === "build"
+          ? null
+          : {
+              ignored: ["**/node_modules/**", "**/.git/**"],
+            },
     },
     ssr: {
       noExternal: ["react-syntax-highlighter"],

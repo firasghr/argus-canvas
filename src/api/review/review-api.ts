@@ -1,0 +1,345 @@
+import { isManagedDesktopReview } from "#/utils/desktop-shell";
+
+export interface ReviewProject {
+  id: string;
+  name: string;
+  created_at: string;
+}
+
+export interface ReviewSessionSummary {
+  id: string;
+  project_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReviewSession {
+  id: string;
+  title: string;
+  discussion_enabled?: boolean;
+  linked_run_ids?: string[];
+  messages: ReviewMessage[];
+}
+
+export type DiscussionStatus =
+  "pending" | "complete" | "failed" | "cancelled" | "interrupted";
+
+export interface DiscussionTurn {
+  kind: "turn";
+  id: string;
+  message: string;
+  run_id: string;
+  model: string;
+  status: DiscussionStatus;
+  answer: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+}
+
+export type ReviewMessage =
+  DiscussionTurn | { kind?: "note"; id?: string; message: string };
+
+type DiscussionEvent =
+  | { type: "started"; id: string; model: string }
+  | { type: "delta"; text: string }
+  | { type: "done"; input_tokens: number | null; output_tokens: number | null }
+  | { type: "error"; code: "discussion_unavailable" | "provider_failed" };
+
+export interface ReviewSelection {
+  project_id: string | null;
+  session_id: string | null;
+}
+
+export interface RunSummary {
+  id: string;
+  project_id: string;
+  action: string;
+  state: string;
+  revision: number;
+  spent_units: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RunEvidence {
+  kind: string;
+  source: string;
+  sha256: string;
+  synthetic: boolean;
+  collected_at: string;
+}
+
+export interface RunRecords {
+  run: RunSummary;
+  evidence: RunEvidence[];
+  verified_synthetic_digests: string[];
+  cairn?:
+    | { status: "not_configured" | "no_observation" | "unavailable" }
+    | {
+        status: "recorded";
+        receipt: {
+          sequence: number;
+          project_id: string;
+          digest: string;
+          recorded_at: string;
+          fact_count: number;
+        };
+        facts: { cairn_id: string; description_sha256: string }[];
+      };
+  report_metadata: {
+    evidence_count: number;
+    synthetic_evidence_count: number;
+    recorded_finding_count: number;
+    recorded_validated_finding_count: number;
+  };
+}
+
+export interface RunActivity {
+  sequence: number;
+  kind: string;
+  actor: string;
+  at: string;
+}
+
+export type KnowledgeDocumentKind = "objective" | "report";
+export interface KnowledgeDocument {
+  body: string;
+  revision: number;
+  updated_at: string;
+}
+export type KnowledgeEntryKind = "note" | "remediation";
+export interface ReviewKnowledge {
+  project: ReviewProject;
+  documents: Partial<Record<KnowledgeDocumentKind, KnowledgeDocument>>;
+  entries: {
+    sequence: number;
+    kind: KnowledgeEntryKind;
+    body: string;
+    run_id: string | null;
+    created_at: string;
+  }[];
+  records: {
+    run: RunSummary;
+    linked_at: string;
+    sessions: { id: string; title: string; linked_at: string }[];
+  }[];
+}
+
+export interface ReviewModelSettings {
+  model: string | null;
+  availability: "available" | "unavailable" | "disabled";
+  usage: {
+    model: string;
+    turns: number;
+    input_tokens: number | null;
+    output_tokens: number | null;
+    incomplete_counts: number;
+  }[];
+}
+
+export class ReviewApiError extends Error {
+  constructor(readonly status: number) {
+    super(`ARGUS review request failed (${status})`);
+  }
+}
+
+const managedCredential = Symbol("desktop review transport");
+type ReviewCredential = string | typeof managedCredential | null;
+let credential: ReviewCredential = null;
+let connectionRevision = 0;
+const listeners = new Set<() => void>();
+
+export function subscribeReviewConnection(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export const isReviewConnected = () => credential !== null;
+export const getReviewConnectionRevision = () => connectionRevision;
+
+function setCredential(value: ReviewCredential) {
+  credential = value;
+  connectionRevision += 1;
+  listeners.forEach((listener) => listener());
+}
+
+export function disconnectReview() {
+  setCredential(null);
+}
+
+type RequestOptions = { body?: object; signal?: AbortSignal };
+
+async function responseFor(
+  path: string,
+  options: RequestOptions = {},
+  token = credential,
+) {
+  if (!token) throw new ReviewApiError(401);
+  const { body, signal } = options;
+  const response = await fetch(`/review-api${path}`, {
+    method: body ? "POST" : "GET",
+    headers: {
+      ...(typeof token === "string" && { Authorization: `Bearer ${token}` }),
+      ...(body && { "Content-Type": "application/json" }),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    credentials: "omit",
+    redirect: "error",
+    cache: "no-store",
+    signal,
+  });
+  if (response.status === 401 && token === credential) disconnectReview();
+  if (!response.ok) throw new ReviewApiError(response.status);
+  return response;
+}
+
+async function request<T>(
+  path: string,
+  options?: RequestOptions,
+  token?: ReviewCredential,
+) {
+  const response = await responseFor(path, options, token);
+  return (await response.json()) as T;
+}
+
+export async function connectReview(token: string) {
+  const selection = await request<ReviewSelection>("/selection", {}, token);
+  setCredential(token);
+  return selection;
+}
+
+export async function connectManagedReview() {
+  if (!isManagedDesktopReview()) throw new ReviewApiError(401);
+  const selection = await request<ReviewSelection>(
+    "/selection",
+    {},
+    managedCredential,
+  );
+  setCredential(managedCredential);
+  return selection;
+}
+
+const projectPath = (projectId: string) =>
+  `/projects/${encodeURIComponent(projectId)}`;
+const sessionPath = (projectId: string, sessionId: string) =>
+  `${projectPath(projectId)}/sessions/${encodeURIComponent(sessionId)}`;
+const knowledgePath = (projectId: string) =>
+  `${projectPath(projectId)}/knowledge`;
+
+export const reviewRecordPath = (runId: string, projectId?: string) =>
+  `/records?${new URLSearchParams({ run: runId, ...(projectId ? { project: projectId } : {}) })}`;
+
+async function discuss(
+  projectId: string,
+  sessionId: string,
+  runId: string,
+  question: string,
+  onEvent: (event: DiscussionEvent) => void,
+  signal: AbortSignal,
+) {
+  const response = await responseFor(
+    `${sessionPath(projectId, sessionId)}/discussion`,
+    {
+      body: { run_id: runId, question },
+      signal,
+    },
+  );
+  if (
+    !response.body ||
+    !response.headers.get("Content-Type")?.startsWith("application/x-ndjson")
+  )
+    throw new Error("Expected a discussion stream");
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done)
+        throw new Error("Discussion ended without a terminal event");
+      const lines = (buffer + chunk.value).split("\n");
+      buffer = lines.pop() ?? "";
+      if (buffer.length > 64_000)
+        throw new Error("Discussion event exceeded limit");
+      for (const line of lines) {
+        if (!line) continue;
+        const event = JSON.parse(line) as DiscussionEvent;
+        onEvent(event);
+        if (event.type === "done" || event.type === "error") return;
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}
+
+export const reviewApi = {
+  projects: () => request<ReviewProject[]>("/projects"),
+  project: (projectId: string) =>
+    request<ReviewProject>(projectPath(projectId)),
+  createProject: (name: string) =>
+    request<ReviewProject>("/projects", { body: { name } }),
+  sessions: (signal?: AbortSignal) =>
+    request<ReviewSessionSummary[]>("/sessions", { signal }),
+  createSession: (projectId: string, name: string) =>
+    request<{ id: string }>(`${projectPath(projectId)}/sessions`, {
+      body: { name },
+    }),
+  session: (projectId: string, sessionId: string, signal?: AbortSignal) =>
+    request<ReviewSession>(
+      `${sessionPath(projectId, sessionId)}?timeline=true`,
+      { signal },
+    ),
+  discuss,
+  knowledge: (project: string, signal?: AbortSignal) =>
+    request<ReviewKnowledge>(knowledgePath(project), { signal }),
+  saveDocument: (
+    project: string,
+    kind: KnowledgeDocumentKind,
+    body: string,
+    revision: number,
+  ) =>
+    request<{ revision: number }>(
+      `${knowledgePath(project)}/documents/${kind}`,
+      { body: { body, revision } },
+    ),
+  addKnowledgeEntry: (
+    project: string,
+    kind: KnowledgeEntryKind,
+    body: string,
+    runId?: string,
+  ) =>
+    request(`${knowledgePath(project)}/entries`, {
+      body: { kind, body, run_id: runId },
+    }),
+  linkRecord: (project: string, run: string, session?: string) =>
+    request(`${knowledgePath(project)}/records`, {
+      body: { run_id: run, session_id: session },
+    }),
+  async exportKnowledge(project: string) {
+    return (await responseFor(`${knowledgePath(project)}/export`)).blob();
+  },
+  modelSettings: (signal?: AbortSignal) =>
+    request<ReviewModelSettings>("/model", { signal }),
+  appendNote: (projectId: string, sessionId: string, message: string) =>
+    request(`${sessionPath(projectId, sessionId)}/notes`, {
+      body: { message },
+    }),
+  saveSelection: (selection: ReviewSelection) =>
+    request("/selection", { body: selection }),
+  records: (offset: number, signal?: AbortSignal) =>
+    request<RunSummary[]>(`/records?offset=${offset}`, { signal }),
+  record: (runId: string, signal?: AbortSignal, project?: string) =>
+    request<RunRecords>(
+      `${project ? knowledgePath(project) : ""}/records/${encodeURIComponent(runId)}`,
+      { signal },
+    ),
+  activity: (runId: string, after: number, signal?: AbortSignal) =>
+    request<RunActivity[]>(
+      `/records/${encodeURIComponent(runId)}/activity?after=${after}`,
+      { signal },
+    ),
+};

@@ -22,6 +22,7 @@ import { useLocalWorkspaces } from "#/hooks/query/use-local-workspaces";
 import { resolveNewConversationWorkspace } from "#/api/conversation-workspace";
 import { buildConversationLaunchPolicies } from "#/api/agent-server-adapter";
 import SettingsService from "#/api/settings-service/settings-service.api";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
 
 interface NewProjectModalProps {
   onClose: () => void;
@@ -33,19 +34,30 @@ interface NewProjectModalProps {
  * conversations the coordinator starts. The Agent Server creates the
  * project's coordinator conversation with it.
  */
+function useProjectRuntimeInputs() {
+  const { data: profiles } = useAgentProfiles();
+  const { data: workspaces } = useLocalWorkspaces();
+  return { profiles, workspaces };
+}
+
+const useProjectInputs = ARGUS_REVIEW
+  ? () => ({ profiles: undefined, workspaces: undefined })
+  : useProjectRuntimeInputs;
+
 export function NewProjectModal({ onClose, onCreated }: NewProjectModalProps) {
   const { t } = useTranslation("openhands");
   const queryClient = useQueryClient();
   const { backend } = useActiveBackend();
-  const { data: profiles } = useAgentProfiles();
+  const { profiles, workspaces } = useProjectInputs();
   const [name, setName] = React.useState("");
   const [goal, setGoal] = React.useState("");
   const [workerProfileId, setWorkerProfileId] = React.useState("");
   const [workspace, setWorkspace] = React.useState("");
-  const { data: workspaces } = useLocalWorkspaces();
 
   const { mutate: create, isPending } = useMutation({
     mutationFn: async () => {
+      if (ARGUS_REVIEW)
+        return ProjectsService.createProject({ name: name.trim() });
       // The coordinator is a normal conversation, so it needs a workspace:
       // the one picked, or a new folder like any new conversation gets.
       // It also asks for approval as the user's settings say, like any chat;
@@ -104,73 +116,77 @@ export function NewProjectModal({ onClose, onCreated }: NewProjectModalProps) {
               data-testid="new-project-name"
               className={formControlFieldClassName}
               value={name}
-              maxLength={256}
+              maxLength={ARGUS_REVIEW ? 160 : 256}
               required
               // eslint-disable-next-line jsx-a11y/no-autofocus
               autoFocus
               onChange={(event) => setName(event.target.value)}
             />
           </label>
-          <label className="flex flex-col gap-1.5 text-sm text-foreground">
-            {t(I18nKey.PROJECTS$GOAL)}
-            <textarea
-              data-testid="new-project-goal"
-              className={cn(
-                formControlMultilineFieldClassName,
-                "min-h-24 px-3 py-2 text-sm text-contrast",
-              )}
-              value={goal}
-              maxLength={4096}
-              placeholder={t(I18nKey.PROJECTS$GOAL_PLACEHOLDER)}
-              onChange={(event) => setGoal(event.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm text-foreground">
-            {t(I18nKey.PROJECTS$WORKER_PROFILE)}
-            <select
-              data-testid="new-project-worker-profile"
-              className={formControlFieldClassName}
-              value={workerProfileId}
-              onChange={(event) => setWorkerProfileId(event.target.value)}
-            >
-              <option value="">
-                {t(I18nKey.PROJECTS$WORKER_PROFILE_DEFAULT)}
-              </option>
-              {(profiles?.profiles ?? []).flatMap((profile) =>
-                // An ACP agent builds its own prompt and takes no server
-                // tools, so the server refuses it for a project.
-                profile.id && profile.agent_kind !== "acp"
-                  ? [
-                      <option key={profile.id} value={profile.id}>
-                        {profile.name}
-                      </option>,
-                    ]
-                  : [],
-              )}
-            </select>
-            <span className="text-xs text-muted">
-              {t(I18nKey.PROJECTS$WORKER_PROFILE_HINT)}
-            </span>
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm text-foreground">
-            {t(I18nKey.PROJECTS$WORKSPACE)}
-            <select
-              data-testid="new-project-workspace"
-              className={formControlFieldClassName}
-              value={workspace}
-              onChange={(event) => setWorkspace(event.target.value)}
-            >
-              <option value="">{t(I18nKey.PROJECTS$WORKSPACE_NEW)}</option>
-              {(workspaces?.workspaces ?? []).map((w) => (
-                <option key={w.path} value={w.path} title={w.path}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="text-xs text-muted">
-            {t(I18nKey.PROJECTS$COORDINATOR_CREATED_HINT)}
-          </p>
+          {!ARGUS_REVIEW && (
+            <>
+              <label className="flex flex-col gap-1.5 text-sm text-foreground">
+                {t(I18nKey.PROJECTS$GOAL)}
+                <textarea
+                  data-testid="new-project-goal"
+                  className={cn(
+                    formControlMultilineFieldClassName,
+                    "min-h-24 px-3 py-2 text-sm text-contrast",
+                  )}
+                  value={goal}
+                  maxLength={4096}
+                  placeholder={t(I18nKey.PROJECTS$GOAL_PLACEHOLDER)}
+                  onChange={(event) => setGoal(event.target.value)}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm text-foreground">
+                {t(I18nKey.PROJECTS$WORKER_PROFILE)}
+                <select
+                  data-testid="new-project-worker-profile"
+                  className={formControlFieldClassName}
+                  value={workerProfileId}
+                  onChange={(event) => setWorkerProfileId(event.target.value)}
+                >
+                  <option value="">
+                    {t(I18nKey.PROJECTS$WORKER_PROFILE_DEFAULT)}
+                  </option>
+                  {(profiles?.profiles ?? []).flatMap((profile) =>
+                    // An ACP agent builds its own prompt and takes no server
+                    // tools, so the server refuses it for a project.
+                    profile.id && profile.agent_kind !== "acp"
+                      ? [
+                          <option key={profile.id} value={profile.id}>
+                            {profile.name}
+                          </option>,
+                        ]
+                      : [],
+                  )}
+                </select>
+                <span className="text-xs text-muted">
+                  {t(I18nKey.PROJECTS$WORKER_PROFILE_HINT)}
+                </span>
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm text-foreground">
+                {t(I18nKey.PROJECTS$WORKSPACE)}
+                <select
+                  data-testid="new-project-workspace"
+                  className={formControlFieldClassName}
+                  value={workspace}
+                  onChange={(event) => setWorkspace(event.target.value)}
+                >
+                  <option value="">{t(I18nKey.PROJECTS$WORKSPACE_NEW)}</option>
+                  {(workspaces?.workspaces ?? []).map((w) => (
+                    <option key={w.path} value={w.path} title={w.path}>
+                      {w.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="text-xs text-muted">
+                {t(I18nKey.PROJECTS$COORDINATOR_CREATED_HINT)}
+              </p>
+            </>
+          )}
           <div className="flex justify-end gap-2">
             <BrandButton type="button" variant="secondary" onClick={onClose}>
               {t(I18nKey.BUTTON$CANCEL)}
