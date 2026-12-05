@@ -6,7 +6,71 @@ tree, application shell, theme and query providers. It starts from Canvas
 `9f7d23cdcbb6d88b7abc5d5b94dc9c5de8f04fc9`. Earlier Canvas prototype branches are
 reference material. OpenHands attribution and licenses remain in the fork.
 
-## Start locally
+## macOS desktop app
+
+The Apple Silicon package uses the original Electron Builder workflow, native
+Canvas window layout, and loading screen with the ARGUS review profile. It
+bundles the production Canvas, CPython 3.13.12, and the Engine runtime package
+closure constrained by `engine/requirements.lock`. Node and `uv` are build
+requirements. The installed local development app starts without a shell,
+system Python, or manually entered review token.
+
+Use sibling `canvas` and `engine` checkouts from the paired desktop branches.
+Run the following on Apple Silicon with ARM64 Node **24.22.1**, npm **11.12.1**,
+and ARM64 `uv` with CPython `3.13.12` in its managed inventory. Set
+`ARGUS_DESKTOP_UV` to its absolute path if your default `uv` is Intel.
+
+```sh
+cd canvas
+npm ci --ignore-scripts
+npm run build:argus:desktop
+open dist-argus-desktop/mac-arm64/ARGUS.app
+```
+
+The first build downloads pinned Electron and the portable Python as needed.
+The `.app` uses a local ad-hoc signature. Developer ID signing, notarization,
+an installer, and Intel builds are outside this package.
+
+The desktop data directory is `~/Library/Application Support/ARGUS`. It must be
+owned by the current user with mode `0700`; the SQLite database is
+`argus.sqlite3` with mode `0600`. `ARGUS_DESKTOP_DATA_DIR` can select another
+private absolute directory, such as one dedicated to acceptance tests. To
+bring existing web review data into the app, stop its owner and use the Engine
+backup command to create a private copy there. Start only one owner for a
+given database. Closing the window or quitting ARGUS drains and stops its
+review child. **ARGUS → Restart Local Review** starts a fresh child after a
+configuration change or service failure.
+
+Desktop runs the authenticated review service on an OS-selected loopback port.
+Each child receives a fresh credential over a private pipe. Electron adds it
+only to review API requests made by the Canvas window. The window cannot read
+the credential. Its preload exposes the desktop marker and fullscreen state.
+The control listener and inherited agent, terminal, automation, and MARS
+bridges are outside this desktop profile. Projects and saved data persist in
+SQLite. Chromium theme and language choices in the desktop window are
+session-local because each launch uses a private in-memory Chromium partition.
+
+### Desktop model and Cairn configuration
+
+Application Settings reports **Model disabled** on a clean install. For a
+local model, first start the cloud-disabled Ollama daemon described below.
+Create a mode-`0600` file named `desktop.json` in the data directory with:
+
+```json
+{"model":"gemma3:1b","ollamaPort":11484}
+```
+
+Use **ARGUS → Restart Local Review** to apply the configuration. Settings can
+then show whether the configured model is installed and reachable. The package
+does not install or supervise Ollama.
+
+If you already have an authorized Cairn ledger, add `cairnLedger` with its
+absolute path and `cairnWorkspaceRoots` with an array of approved absolute
+workspace roots. The app projects existing facts and provenance through the
+same completed-run and scope checks used by Engine. It holds no Cairn socket
+or access token.
+
+## Browser development and combined service
 
 From the integration workspace, select Node **24.22.1** and npm **11.12.1**.
 Install ARM-native Node, `uv`, and Python on Apple Silicon.
@@ -100,7 +164,8 @@ are explicit, and drafts and notes are retained in the authoritative SQLite file
 | Application settings | Adapted | Browser theme and language, saved selection, disconnect, local model status and provider-reported tokens |
 | Project editing, removal, coordination, memory and attachments | Unavailable | The reviewed service supports project and session creation, listing, detail, and note append |
 | Live conversations, agent commands, runtime tools, Cloud and backend selection, automations and extensions | Unavailable | The review build serves a restricted route set and talks only to the same-origin review API |
-| Desktop packaging, imported snapshot history, hosted models, and automatic project-to-run links | Unavailable | The verified delivery is the loopback web app and local Ollama |
+| Apple Silicon desktop app | Adapted | Bundled review-only profile, automatic local review authentication, and native window and loading states |
+| Imported snapshot history, hosted models, and automatic project-to-run links | Unavailable | Project exports and explicit record links remain available |
 
 ## Data and lifecycle
 
@@ -161,3 +226,17 @@ defensive questions. Optional screenshot capture masks generated answer text.
 
 See [verification evidence](verification/argus-native-review/README.md) for
 the screenshot comparisons and observed test results.
+
+## Packaged desktop verification
+
+Run from `canvas` after packaging. The test opens the actual `.app` with an
+isolated data directory. `ARGUS_DESKTOP_APP` can point to a relocated package.
+
+```sh
+ARGUS_SCREENSHOTS_DIR=/tmp/argus-desktop-screens \
+  node tests/e2e/argus-review/desktop-smoke.mjs
+```
+
+With a local `gemma3:1b` daemon already reachable, set
+`ARGUS_DESKTOP_TEST_MODEL_PORT=11484` to check the configured model state as
+well as the default model-disabled operation.

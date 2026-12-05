@@ -49,3 +49,4 @@ build-fresh/
 /resources/bin-*/
 /resources/node-*/
 /dist-argus/
+/dist-argus-desktop/
