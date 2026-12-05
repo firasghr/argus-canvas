@@ -48,13 +48,25 @@ controller.queue(run.id)
 controller.execute(run.id)
 `;
 
-const socket = createServer();
-socket.listen(0, "127.0.0.1");
-await once(socket, "listening");
-const { port } = socket.address();
-socket.close();
-await once(socket, "close");
+const reservations = [createServer(), createServer()];
+await Promise.all(
+  reservations.map((socket) => {
+    const listening = once(socket, "listening");
+    socket.listen(0, "127.0.0.1");
+    return listening;
+  }),
+);
+const [port, controlPort] = reservations.map((socket) => socket.address().port);
+await Promise.all(
+  reservations.map((socket) => {
+    const closed = once(socket, "close");
+    socket.close();
+    return closed;
+  }),
+);
 const base = `http://127.0.0.1:${port}`;
+const controlBase = `http://127.0.0.1:${controlPort}`;
+const controlKey = randomBytes(32).toString("hex");
 const reviewKeys = [
   randomBytes(32).toString("hex"),
   randomBytes(32).toString("hex"),
@@ -68,17 +80,22 @@ async function startService(key) {
     python,
     [
       "-m",
-      "argus.review_server",
+      "argus.cli",
+      "serve",
       "--database",
       database,
-      "--dist",
+      "--workspace-root",
+      resolve(state, "fixture"),
+      "--review-dist",
       dist,
-      "--port",
+      "--review-port",
       String(port),
+      "--port",
+      String(controlPort),
     ],
     {
       cwd: engine,
-      env: { ...env, ARGUS_REVIEW_TOKEN: key },
+      env: { ...env, ARGUS_REVIEW_TOKEN: key, ARGUS_API_TOKEN: controlKey },
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
@@ -92,13 +109,20 @@ async function startService(key) {
     if (child.exitCode !== null) break;
     try {
       const response = await fetch(`${base}/review-api/selection`);
-      if (response.status === 401) return;
+      if (response.status === 401) {
+        const health = await fetch(`${controlBase}/health`, {
+          headers: { Authorization: `Bearer ${controlKey}` },
+        });
+        if (health.ok) return;
+      }
     } catch {
       // Wait for the actual review service to bind.
     }
     await setTimeout(100);
   }
-  throw new Error(`Review service did not start.\n${serviceLog}`);
+  throw new Error(
+    `Combined Engine and review service did not start.\n${serviceLog}`,
+  );
 }
 
 async function stopService() {
@@ -160,6 +184,18 @@ try {
   );
   await startService(reviewKeys[0]);
   assert.equal((await fetch(`${base}/server/index.js`)).status, 404);
+  for (const [url, wrongKey, expected] of [
+    [`${base}/review-api/selection`, controlKey, 401],
+    [`${controlBase}/health`, reviewKeys[0], 401],
+    [`${base}/health`, controlKey, 404],
+    [`${controlBase}/review-api/selection`, reviewKeys[0], 404],
+  ]) {
+    assert.equal(
+      (await fetch(url, { headers: { Authorization: `Bearer ${wrongKey}` } }))
+        .status,
+      expected,
+    );
+  }
 
   const lockProbe = spawnSync(
     python,
@@ -188,8 +224,12 @@ try {
   await page.addInitScript(() => {
     if (!localStorage.getItem("openhands-color-theme"))
       localStorage.setItem("openhands-color-theme", "paper");
+    window.addEventListener("securitypolicyviolation", (event) => {
+      console.error(`CSP violation: ${event.effectiveDirective}`);
+    });
   });
   const unexpected = [];
+  const recordRequests = [];
   page.on("pageerror", (error) => unexpected.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error" && !message.text().includes("401"))
@@ -197,6 +237,8 @@ try {
   });
   page.on("request", (request) => {
     const url = new URL(request.url());
+    if (url.pathname.startsWith("/review-api/records"))
+      recordRequests.push(url.pathname);
     if (
       url.origin !== base ||
       /^\/(api|sockets|mars)(\/|$)/.test(url.pathname) ||
@@ -208,7 +250,15 @@ try {
     unexpected.push("WebSocket opened in review mode"),
   );
 
-  await page.goto(base);
+  const document = await page.goto(base);
+  const csp = document.headers()["content-security-policy"];
+  assert.match(csp, /default-src 'none'/);
+  assert.match(csp, /script-src 'self' 'sha256-/);
+  assert.doesNotMatch(
+    csp.match(/script-src [^;]+/)[0],
+    /'unsafe-inline'|'unsafe-eval'/,
+  );
+  assert.match(csp, /frame-ancestors 'none'/);
   await signIn(page, "0".repeat(64));
   await expect(page.getByRole("alert")).toHaveText(
     "The review credential was rejected.",
@@ -285,11 +335,24 @@ try {
   await expect(page.getByTestId("user-message")).toHaveText(note);
   assert.equal(new URL(page.url()).pathname, `/conversations/${session}`);
   await page.getByTestId("right-panel-toggle").click();
+  await expect(
+    page.getByText("This session has no linked engine evidence."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("synthetic-fixture-run", { exact: true }),
+  ).toHaveCount(0);
+  assert.deepEqual(recordRequests, []);
+  await saveScreenshot(page, "session-panel");
+  await page.getByRole("link", { name: "Open recorded runs" }).click();
+  await expect(page).toHaveURL(`${base}/records`);
   await page.getByRole("button", { name: /synthetic-fixture-run/ }).click();
   await expect(
     page.getByText("Synthetic record", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/SHA-256 [0-9a-f]{64}/)).toBeVisible();
+  await expect(
+    page.getByText(/Exact synthetic sentinel verified locally/),
+  ).toHaveCount(0);
   await saveScreenshot(page, "evidence");
   await page.getByRole("tab", { name: "Evidence" }).press("ArrowRight");
   await expect(
@@ -300,14 +363,19 @@ try {
   await expect(
     page.getByText("Findings marked validated in storage"),
   ).toBeVisible();
-  await saveScreenshot(page, "record-panel");
+  await saveScreenshot(page, "record-report");
 
+  await page.goBack();
+  await expect(page).toHaveURL(deepLink);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("right-panel-toggle").click();
   await expect(page).toHaveURL(/\/panel$/);
   await expect(
-    page.getByRole("heading", { name: "Recorded runs" }),
+    page.getByRole("heading", { name: "Session evidence" }),
   ).toBeVisible();
+  await expect(
+    page.getByText("synthetic-fixture-run", { exact: true }),
+  ).toHaveCount(0);
   await page.getByTestId("conversation-mobile-panel-back").click();
   await expect(page.getByTestId("chat-input")).toBeVisible();
   await expect
@@ -334,6 +402,7 @@ try {
     JSON.stringify([localStorage, sessionStorage, document.cookie]),
   );
   assert.ok(!clientStorage.includes(reviewKeys[0]));
+  assert.ok(!clientStorage.includes(controlKey));
 
   await stopService();
   await startService(reviewKeys[1]);
@@ -369,7 +438,7 @@ try {
   ).toBeVisible();
   assert.deepEqual(unexpected, []);
   console.log(
-    "ARGUS browser smoke passed with a real database, review service, and Chromium.",
+    "ARGUS browser smoke passed with Chromium, one SQLite owner, and separate review and Engine listeners.",
   );
 } finally {
   await browser?.close();

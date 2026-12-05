@@ -2,6 +2,7 @@ import React from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Activity, FileText, Fingerprint } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { reviewApi, type RunRecords } from "#/api/review/review-api";
 import { reviewCopy } from "#/api/review/review-copy";
 import { I18nKey } from "#/i18n/declaration";
@@ -83,9 +84,9 @@ function RecordedEvidence({ records }: { records: RunRecords }) {
     return <p className="text-sm text-muted">{reviewCopy.noEvidence}</p>;
   return (
     <ul className="flex flex-col gap-2">
-      {records.evidence.map((item) => (
+      {records.evidence.map((item, index) => (
         <li
-          key={item.id}
+          key={`${item.sha256}-${index}`}
           className="flex flex-col gap-1 rounded-lg border border-control bg-base-secondary p-3 text-sm"
         >
           <strong>
@@ -97,7 +98,6 @@ function RecordedEvidence({ records }: { records: RunRecords }) {
             {item.kind} · {item.source} ·{" "}
             {new Date(item.collected_at).toLocaleString()}
           </span>
-          <p className="whitespace-pre-wrap break-words">{item.summary}</p>
           <code className="break-all text-xs text-muted">
             {evidenceDigestAlgorithm} {item.sha256}
           </code>
@@ -230,7 +230,7 @@ function RecordDetail({
   );
 }
 
-export function ReviewRecords({ compact = false }: { compact?: boolean }) {
+function RecordedRuns() {
   const { t } = useTranslation("openhands");
   const [offset, setOffset] = React.useState(0);
   const [runId, setRunId] = React.useState<string>();
@@ -240,7 +240,7 @@ export function ReviewRecords({ compact = false }: { compact?: boolean }) {
     queryFn: ({ signal }) => reviewApi.records(offset, signal),
     enabled: !runId,
   });
-  const body = runId ? (
+  return runId ? (
     <RecordDetail
       key={runId}
       runId={runId}
@@ -302,7 +302,9 @@ export function ReviewRecords({ compact = false }: { compact?: boolean }) {
       ) : null}
     </>
   );
+}
 
+export function ReviewRecords({ compact = false }: { compact?: boolean }) {
   const Container = compact ? "section" : "main";
   return (
     <Container
@@ -314,11 +316,21 @@ export function ReviewRecords({ compact = false }: { compact?: boolean }) {
     >
       <div className="mx-auto flex w-full min-w-0 max-w-200 flex-col gap-4">
         {compact ? (
-          <h2 className="text-base font-medium">{reviewCopy.records}</h2>
+          <>
+            <h2 className="text-base font-medium">
+              {reviewCopy.sessionEvidence}
+            </h2>
+            <p className="text-sm text-muted">{reviewCopy.noLinkedEvidence}</p>
+            <Link to="/records" className="w-fit text-sm underline">
+              {reviewCopy.openRecordedRuns}
+            </Link>
+          </>
         ) : (
-          <h1 className="text-xl font-medium">{reviewCopy.records}</h1>
+          <>
+            <h1 className="text-xl font-medium">{reviewCopy.records}</h1>
+            <RecordedRuns />
+          </>
         )}
-        {body}
       </div>
     </Container>
   );

@@ -1,5 +1,42 @@
 # ARGUS Native Review Verification
 
+## Unified lifecycle
+
+The production smoke test ran in Chrome on Apple Silicon macOS against one
+Engine process, two authenticated loopback ports and a real temporary SQLite
+database. It restored a saved note and selection after SIGTERM and restart,
+rejected the wrong key on both listeners, rejected a competing database owner,
+and observed zero unexpected browser errors, CSP violations or requests to the control
+port. The desktop and mobile session drawer showed an empty session evidence
+state. The unrelated synthetic receipt was visible in `/records` with its digest
+and recorded provenance. The session drawer made no record-library request.
+
+- [Earlier workspace drawer with the recorded-run catalog](argus-evidence.png)
+- [Current session evidence drawer](unified-session-evidence.png)
+- [Current synthetic evidence in the global record library](unified-recorded-evidence.png)
+
+Canvas production build, TypeScript, translation coverage, changed-file ESLint
+and Prettier, and all 65 focused tests passed. Engine Ruff and mypy passed.
+Eleven focused Engine tests passed. The full Engine suite had 960 passes,
+46 skips and 5 failures. All five failed again on the exact PR #60 baseline
+`0f267f2d50ead15a01c301baca69d158b810b904` on the same Mac: one GPG Ed25519
+key generation failure and four Linux `/proc/self/mountinfo` dependencies.
+
+Engine's earlier GitHub run ended in `startup_failure` with path `BuildFailed`,
+zero jobs and no downloadable log. Canvas has Actions enabled at the repository
+level and GitHub lists zero workflows. The inherited validator requires a local
+issue with `ready-for-dev`, and Canvas is a fork with Issues disabled. GitHub
+Actions and the linked-issue gate remain pending. The validator and workflow
+configuration were preserved.
+
+[Engine startup failure](https://github.com/firasghr/argus-agentic-security/actions/runs/47468379385)
+
+## Original OpenHands and native review baseline
+
+The screenshots and results below record the baseline at Canvas PR #3 and
+Engine PR #60. The historical drawer screenshots show the earlier placement of
+the recorded-run catalog.
+
 Captured on Apple Silicon macOS in Chrome, using the Paper theme at 1440 × 1000
 for desktop and 390 × 844 for mobile. The original screenshots came from the
 pinned Canvas revision `2c4f474509b1d9c7ce89f3420dcd33bbf3269396` running with

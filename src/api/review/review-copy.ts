@@ -39,6 +39,9 @@ export const reviewCopy = {
   records: "Recorded runs",
   recordsHint:
     "Read-only engine records. Review projects and engine runs have separate identities.",
+  sessionEvidence: "Session evidence",
+  noLinkedEvidence: "This session has no linked engine evidence.",
+  openRecordedRuns: "Open recorded runs",
   noRecords: "No engine runs have been recorded.",
   recordsFailed: "Could not load recorded runs.",
   activity: "Recorded activity",
