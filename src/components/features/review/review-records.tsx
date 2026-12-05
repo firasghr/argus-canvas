@@ -6,6 +6,7 @@ import { reviewApi, type RunRecords } from "#/api/review/review-api";
 import { reviewCopy } from "#/api/review/review-copy";
 import { I18nKey } from "#/i18n/declaration";
 import { BrandButton } from "#/components/features/settings/brand-button";
+import { ChatActionTooltip } from "#/components/features/chat/chat-action-tooltip";
 import { ConversationTabNav } from "#/components/features/conversation/conversation-tabs/conversation-tab-nav";
 import { CONVERSATION_TAB_PANEL_ID } from "#/components/features/conversation/conversation-tabs/conversation-tab-ids";
 import { settingsLikeMainScrollClassName } from "#/utils/settings-like-page-layout-classes";
@@ -174,35 +175,36 @@ function RecordDetail({
             className="flex flex-wrap items-center gap-1 border-b border-border pb-1"
           >
             {tabs.map(({ id, label, icon }, index) => (
-              <ConversationTabNav
-                key={id}
-                tabValue={id}
-                label={label}
-                icon={icon}
-                isActive={selected === id}
-                isSelected={selected === id}
-                tabIndex={selected === id ? 0 : -1}
-                onClick={() => setSelected(id)}
-                buttonRef={(node) => {
-                  tabRefs.current[index] = node;
-                }}
-                onKeyDown={(event) => {
-                  const next =
-                    event.key === "ArrowRight"
-                      ? (index + 1) % tabs.length
-                      : event.key === "ArrowLeft"
-                        ? (index + tabs.length - 1) % tabs.length
-                        : event.key === "Home"
-                          ? 0
-                          : event.key === "End"
-                            ? tabs.length - 1
-                            : null;
-                  if (next === null) return;
-                  event.preventDefault();
-                  setSelected(tabs[next].id);
-                  tabRefs.current[next]?.focus();
-                }}
-              />
+              <ChatActionTooltip key={id} tooltip={label} ariaLabel={label}>
+                <ConversationTabNav
+                  tabValue={id}
+                  label={label}
+                  icon={icon}
+                  isActive={selected === id}
+                  isSelected={selected === id}
+                  tabIndex={selected === id ? 0 : -1}
+                  onClick={() => setSelected(id)}
+                  buttonRef={(node) => {
+                    tabRefs.current[index] = node;
+                  }}
+                  onKeyDown={(event) => {
+                    const next =
+                      event.key === "ArrowRight"
+                        ? (index + 1) % tabs.length
+                        : event.key === "ArrowLeft"
+                          ? (index + tabs.length - 1) % tabs.length
+                          : event.key === "Home"
+                            ? 0
+                            : event.key === "End"
+                              ? tabs.length - 1
+                              : null;
+                    if (next === null) return;
+                    event.preventDefault();
+                    setSelected(tabs[next].id);
+                    tabRefs.current[next]?.focus();
+                  }}
+                />
+              </ChatActionTooltip>
             ))}
           </div>
           <div

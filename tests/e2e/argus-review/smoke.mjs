@@ -123,6 +123,10 @@ async function signIn(page, key) {
 
 async function createProject(page, name) {
   await page.getByTestId("sidebar-projects-link").click();
+  if (name === "Review walkthrough") {
+    await expect(page.getByTestId("projects-list")).toBeVisible();
+    await saveScreenshot(page, "projects");
+  }
   await page.getByTestId("new-project-button").click();
   await page.getByTestId("new-project-name").fill(name);
   if (name === "Review walkthrough")
@@ -193,7 +197,11 @@ try {
   });
   page.on("request", (request) => {
     const url = new URL(request.url());
-    if (url.origin !== base || /^\/(api|sockets|mars)\//.test(url.pathname))
+    if (
+      url.origin !== base ||
+      /^\/(api|sockets|mars)(\/|$)/.test(url.pathname) ||
+      /^\/(server_info|health|alive|ready|openapi\.json)$/.test(url.pathname)
+    )
       unexpected.push(`Unexpected request: ${url.origin}${url.pathname}`);
   });
   page.on("websocket", () =>
@@ -282,10 +290,12 @@ try {
     page.getByText("Synthetic record", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/SHA-256 [0-9a-f]{64}/)).toBeVisible();
+  await saveScreenshot(page, "evidence");
   await page.getByRole("tab", { name: "Evidence" }).press("ArrowRight");
   await expect(
     page.getByRole("tabpanel").getByText("created", { exact: true }),
   ).toBeVisible();
+  await saveScreenshot(page, "activity");
   await page.getByRole("tab", { name: "Report metadata" }).click();
   await expect(
     page.getByText("Findings marked validated in storage"),
@@ -300,6 +310,11 @@ try {
   ).toBeVisible();
   await page.getByTestId("conversation-mobile-panel-back").click();
   await expect(page.getByTestId("chat-input")).toBeVisible();
+  await expect
+    .poll(
+      async () => (await page.getByTestId("chat-input").boundingBox())?.y ?? 0,
+    )
+    .toBeGreaterThan(640);
   await page.getByTestId("sidebar-mobile-menu-toggle").click();
   await expect(
     page.getByRole("dialog", { name: "Sidebar navigation" }),
