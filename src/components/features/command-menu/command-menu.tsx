@@ -43,6 +43,18 @@ const COMMAND_MENU_ENTER_KEY = "Enter";
 const EMPTY_QUERY = "";
 const EMPTY_RESULTS_ACTIVE_INDEX = -1;
 
+function useReviewCommandSearch(enabled: boolean) {
+  const { data: reviewProjects } = useProjects({ enabled });
+  const { data: reviewSessions } = useReviewSessions(enabled);
+  return { reviewProjects, reviewSessions };
+}
+
+// The build mode is fixed for the lifetime of this module. Standard Canvas
+// renders the menu without a review query client, including during SSR.
+const useCommandSearch = ARGUS_REVIEW
+  ? useReviewCommandSearch
+  : () => ({ reviewProjects: undefined, reviewSessions: undefined });
+
 function getOptionId(item: CommandMenuItemDefinition) {
   return `${COMMAND_MENU_OPTION_ID_PREFIX}-${item.id}`;
 }
@@ -86,8 +98,7 @@ export function CommandMenu() {
   const optionRefs = React.useRef(new Map<string, HTMLElement>());
   const isSidebarRailHidden = useBreakpoint(SIDEBAR_RAIL_COLLAPSE_MAX_WIDTH);
   const searchReview = ARGUS_REVIEW && isOpen && Boolean(query.trim());
-  const { data: reviewProjects } = useProjects({ enabled: searchReview });
-  const { data: reviewSessions } = useReviewSessions(searchReview);
+  const { reviewProjects, reviewSessions } = useCommandSearch(searchReview);
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
