@@ -92,7 +92,15 @@ function getDesktopTabPanelClass(isRightPanelShown: boolean) {
     : "w-0 translate-x-full opacity-0";
 }
 
-export function ConversationMain({ children }: { children?: ReactNode } = {}) {
+interface ConversationMainProps {
+  children?: ReactNode;
+  review?: { header: ReactNode; chat: ReactNode; panel: ReactNode };
+}
+
+export function ConversationMain({
+  children,
+  review,
+}: ConversationMainProps = {}) {
   const { t } = useTranslation("openhands");
   const { conversationId } = useConversationId();
   const { data: conversation } = useActiveConversation();
@@ -128,9 +136,10 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
   // effect let the first render after a conversation switch reuse the previous
   // conversation's handoff, mounting the setup panel (which tags the
   // conversation as an automation setup) on the wrong conversation.
+  const isReview = Boolean(review);
   const isAutomationSetupModeHandoff = useMemo(
-    () => consumeAutomationSetupHandoff(conversationId),
-    [conversationId],
+    () => !isReview && consumeAutomationSetupHandoff(conversationId),
+    [conversationId, isReview],
   );
   const [automationToolbarElement, setAutomationToolbarElement] =
     useState<HTMLDivElement | null>(null);
@@ -363,13 +372,13 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
             >
               {isSidebarRailHidden ? <SidebarMobileMenuToggle /> : null}
               <div className="min-w-0 flex-1" inert={!!children}>
-                <ConversationNameWithStatus />
+                {review ? review.header : <ConversationNameWithStatus />}
               </div>
             </div>
           ) : null}
           <div className="flex-1 min-h-0 flex flex-col">
             <ChatInterfaceWrapper
-              pendingContent={children}
+              pendingContent={review?.chat ?? children}
               isRightPanelShown={!isMobile && isRightPanelShown}
               showGitControlBar={!isAutomationSetupMode}
               showEmptyStateSuggestions={!isAutomationSetupMode}
@@ -461,6 +470,8 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
                       reserveComposerSpace={showDockedComposer}
                     />
                   </Suspense>
+                ) : shouldMountTabs && review ? (
+                  review.panel
                 ) : shouldMountTabs ? (
                   <>
                     <div
@@ -487,7 +498,7 @@ export function ConversationMain({ children }: { children?: ReactNode } = {}) {
             </div>
           </div>
         )}
-        {!children && (
+        {!children && !review && (
           <ConversationOverviewDrawer
             isMobile={isMobile}
             resizeContainerRef={containerRef}

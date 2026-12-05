@@ -22,6 +22,9 @@ import {
   needsUser,
 } from "#/utils/project-conversation-state";
 import { cn } from "#/utils/utils";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { reviewCopy } from "#/api/review/review-copy";
+import { reviewConversationPath } from "#/utils/review-paths";
 import {
   BOARD_GROUPS,
   boardGroupOf,
@@ -29,7 +32,9 @@ import {
 } from "#/utils/project-board-group";
 
 const conversationPath = (id: string) =>
-  `/conversations/${encodeURIComponent(id.replace(/-/g, ""))}`;
+  ARGUS_REVIEW
+    ? reviewConversationPath(id)
+    : `/conversations/${encodeURIComponent(id.replace(/-/g, ""))}`;
 
 /** Resolve and Reopen go through the project's routes; the server owns the tags. */
 export const setResolved = (
@@ -137,31 +142,37 @@ function ProjectCard({
           data-testid="project-card-state"
           className={cn(needsUser(conversation) && "text-foreground")}
         >
-          {t(conversationStateLabel(conversation))}
+          {ARGUS_REVIEW
+            ? reviewCopy.session
+            : t(conversationStateLabel(conversation))}
         </span>
         <span>{formatTimeDelta(conversation.updated_at)}</span>
-        <span className="ml-auto flex gap-3">
-          <button
-            type="button"
-            data-testid="project-card-resolve"
-            className="text-link hover:underline disabled:opacity-50"
-            disabled={busy}
-            aria-label={`${t(isResolved ? I18nKey.PROJECTS$REOPEN : I18nKey.PROJECTS$RESOLVE)} ${title}`}
-            onClick={() => resolve.mutate()}
-          >
-            {t(isResolved ? I18nKey.PROJECTS$REOPEN : I18nKey.PROJECTS$RESOLVE)}
-          </button>
-          <button
-            type="button"
-            data-testid="project-card-remove"
-            className="text-muted hover:text-foreground hover:underline disabled:opacity-50"
-            disabled={busy}
-            aria-label={`${t(I18nKey.PROJECTS$REMOVE)} ${title}`}
-            onClick={() => setIsConfirmingRemove(true)}
-          >
-            {t(I18nKey.PROJECTS$REMOVE)}
-          </button>
-        </span>
+        {!ARGUS_REVIEW && (
+          <span className="ml-auto flex gap-3">
+            <button
+              type="button"
+              data-testid="project-card-resolve"
+              className="text-link hover:underline disabled:opacity-50"
+              disabled={busy}
+              aria-label={`${t(isResolved ? I18nKey.PROJECTS$REOPEN : I18nKey.PROJECTS$RESOLVE)} ${title}`}
+              onClick={() => resolve.mutate()}
+            >
+              {t(
+                isResolved ? I18nKey.PROJECTS$REOPEN : I18nKey.PROJECTS$RESOLVE,
+              )}
+            </button>
+            <button
+              type="button"
+              data-testid="project-card-remove"
+              className="text-muted hover:text-foreground hover:underline disabled:opacity-50"
+              disabled={busy}
+              aria-label={`${t(I18nKey.PROJECTS$REMOVE)} ${title}`}
+              onClick={() => setIsConfirmingRemove(true)}
+            >
+              {t(I18nKey.PROJECTS$REMOVE)}
+            </button>
+          </span>
+        )}
       </div>
       {isConfirmingRemove ? (
         <ConfirmationModal
@@ -197,10 +208,25 @@ export function ProjectBoard({
   if (!conversations.length) {
     return (
       <p data-testid="project-board-empty" className="text-sm text-muted">
-        {t(I18nKey.PROJECTS$BOARD_EMPTY)}
+        {ARGUS_REVIEW ? reviewCopy.noSessions : t(I18nKey.PROJECTS$BOARD_EMPTY)}
       </p>
     );
   }
+  if (ARGUS_REVIEW)
+    return (
+      <ul
+        data-testid="project-board"
+        className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
+      >
+        {conversations.map((conversation) => (
+          <ProjectCard
+            key={conversation.conversation_id}
+            projectId={projectId}
+            conversation={conversation}
+          />
+        ))}
+      </ul>
+    );
   return (
     <div
       data-testid="project-board"

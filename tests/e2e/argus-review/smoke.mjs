@@ -1,0 +1,378 @@
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { setTimeout } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { chromium, expect } from "@playwright/test";
+
+const canvas = fileURLToPath(new URL("../../../", import.meta.url));
+const engine = resolve(
+  process.env.ARGUS_ENGINE_DIR ?? resolve(canvas, "../engine"),
+);
+const python = resolve(engine, ".venv/bin/python");
+const dist = resolve(canvas, "dist-argus");
+const state = await mkdtemp(resolve(tmpdir(), "argus-review-e2e-"));
+const database = resolve(state, "argus.sqlite3");
+const evidence = process.env.ARGUS_SCREENSHOTS_DIR;
+const env = { ...process.env, PYTHONPATH: "src:." };
+delete env.ARGUS_API_TOKEN;
+delete env.ARGUS_REVIEW_TOKEN;
+
+const fixture = `
+import sys
+from pathlib import Path
+from argus.controller import Controller
+from argus.fixture import FIXTURE_NAME, SENTINEL
+from argus.models import JobRequest, Scope
+from argus.policy import ScopePolicy
+from argus.review_history import ReviewHistory
+from argus.storage import Store
+
+db = Path(sys.argv[1])
+store = Store(db)
+history = ReviewHistory(store)
+project = history.create_project("Prior review")
+session = history.create_session(project, "Existing session")
+history.append_note(project, session, "Existing operator note")
+workspace = db.parent / "fixture"
+workspace.mkdir()
+(workspace / FIXTURE_NAME).write_bytes(SENTINEL)
+controller = Controller(store, ScopePolicy((workspace,)))
+run = controller.create(JobRequest(project_id="synthetic-fixture-run", idempotency_key="ui-smoke", workspace=workspace, scope=Scope(workspace_roots=(workspace,))))
+controller.queue(run.id)
+controller.execute(run.id)
+`;
+
+const socket = createServer();
+socket.listen(0, "127.0.0.1");
+await once(socket, "listening");
+const { port } = socket.address();
+socket.close();
+await once(socket, "close");
+const base = `http://127.0.0.1:${port}`;
+const reviewKeys = [
+  randomBytes(32).toString("hex"),
+  randomBytes(32).toString("hex"),
+];
+let child;
+let browser;
+let serviceLog = "";
+
+async function startService(key) {
+  child = spawn(
+    python,
+    [
+      "-m",
+      "argus.review_server",
+      "--database",
+      database,
+      "--dist",
+      dist,
+      "--port",
+      String(port),
+    ],
+    {
+      cwd: engine,
+      env: { ...env, ARGUS_REVIEW_TOKEN: key },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  child.stdout.on("data", (data) => {
+    serviceLog += data;
+  });
+  child.stderr.on("data", (data) => {
+    serviceLog += data;
+  });
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (child.exitCode !== null) break;
+    try {
+      const response = await fetch(`${base}/review-api/selection`);
+      if (response.status === 401) return;
+    } catch {
+      // Wait for the actual review service to bind.
+    }
+    await setTimeout(100);
+  }
+  throw new Error(`Review service did not start.\n${serviceLog}`);
+}
+
+async function stopService() {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  const exited = once(child, "exit");
+  child.kill("SIGTERM");
+  await exited;
+}
+
+async function saveScreenshot(page, name) {
+  if (evidence)
+    await page.screenshot({
+      path: resolve(evidence, `argus-${name}.png`),
+      animations: "disabled",
+    });
+}
+
+async function signIn(page, key) {
+  await page.getByLabel("Review credential").fill(key);
+  await page.getByRole("button", { name: "Connect to ARGUS" }).click();
+}
+
+async function createProject(page, name) {
+  await page.getByTestId("sidebar-projects-link").click();
+  if (name === "Review walkthrough") {
+    await expect(page.getByTestId("projects-list")).toBeVisible();
+    await saveScreenshot(page, "projects");
+  }
+  await page.getByTestId("new-project-button").click();
+  await page.getByTestId("new-project-name").fill(name);
+  if (name === "Review walkthrough")
+    await saveScreenshot(page, "project-create");
+  await page.getByTestId("new-project-create").click();
+  await expect(page.getByTestId("project-name")).toHaveText(name);
+  return new URL(page.url()).pathname.split("/").pop();
+}
+
+async function createSession(page, title) {
+  await page.getByRole("button", { name: "New review session" }).click();
+  const modal = page.getByRole("dialog", { name: "New review session" });
+  await modal.getByRole("textbox", { name: "Session title" }).fill(title);
+  await modal.getByRole("button", { name: "New review session" }).click();
+  await expect(page.getByTestId("chat-input")).toBeVisible();
+  await expect(page).toHaveTitle(`${title} | ARGUS`);
+  return new URL(page.url()).pathname.split("/").pop();
+}
+
+try {
+  if (evidence) await mkdir(evidence, { recursive: true });
+  const seed = spawnSync(python, ["-c", fixture, database], {
+    cwd: engine,
+    env,
+    encoding: "utf8",
+  });
+  assert.equal(
+    seed.status,
+    0,
+    seed.stderr || String(seed.error ?? "Fixture setup failed"),
+  );
+  await startService(reviewKeys[0]);
+  assert.equal((await fetch(`${base}/server/index.js`)).status, 404);
+
+  const lockProbe = spawnSync(
+    python,
+    [
+      "-m",
+      "argus.cli",
+      "backup",
+      "--database",
+      database,
+      "--destination",
+      resolve(state, "backup.sqlite3"),
+    ],
+    { cwd: engine, env, encoding: "utf8" },
+  );
+  assert.notEqual(lockProbe.status, 0);
+  assert.match(lockProbe.stderr, /BlockingIOError/);
+
+  browser = await chromium.launch({
+    executablePath: process.env.ARGUS_BROWSER,
+  });
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 1000 },
+    locale: "en-US",
+  });
+  page.setDefaultTimeout(12_000);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("openhands-color-theme"))
+      localStorage.setItem("openhands-color-theme", "paper");
+  });
+  const unexpected = [];
+  page.on("pageerror", (error) => unexpected.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" && !message.text().includes("401"))
+      unexpected.push(message.text());
+  });
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      url.origin !== base ||
+      /^\/(api|sockets|mars)(\/|$)/.test(url.pathname) ||
+      /^\/(server_info|health|alive|ready|openapi\.json)$/.test(url.pathname)
+    )
+      unexpected.push(`Unexpected request: ${url.origin}${url.pathname}`);
+  });
+  page.on("websocket", () =>
+    unexpected.push("WebSocket opened in review mode"),
+  );
+
+  await page.goto(base);
+  await signIn(page, "0".repeat(64));
+  await expect(page.getByRole("alert")).toHaveText(
+    "The review credential was rejected.",
+  );
+  await signIn(page, reviewKeys[0]);
+  await expect(page.getByTestId("root-layout")).toBeVisible();
+  await expect(page.getByText("What would you like to review?")).toBeVisible();
+  await saveScreenshot(page, "home");
+  const sidebarToggle = page.getByTestId("sidebar-collapse-toggle");
+  await sidebarToggle.click();
+  await expect(sidebarToggle).toHaveAttribute("aria-pressed", "true");
+  await sidebarToggle.focus();
+  await sidebarToggle.press("Enter");
+  await expect(sidebarToggle).toHaveAttribute("aria-pressed", "false");
+  await page.getByText("Existing session", { exact: true }).click();
+  await expect(page.getByTestId("user-message")).toHaveText(
+    "Existing operator note",
+  );
+
+  const first = await createProject(page, "Review walkthrough");
+  const session = await createSession(page, "Evidence discussion");
+  await expect(page.getByTestId("chat-suggestions")).toBeVisible();
+  await saveScreenshot(page, "conversation-empty");
+  const note = "Operator reviewed the sample receipt.";
+  await page.getByTestId("chat-input").fill(note);
+  await page.getByTestId("chat-input").press("Enter");
+  await expect(page.getByTestId("user-message")).toHaveText(note);
+  await expect(page.getByText("Operator note", { exact: true })).toBeVisible();
+  await saveScreenshot(page, "conversation");
+  const deepLink = page.url();
+
+  await page.reload();
+  await expect(page.getByTestId("review-connection")).toBeVisible();
+  await signIn(page, reviewKeys[0]);
+  await expect(page.getByTestId("user-message")).toHaveText(note);
+  assert.equal(page.url(), deepLink);
+  await page.getByTestId("project-sidebar-name").click();
+  await expect(page.getByTestId("project-card")).toHaveText(
+    /Evidence discussion/,
+  );
+  await saveScreenshot(page, "project");
+
+  const second = await createProject(page, "Separate review");
+  await expect(page.getByTestId("project-card")).toHaveCount(0);
+  await page.getByRole("link", { name: "ARGUS", exact: true }).click();
+  await page.getByTestId("chat-input").fill("Separate session");
+  await page.getByTestId("chat-input").press("Enter");
+  const homeSessionDialog = page.getByRole("dialog", {
+    name: "New review session",
+  });
+  await expect(
+    homeSessionDialog.getByRole("textbox", { name: "Session title" }),
+  ).toHaveValue("Separate session");
+  await homeSessionDialog
+    .getByLabel("Choose a review project")
+    .selectOption(second);
+  await homeSessionDialog
+    .getByRole("button", { name: "New review session" })
+    .click();
+  await expect(page).toHaveTitle("Separate session | ARGUS");
+  await expect(page.getByTestId("user-message")).toHaveCount(0);
+  assert.equal(
+    (
+      await fetch(`${base}/review-api/projects/${second}/sessions/${session}`, {
+        headers: { Authorization: `Bearer ${reviewKeys[0]}` },
+      })
+    ).status,
+    404,
+  );
+
+  await page.keyboard.press("Control+k");
+  await page.locator("#command-menu-search").fill("Evidence discussion");
+  await page.getByRole("option", { name: /Evidence discussion/ }).click();
+  await expect(page.getByTestId("user-message")).toHaveText(note);
+  assert.equal(new URL(page.url()).pathname, `/conversations/${session}`);
+  await page.getByTestId("right-panel-toggle").click();
+  await page.getByRole("button", { name: /synthetic-fixture-run/ }).click();
+  await expect(
+    page.getByText("Synthetic record", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/SHA-256 [0-9a-f]{64}/)).toBeVisible();
+  await saveScreenshot(page, "evidence");
+  await page.getByRole("tab", { name: "Evidence" }).press("ArrowRight");
+  await expect(
+    page.getByRole("tabpanel").getByText("created", { exact: true }),
+  ).toBeVisible();
+  await saveScreenshot(page, "activity");
+  await page.getByRole("tab", { name: "Report metadata" }).click();
+  await expect(
+    page.getByText("Findings marked validated in storage"),
+  ).toBeVisible();
+  await saveScreenshot(page, "record-panel");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId("right-panel-toggle").click();
+  await expect(page).toHaveURL(/\/panel$/);
+  await expect(
+    page.getByRole("heading", { name: "Recorded runs" }),
+  ).toBeVisible();
+  await page.getByTestId("conversation-mobile-panel-back").click();
+  await expect(page.getByTestId("chat-input")).toBeVisible();
+  await expect
+    .poll(
+      async () => (await page.getByTestId("chat-input").boundingBox())?.y ?? 0,
+    )
+    .toBeGreaterThan(640);
+  await page.getByTestId("sidebar-mobile-menu-toggle").click();
+  await expect(
+    page.getByRole("dialog", { name: "Sidebar navigation" }),
+  ).toBeVisible();
+  await saveScreenshot(page, "mobile");
+  await page.getByTestId("sidebar-mobile-drawer-close").click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  const saved = await fetch(`${base}/review-api/selection`, {
+    headers: { Authorization: `Bearer ${reviewKeys[0]}` },
+  });
+  assert.deepEqual(await saved.json(), {
+    project_id: first,
+    session_id: session,
+  });
+  const clientStorage = await page.evaluate(() =>
+    JSON.stringify([localStorage, sessionStorage, document.cookie]),
+  );
+  assert.ok(!clientStorage.includes(reviewKeys[0]));
+
+  await stopService();
+  await startService(reviewKeys[1]);
+  // The open document still has the stale key. Navigate within the existing
+  // app and force a fresh foreground request to exercise the 401 boundary.
+  await page.keyboard.press("Control+k");
+  await page.getByRole("option", { name: /Recorded runs/ }).click();
+  await expect(page.getByTestId("review-connection")).toBeVisible();
+  await page.goto(base);
+  await signIn(page, reviewKeys[1]);
+  await expect(page).toHaveURL(deepLink);
+  await expect(page.getByTestId("user-message")).toHaveText(note);
+
+  await page.getByTestId("review-settings-link").click();
+  await expect(page.getByTestId("app-settings-screen")).toBeVisible();
+  await saveScreenshot(page, "settings");
+  await page.getByTestId("color-theme-input").click();
+  await page.getByRole("option", { name: "ARGUS-Neutral" }).click();
+  await expect(
+    page.locator("[data-color-theme=openhands-neutral]"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Clear last selection" }).click();
+  await expect(
+    page.getByText("Saved project and session selection cleared."),
+  ).toBeVisible();
+  await page.goto(`${base}/settings/runtime`);
+  await expect(
+    page.locator("[data-color-theme=openhands-neutral]"),
+  ).toBeVisible();
+  await signIn(page, reviewKeys[1]);
+  await expect(
+    page.getByText("This page is unavailable in review mode."),
+  ).toBeVisible();
+  assert.deepEqual(unexpected, []);
+  console.log(
+    "ARGUS browser smoke passed with a real database, review service, and Chromium.",
+  );
+} finally {
+  await browser?.close();
+  await stopService();
+  await rm(state, { recursive: true, force: true });
+}

@@ -39,6 +39,7 @@ import { CanvasExtensionsRuntimeProvider } from "#/components/features/canvas-ex
 import { isMacDesktopShell } from "#/utils/desktop-shell";
 import { useDesktopFullScreen } from "#/hooks/use-desktop-full-screen";
 import { cn } from "#/utils/utils";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
 
 const EnvironmentSwitchOverlay = React.lazy(
   () => import("#/components/features/backends/environment-switch-overlay"),
@@ -146,9 +147,10 @@ export function ErrorBoundary() {
 }
 
 export default function MainApp() {
+  if (ARGUS_REVIEW) return <MainAppContent />;
   return (
     <CloudOrganizationBoundary>
-      <MainAppContent />
+      <OpenHandsMainApp />
     </CloudOrganizationBoundary>
   );
 }
@@ -158,11 +160,9 @@ function DocumentTitle() {
   return <title>{appTitle}</title>;
 }
 
-function MainAppContent() {
-  const location = useLocation();
+function OpenHandsMainApp() {
   const { data: settings } = useSettings();
   const config = useConfig();
-  const showTitleBarBand = useShowTitleBarBand();
 
   useSyncAutomationTelemetryConsent();
 
@@ -180,8 +180,6 @@ function MainAppContent() {
       i18n.changeLanguage(settings.language);
     }
   }, [settings?.language]);
-  useSyncDocumentLanguage();
-
   if (config.isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas-base">
@@ -191,13 +189,29 @@ function MainAppContent() {
     );
   }
 
+  return <MainAppContent config={config.data} />;
+}
+
+function MainAppContent({
+  config,
+}: {
+  config?: ReturnType<typeof useConfig>["data"];
+}) {
+  const location = useLocation();
+  const showTitleBarBand = useShowTitleBarBand();
+  useSyncDocumentLanguage();
+
   const isConversationRoute = /^\/conversations\/[^/]+/.test(location.pathname);
   const hideMobileSidebarMenuBar = isConversationRoute;
-  const showOnboardingPreview = isOnboardingPreviewActive(location.search);
+  const showOnboardingPreview =
+    !ARGUS_REVIEW && isOnboardingPreviewActive(location.search);
+  const ExtensionsProvider = ARGUS_REVIEW
+    ? React.Fragment
+    : CanvasExtensionsRuntimeProvider;
 
   return (
     <ReactRouterNavigationProvider>
-      <CanvasExtensionsRuntimeProvider>
+      <ExtensionsProvider>
         <SidebarMobileNavProvider>
           <div
             data-testid="root-layout"
@@ -212,18 +226,17 @@ function MainAppContent() {
 
             <MobileNavBackgroundContent>
               {!hideMobileSidebarMenuBar ? <SidebarMobileMenuBar /> : null}
-              <LicenseBanner />
-              {config.data &&
-                (config.data.maintenance_start_time ||
-                  (config.data.faulty_models &&
-                    config.data.faulty_models.length > 0) ||
-                  config.data.error_message) && (
+              {ARGUS_REVIEW ? null : <LicenseBanner />}
+              {config &&
+                (config.maintenance_start_time ||
+                  (config.faulty_models && config.faulty_models.length > 0) ||
+                  config.error_message) && (
                   <React.Suspense fallback={null}>
                     <AlertBanner
-                      maintenanceStartTime={config.data.maintenance_start_time}
-                      faultyModels={config.data.faulty_models}
-                      errorMessage={config.data.error_message}
-                      updatedAt={config.data.updated_at}
+                      maintenanceStartTime={config.maintenance_start_time}
+                      faultyModels={config.faulty_models}
+                      errorMessage={config.error_message}
+                      updatedAt={config.updated_at}
                     />
                   </React.Suspense>
                 )}
@@ -239,15 +252,15 @@ function MainAppContent() {
             </MobileNavBackgroundContent>
           </div>
           <React.Suspense fallback={null}>
-            <EnvironmentSwitchOverlay />
+            {ARGUS_REVIEW ? null : <EnvironmentSwitchOverlay />}
             <CommandMenu />
           </React.Suspense>
           <React.Suspense fallback={null}>
-            <SuperAdminSetupGuide />
+            {ARGUS_REVIEW ? null : <SuperAdminSetupGuide />}
           </React.Suspense>
           {showOnboardingPreview ? <OnboardingHost /> : null}
         </SidebarMobileNavProvider>
-      </CanvasExtensionsRuntimeProvider>
+      </ExtensionsProvider>
     </ReactRouterNavigationProvider>
   );
 }

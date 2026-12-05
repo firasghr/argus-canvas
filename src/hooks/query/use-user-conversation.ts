@@ -19,6 +19,7 @@ import { retryTransientRequest } from "#/utils/transient-error-retry";
 import type { ResolvedActiveBackend } from "#/api/backend-registry/types";
 import { getActiveBackend } from "#/api/backend-registry/active-store";
 import { CONVERSATION_QUERY_KEYS } from "./query-keys";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
 
 const FIVE_MINUTES = 1000 * 60 * 5;
 const FIFTEEN_MINUTES = 1000 * 60 * 15;
@@ -153,7 +154,12 @@ export const useUserConversation = (
     // "conversation not available or no permission" until the user
     // hard-refreshes the page. Mirrors `usePaginatedConversations`.
     ...userConversationQueryOptions(cid, active),
-    enabled: !!cid && !isPendingId && !backendChanged && hasConversationScope,
+    enabled:
+      !ARGUS_REVIEW &&
+      !!cid &&
+      !isPendingId &&
+      !backendChanged &&
+      hasConversationScope,
     // Freshness while it matters is already covered by `refetchInterval`
     // above. Refetching on every window focus too means every open
     // conversation tab/browser tab fires a request the instant it regains

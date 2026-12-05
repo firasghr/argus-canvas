@@ -8,6 +8,7 @@ import { isSettingsPageHidden } from "#/utils/settings-utils";
 import { I18nKey } from "#/i18n/declaration";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { getLockedCloudHost } from "#/api/agent-server-config";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
 
 export type SettingsNavRenderedItem =
   | {
@@ -30,13 +31,14 @@ export function useSettingsNavItems(): SettingsNavRenderedItem[] {
   // the OHE settings shell behind "All Cloud Settings" owns the rest (OHE-3168).
   const isLockedToCloud = getLockedCloudHost() !== null;
 
-  return OSS_NAV_ITEMS.filter(
-    (item) =>
-      !isSettingsPageHidden(item.to, featureFlags) &&
-      (!isLockedToCloud || item.to === LOCKED_CLOUD_SETTINGS_NAV_PATH) &&
-      (backend.kind === "cloud" ||
-        !PROFILE_OWNED_SETTINGS_PATHS.has(item.to)) &&
-      (backend.kind === "local" || !LOCAL_ONLY_SETTINGS_PATHS.has(item.to)),
+  return OSS_NAV_ITEMS.filter((item) =>
+    ARGUS_REVIEW
+      ? item.to === LOCKED_CLOUD_SETTINGS_NAV_PATH
+      : !isSettingsPageHidden(item.to, featureFlags) &&
+        (!isLockedToCloud || item.to === LOCKED_CLOUD_SETTINGS_NAV_PATH) &&
+        (backend.kind === "cloud" ||
+          !PROFILE_OWNED_SETTINGS_PATHS.has(item.to)) &&
+        (backend.kind === "local" || !LOCAL_ONLY_SETTINGS_PATHS.has(item.to)),
   ).map((item) => {
     const renamedItem =
       item.to === "/settings"

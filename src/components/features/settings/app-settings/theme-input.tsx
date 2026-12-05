@@ -2,6 +2,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { SettingsDropdownInput } from "../settings-dropdown-input";
+import { APP_PRODUCT_NAME, ARGUS_REVIEW } from "#/utils/review-mode";
 import {
   AVAILABLE_COLOR_THEMES,
   type ColorThemeKey,
@@ -25,7 +26,9 @@ export function ThemeInput() {
       label={t(I18nKey.SETTINGS$COLOR_THEME)}
       items={AVAILABLE_COLOR_THEMES.map((theme) => ({
         key: theme.key,
-        label: theme.label,
+        label: ARGUS_REVIEW
+          ? theme.label.replace(/^OpenHands/, APP_PRODUCT_NAME)
+          : theme.label,
       }))}
       defaultSelectedKey={readPersistedColorTheme()}
       onSelectionChange={handleSelectionChange}

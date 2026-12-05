@@ -23,11 +23,13 @@ export function UserMessageBody({
   isHovering,
   isExpanded,
   onTruncatableChange,
+  plainText = false,
 }: {
   message: string;
   isHovering: boolean;
   isExpanded: boolean;
   onTruncatableChange: (truncatable: boolean) => void;
+  plainText?: boolean;
 }) {
   const { t } = useTranslation("openhands");
   const contentRef = React.useRef<HTMLDivElement>(null);
@@ -78,18 +80,23 @@ export function UserMessageBody({
       <div
         ref={contentRef}
         className={cn(
-          "text-sm leading-6 whitespace-normal message-word-break",
+          "text-sm leading-6 message-word-break",
+          plainText ? "whitespace-pre-wrap" : "whitespace-normal",
           isCollapsed && "line-clamp-5",
         )}
       >
-        <MarkdownRenderer
-          includeStandard
-          includeHeadings
-          allowHtml={false}
-          components={chatBubbleMarkdownComponents}
-        >
-          {message}
-        </MarkdownRenderer>
+        {plainText ? (
+          message
+        ) : (
+          <MarkdownRenderer
+            includeStandard
+            includeHeadings
+            allowHtml={false}
+            components={chatBubbleMarkdownComponents}
+          >
+            {message}
+          </MarkdownRenderer>
+        )}
       </div>
 
       {isCollapsed ? (

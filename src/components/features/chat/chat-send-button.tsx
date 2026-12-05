@@ -8,6 +8,7 @@ export interface ChatSendButtonProps {
   handleSubmit: () => void;
   disabled: boolean;
   isPending?: boolean;
+  ariaLabel?: string;
 }
 
 export function ChatSendButton({
@@ -15,6 +16,7 @@ export function ChatSendButton({
   handleSubmit,
   disabled,
   isPending = false,
+  ariaLabel,
 }: ChatSendButtonProps) {
   const { t } = useTranslation("openhands");
 
@@ -33,7 +35,7 @@ export function ChatSendButton({
       onClick={handleSubmit}
       disabled={disabled}
       aria-busy={isPending}
-      aria-label={t(I18nKey.CHAT_INTERFACE$TOOLTIP_SEND_MESSAGE)}
+      aria-label={ariaLabel ?? t(I18nKey.CHAT_INTERFACE$TOOLTIP_SEND_MESSAGE)}
     >
       {isPending ? (
         <Loader2

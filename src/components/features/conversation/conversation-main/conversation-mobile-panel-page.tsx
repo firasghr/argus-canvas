@@ -13,8 +13,10 @@ import { ConversationPlannerBuildBar } from "../conversation-tabs/conversation-p
 
 export function ConversationMobilePanelPage({
   onNavigateBack,
+  reviewPanel,
 }: {
   onNavigateBack: () => void;
+  reviewPanel?: React.ReactNode;
 }) {
   const { t } = useTranslation("openhands");
   const { setIsRightPanelShown, setHasRightPanelToggled, setSelectedTab } =
@@ -62,14 +64,22 @@ export function ConversationMobilePanelPage({
             data-testid="tabs-pane-header"
             className="flex h-full min-h-0 w-full min-w-0 flex-col justify-center"
           >
-            <ConversationTabs variant="compact" />
+            {reviewPanel ? (
+              <span className="text-sm font-medium">
+                {t(I18nKey.PROJECTS$PROJECT_TAB)}
+              </span>
+            ) : (
+              <ConversationTabs variant="compact" />
+            )}
           </div>
         </div>
       </div>
       {/* Below the fixed-height top bar, which already draws the divider. */}
-      <ConversationPlannerBuildBar className="border-t-0 border-b" />
+      {reviewPanel ? null : (
+        <ConversationPlannerBuildBar className="border-t-0 border-b" />
+      )}
       <div className="flex min-h-0 flex-1 flex-col bg-surface">
-        <ConversationTabContent />
+        {reviewPanel ?? <ConversationTabContent />}
       </div>
     </div>
   );
