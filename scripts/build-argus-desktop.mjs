@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -109,6 +110,9 @@ function stageSplash(appDir) {
 }
 
 const stage = mkdtempSync(join(tmpdir(), "argus-desktop-build-"));
+mkdirSync(output, { recursive: true });
+const packageStage = mkdtempSync(join(output, ".package-"));
+const previous = join(packageStage, "previous.app");
 try {
   const appDir = join(stage, "app");
   mkdirSync(join(appDir, "lib"), { recursive: true });
@@ -181,7 +185,7 @@ try {
         "utf8",
       ).trim(),
       electronDist,
-      directories: { output },
+      directories: { output: packageStage },
       npmRebuild: openHandsBuilder.npmRebuild,
       asar: true,
       electronFuses: {
@@ -211,10 +215,26 @@ try {
       },
     },
   });
+  const packaged = join(packageStage, "mac-arm64", "ARGUS.app");
+  run("/usr/bin/codesign", ["--force", "--deep", "--sign", "-", packaged]);
+  run("/usr/bin/codesign", ["--verify", "--deep", "--strict", packaged]);
   const bundle = join(output, "mac-arm64", "ARGUS.app");
-  run("/usr/bin/codesign", ["--force", "--deep", "--sign", "-", bundle]);
-  run("/usr/bin/codesign", ["--verify", "--deep", "--strict", bundle]);
+  mkdirSync(join(output, "mac-arm64"), { recursive: true });
+  if (existsSync(bundle)) renameSync(bundle, previous);
+  try {
+    renameSync(packaged, bundle);
+  } catch (error) {
+    if (existsSync(previous) && !existsSync(bundle)) {
+      renameSync(previous, bundle);
+    }
+    throw error;
+  }
+  rmSync(previous, { recursive: true, force: true });
   console.log(`Local Apple Silicon app: ${bundle}`);
 } finally {
   rmSync(stage, { recursive: true, force: true });
+  // If restoration failed, retain the previous app for recovery.
+  if (!existsSync(previous)) {
+    rmSync(packageStage, { recursive: true, force: true });
+  }
 }
