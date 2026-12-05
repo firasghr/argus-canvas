@@ -24,6 +24,11 @@ import {
   reviewSessionKey,
 } from "#/hooks/query/use-review";
 import { ReviewEvidencePicker } from "./review-evidence-picker";
+import { ReviewAttachments } from "./review-attachments";
+import {
+  knowledgeSearchKey,
+  ReviewKnowledgeSearch,
+} from "./review-knowledge-search";
 
 const sectionClass =
   "flex flex-col gap-3 rounded-lg border border-control bg-base-secondary p-4";
@@ -49,12 +54,16 @@ function DocumentEditor({
     mutationFn: (next: { body: string; revision: number }) =>
       reviewApi.saveDocument(project, kind, next.body, next.revision),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: reviewKnowledgeKey(project) });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: reviewKnowledgeKey(project) }),
+        client.invalidateQueries({ queryKey: knowledgeSearchKey(project) }),
+      ]);
       setEdit(undefined);
     },
   });
   return (
     <form
+      id={`knowledge-${kind}-${kind}`}
       className={sectionClass}
       onSubmit={(event) => {
         event.preventDefault();
@@ -273,7 +282,10 @@ function Journal({
     mutationFn: () =>
       reviewApi.addKnowledgeEntry(project, kind, body, run || undefined),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: reviewKnowledgeKey(project) });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: reviewKnowledgeKey(project) }),
+        client.invalidateQueries({ queryKey: knowledgeSearchKey(project) }),
+      ]);
       setBody("");
       setRun("");
     },
@@ -351,7 +363,11 @@ function Journal({
       {entries.length > 0 && (
         <ol className="divide-y divide-border text-sm">
           {entries.map((item) => (
-            <li key={item.sequence} className="flex flex-col gap-1 py-2">
+            <li
+              id={`knowledge-${item.kind}-${item.sequence}`}
+              key={item.sequence}
+              className="flex flex-col gap-1 py-2"
+            >
               <div className="flex flex-wrap gap-2 text-xs text-muted">
                 <strong>
                   {item.kind === "note"
@@ -417,6 +433,8 @@ export function ReviewProjectKnowledge({
           {reviewCopy.exportFailed}
         </p>
       )}
+      <ReviewKnowledgeSearch project={project} />
+      <ReviewAttachments project={project} archived={archived} />
       <DocumentEditor
         project={project}
         kind="objective"

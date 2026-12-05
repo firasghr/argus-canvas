@@ -156,6 +156,22 @@ Uncounted and partial turns appear separately from the provider-reported totals.
 The project workspace supports one local authenticated operator. Associations
 are explicit, and drafts and notes are retained in the authoritative SQLite file.
 
+**Search project knowledge** finds saved objectives, reports, journal entries,
+remediation, attachments and conversation text in the selected project. Search
+results distinguish operator notes, imported text and model-generated
+suggestions. **Local text attachments** accepts small UTF-8 plain-text files
+and renders their contents as text, including Markdown and JSON.
+
+In a conversation select **Choose project context** and check up to four
+saved excerpts. Ask using the original composer. Expand **Context provided
+for this response** to see the numbered source references and exact excerpts
+that were supplied. A source edited after selection must be selected again.
+The project export includes attachments and attribution. Application Settings
+shows **Approved review capabilities** as an inspection-only list.
+
+The [Phase 04 verification report](verification/argus-native-review/M4_PHASE_04.md)
+contains the pinned local startup commands and browser and desktop evidence.
+
 ## Use the operator workspace
 
 Open **Settings → Application → System status** for the current local checks.

@@ -14,6 +14,11 @@ import {
   exerciseOperatorWorkspace,
   seedOperatorWorkspace,
 } from "./operator-workspace.mjs";
+import {
+  exerciseIntelligence,
+  seedIntelligence,
+  verifyIntelligenceAfterRestart,
+} from "./intelligence.mjs";
 
 const canvas = fileURLToPath(new URL("../../../", import.meta.url));
 const engine = resolve(
@@ -226,6 +231,7 @@ try {
     seed.stderr || String(seed.error ?? "Fixture setup failed"),
   );
   seedOperatorWorkspace(engine, database);
+  seedIntelligence(engine, database);
   await startService(reviewKeys[0]);
   assert.equal((await fetch(`${base}/server/index.js`)).status, 404);
   for (const [url, wrongKey, expected] of [
@@ -442,7 +448,10 @@ try {
   const report =
     "Draft: the synthetic fixture was verified. Cairn observations remain unverified.";
   await page.getByTestId("project-sidebar-name").first().click();
-  const knowledge = page.getByRole("region", { name: "Project knowledge" });
+  const knowledge = page.getByRole("region", {
+    name: "Project knowledge",
+    exact: true,
+  });
   await knowledge.getByLabel("Project objective").fill(objective);
   await knowledge.getByRole("button", { name: "Save objective" }).click();
   const references = knowledge.getByRole("region", {
@@ -631,6 +640,11 @@ try {
       { timeout: 100_000 },
     );
 
+    await exerciseIntelligence(page, {
+      mode: "browser",
+      output: evidence,
+      model,
+    });
     await stopService();
     // Hold a spare loopback port without serving HTTP so the configured provider is offline.
     const offline = createServer((connection) => connection.destroy());
@@ -654,6 +668,22 @@ try {
       await expect(
         discussionTurns.first().getByTestId("agent-message"),
       ).toBeVisible();
+      await verifyIntelligenceAfterRestart(page, {
+        model,
+        offline: true,
+        archive: true,
+        exported: async (window) => {
+          const pending = window.waitForEvent("download");
+          await window
+            .getByRole("button", { name: "Export project history" })
+            .click();
+          return JSON.parse(
+            await readFile(await (await pending).path(), "utf8"),
+          );
+        },
+      });
+      await page.goto(deepLink);
+      await signIn(page, reviewKeys[1]);
     } finally {
       offline.close();
     }
@@ -741,6 +771,8 @@ try {
     output: evidence,
   });
   await exerciseOperatorWorkspace(page, { mode: "browser", output: evidence });
+  if (!model)
+    await exerciseIntelligence(page, { mode: "browser", output: evidence });
   assert.deepEqual(unexpected, []);
   console.log(
     "ARGUS browser smoke passed with Chromium, one SQLite owner, and separate review and Engine listeners.",

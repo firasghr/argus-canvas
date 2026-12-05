@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:net";
 import {
   mkdir,
   mkdtemp,
@@ -20,6 +22,11 @@ import {
   openArchivedFixture,
   seedOperatorWorkspace,
 } from "./operator-workspace.mjs";
+import {
+  exerciseIntelligence,
+  seedIntelligence,
+  verifyIntelligenceAfterRestart,
+} from "./intelligence.mjs";
 
 const bundle = resolve(
   process.env.ARGUS_DESKTOP_APP ?? "dist-argus-desktop/mac-arm64/ARGUS.app",
@@ -142,13 +149,12 @@ async function capture(page, name) {
 }
 
 try {
-  seedOperatorWorkspace(
-    resolve(
-      process.env.ARGUS_ENGINE_DIR ??
-        fileURLToPath(new URL("../../../../engine/", import.meta.url)),
-    ),
-    join(state, "argus.sqlite3"),
+  const engine = resolve(
+    process.env.ARGUS_ENGINE_DIR ??
+      fileURLToPath(new URL("../../../../engine/", import.meta.url)),
   );
+  seedOperatorWorkspace(engine, join(state, "argus.sqlite3"));
+  seedIntelligence(engine, join(state, "argus.sqlite3"));
   let page = await launch();
   await verifyPrivateConnection(page);
   await page.getByTestId("sidebar-projects-link").click();
@@ -219,13 +225,13 @@ try {
   await processGone(owned);
   app = undefined;
   const modelPort = Number(process.env.ARGUS_DESKTOP_TEST_MODEL_PORT);
-  if (modelPort) {
-    await writeFile(
-      join(state, "desktop.json"),
-      JSON.stringify({ model: "gemma3:1b", ollamaPort: modelPort }),
-      { mode: 0o600 },
-    );
-  }
+  const configuration = {
+    cairnLedger: join(state, "ledger/graph.sqlite3"),
+    cairnWorkspaceRoots: [join(state, "fixture")],
+    ...(modelPort ? { model: "gemma3:1b", ollamaPort: modelPort } : {}),
+  };
+  const configFile = join(state, "desktop.json");
+  await writeFile(configFile, JSON.stringify(configuration), { mode: 0o600 });
   page = await launch();
   await expect(
     page.getByRole("textbox", { name: "Project objective" }),
@@ -239,15 +245,41 @@ try {
   }
   await checkOperatorHealth(page, {
     mode: "desktop",
-    ledger: false,
+    ledger: true,
     ollama: modelPort ? "available" : "disabled",
     output: shots,
+  });
+  await exerciseIntelligence(page, {
+    mode: "desktop",
+    output: shots,
+    model: modelPort,
   });
   await exerciseOperatorWorkspace(page, { mode: "desktop", output: shots });
   owned = reviewPid();
   await app.close();
   await processGone(owned);
-  page = await launch();
+  const offline = createServer((connection) => connection.destroy());
+  offline.listen(0, "127.0.0.1");
+  await once(offline, "listening");
+  try {
+    if (modelPort) {
+      await writeFile(
+        configFile,
+        JSON.stringify({
+          ...configuration,
+          ollamaPort: offline.address().port,
+        }),
+      );
+    }
+    page = await launch();
+    await verifyIntelligenceAfterRestart(page, {
+      model: modelPort,
+      offline: true,
+      archive: true,
+    });
+  } finally {
+    offline.close();
+  }
   await openArchivedFixture(page);
   await page
     .locator("summary")
