@@ -67,14 +67,9 @@ export function reviewConfiguration(path) {
   }
   if (
     ollamaPort !== undefined &&
-    (!model ||
-      !Number.isInteger(ollamaPort) ||
-      ollamaPort < 1 ||
-      ollamaPort > 65535)
+    (!Number.isInteger(ollamaPort) || ollamaPort < 1 || ollamaPort > 65535)
   ) {
-    throw new Error(
-      "Set a valid Ollama loopback port and model in desktop.json.",
-    );
+    throw new Error("Set a valid Ollama loopback port in desktop.json.");
   }
   if (
     (cairnLedger !== undefined || cairnWorkspaceRoots !== undefined) &&

@@ -25,6 +25,7 @@ import {
 } from "#/hooks/query/use-review";
 import { ReviewEvidencePicker } from "./review-evidence-picker";
 import { ReviewAttachments } from "./review-attachments";
+import { ProjectReviewAccounting } from "./review-model-controls";
 import {
   knowledgeSearchKey,
   ReviewKnowledgeSearch,
@@ -435,6 +436,7 @@ export function ReviewProjectKnowledge({
       )}
       <ReviewKnowledgeSearch project={project} />
       <ReviewAttachments project={project} archived={archived} />
+      <ProjectReviewAccounting project={project} archived={archived} />
       <DocumentEditor
         project={project}
         kind="objective"

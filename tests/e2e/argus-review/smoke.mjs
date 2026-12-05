@@ -19,6 +19,11 @@ import {
   seedIntelligence,
   verifyIntelligenceAfterRestart,
 } from "./intelligence.mjs";
+import {
+  exerciseManagement,
+  seedManagement,
+  verifyManagementRecovery,
+} from "./management.mjs";
 
 const canvas = fileURLToPath(new URL("../../../", import.meta.url));
 const engine = resolve(
@@ -99,10 +104,12 @@ const reviewKeys = [
 let child;
 let browser;
 let serviceLog = "";
+let recoveredDirectory;
 
 async function startService(
   key,
   modelPort = env.ARGUS_REVIEW_OLLAMA_PORT ?? "11434",
+  servingDatabase = database,
 ) {
   child = spawn(
     python,
@@ -111,7 +118,7 @@ async function startService(
       "argus.cli",
       "serve",
       "--database",
-      database,
+      servingDatabase,
       "--workspace-root",
       resolve(state, "fixture"),
       "--review-dist",
@@ -232,6 +239,7 @@ try {
   );
   seedOperatorWorkspace(engine, database);
   seedIntelligence(engine, database);
+  seedManagement(engine, database);
   await startService(reviewKeys[0]);
   assert.equal((await fetch(`${base}/server/index.js`)).status, 404);
   for (const [url, wrongKey, expected] of [
@@ -645,6 +653,18 @@ try {
       output: evidence,
       model,
     });
+    recoveredDirectory = await exerciseManagement(page, {
+      mode: "browser",
+      output: evidence,
+      model,
+      exported: async (window) => {
+        const pending = window.waitForEvent("download");
+        await window
+          .getByRole("button", { name: "Export HTML report" })
+          .click();
+        return readFile(await (await pending).path(), "utf8");
+      },
+    });
     await stopService();
     // Hold a spare loopback port without serving HTTP so the configured provider is offline.
     const offline = createServer((connection) => connection.destroy());
@@ -773,6 +793,19 @@ try {
   await exerciseOperatorWorkspace(page, { mode: "browser", output: evidence });
   if (!model)
     await exerciseIntelligence(page, { mode: "browser", output: evidence });
+  recoveredDirectory ??= await exerciseManagement(page, {
+    mode: "browser",
+    output: evidence,
+  });
+  await stopService();
+  await startService(
+    reviewKeys[1],
+    undefined,
+    resolve(state, recoveredDirectory, "argus.sqlite3"),
+  );
+  await page.goto(base);
+  await signIn(page, reviewKeys[1]);
+  await verifyManagementRecovery(page, { model });
   assert.deepEqual(unexpected, []);
   console.log(
     "ARGUS browser smoke passed with Chromium, one SQLite owner, and separate review and Engine listeners.",

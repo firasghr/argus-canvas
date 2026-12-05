@@ -27,6 +27,11 @@ import {
   seedIntelligence,
   verifyIntelligenceAfterRestart,
 } from "./intelligence.mjs";
+import {
+  exerciseManagement,
+  seedManagement,
+  verifyManagementRecovery,
+} from "./management.mjs";
 
 const bundle = resolve(
   process.env.ARGUS_DESKTOP_APP ?? "dist-argus-desktop/mac-arm64/ARGUS.app",
@@ -65,12 +70,12 @@ async function canvasWindow() {
   return window;
 }
 
-async function launch() {
+async function launch(data = state) {
   app = await electron.launch({
     executablePath: join(bundle, "Contents/MacOS/ARGUS"),
     args: [],
-    cwd: state,
-    env: { ...process.env, ARGUS_DESKTOP_DATA_DIR: state },
+    cwd: data,
+    env: { ...process.env, ARGUS_DESKTOP_DATA_DIR: data },
   });
   assert.equal(await app.evaluate(({ app: running }) => running.name), "ARGUS");
   return canvasWindow();
@@ -155,6 +160,7 @@ try {
   );
   seedOperatorWorkspace(engine, join(state, "argus.sqlite3"));
   seedIntelligence(engine, join(state, "argus.sqlite3"));
+  seedManagement(engine, join(state, "argus.sqlite3"));
   let page = await launch();
   await verifyPrivateConnection(page);
   await page.getByTestId("sidebar-projects-link").click();
@@ -254,6 +260,27 @@ try {
     output: shots,
     model: modelPort,
   });
+  const recoveredDirectory = await exerciseManagement(page, {
+    mode: "desktop",
+    output: shots,
+    model: modelPort ? "gemma3:1b" : undefined,
+    exported: async (window) => {
+      const target = join(state, "controlled-report.html");
+      await app.evaluate(({ BrowserWindow }, file) => {
+        const review = BrowserWindow.getAllWindows().find((item) =>
+          item.webContents.getURL().startsWith("http://"),
+        );
+        review.webContents.session.once("will-download", (_event, item) =>
+          item.setSavePath(file),
+        );
+      }, target);
+      await window.getByRole("button", { name: "Export HTML report" }).click();
+      await expect
+        .poll(() => readFile(target, "utf8").catch(() => ""))
+        .toContain("Recorded integrity: checked");
+      return readFile(target, "utf8");
+    },
+  });
   await exerciseOperatorWorkspace(page, { mode: "desktop", output: shots });
   owned = reviewPid();
   await app.close();
@@ -302,8 +329,20 @@ try {
   await app.close();
   await processGone(owned);
   app = undefined;
+  const recovered = join(state, recoveredDirectory);
+  await writeFile(
+    join(recovered, "desktop.json"),
+    JSON.stringify(configuration),
+    { mode: 0o600 },
+  );
+  page = await launch(recovered);
+  await verifyManagementRecovery(page, { model: modelPort });
+  owned = reviewPid();
+  await app.close();
+  await processGone(owned);
+  app = undefined;
   console.log(
-    "Packaged ARM64 ARGUS passed automatic review auth, persistence, export, model-disabled operation, retry, and normal/crash cleanup.",
+    "Packaged ARM64 ARGUS passed review auth, budgets, reports, private recovery, model-disabled operation, retry, and process cleanup.",
   );
 } finally {
   await app?.close().catch(() => {});

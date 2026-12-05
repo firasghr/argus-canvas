@@ -106,7 +106,10 @@ type DiscussionEvent =
   | { type: "started"; id: string; model: string; sources: DiscussionSource[] }
   | { type: "delta"; text: string }
   | { type: "done"; input_tokens: number | null; output_tokens: number | null }
-  | { type: "error"; code: "discussion_unavailable" | "provider_failed" };
+  | {
+      type: "error";
+      code: "discussion_unavailable" | "provider_failed" | "budget_exhausted";
+    };
 
 export interface ReviewSelection {
   project_id: string | null;
@@ -212,6 +215,66 @@ export interface ReviewModelSettings {
     output_tokens: number | null;
     incomplete_counts: number;
   }[];
+}
+
+export interface LocalModelConfiguration {
+  selected: string | null;
+  revision: number;
+  inventory: string[] | null;
+}
+export interface ReviewBudget {
+  revision: number;
+  resets_at: string;
+  daily_turn_limit: number;
+  daily_output_limit: number;
+  attempted_turns: number;
+  allocated_output_tokens: number;
+}
+export interface ReviewAccounting {
+  budget: ReviewBudget;
+  usage: ReviewModelSettings["usage"];
+  linked_engine_operation_units: number;
+  provider_charge: null;
+}
+export interface ReviewBackup {
+  id: string;
+  size_bytes: number;
+  created_at: string;
+}
+export interface ReviewBackupInventory {
+  snapshots: ReviewBackup[];
+  keep_latest: number;
+  prune_snapshot_ids: string[];
+  archived_projects: number;
+}
+export type ReviewDisposition =
+  "follow_up" | "remediation_review" | "close_review";
+export interface ReviewReport {
+  project_name: string;
+  run: RunSummary;
+  integrity:
+    "checked" | "rejected" | "scope_unavailable" | "unsupported" | "changed";
+  replay_profile: string | null;
+  replay_outcome: string | null;
+  evidence: (RunEvidence & { id: string })[];
+  findings: {
+    id: string;
+    severity: string;
+    recorded_status: "validated" | "unverified" | "rejected";
+    evidence_ids: string[];
+    links_intact: boolean;
+    synthetic_evidence: boolean;
+    created_at: string;
+  }[];
+  remediation: { sequence: number; body: string; created_at: string }[];
+  decisions: {
+    sequence: number;
+    disposition: ReviewDisposition;
+    note: string;
+    created_at: string;
+  }[];
+  truncated: boolean;
+  archived: boolean;
 }
 
 export interface ReviewSystemStatus {
@@ -350,6 +413,8 @@ const sessionPath = (projectId: string, sessionId: string) =>
   `${projectPath(projectId)}/sessions/${encodeURIComponent(sessionId)}`;
 const knowledgePath = (projectId: string) =>
   `${projectPath(projectId)}/knowledge`;
+const reportPath = (projectId: string, runId: string) =>
+  `${projectPath(projectId)}/reports/${encodeURIComponent(runId)}`;
 
 export const reviewRecordPath = (runId: string, projectId?: string) =>
   `/records?${new URLSearchParams({ run: runId, ...(projectId ? { project: projectId } : {}) })}`;
@@ -516,6 +581,55 @@ export const reviewApi = {
   },
   modelSettings: (signal?: AbortSignal) =>
     request<ReviewModelSettings>("/model", { signal }),
+  localModels: (signal?: AbortSignal) =>
+    request<LocalModelConfiguration>("/model/configuration", { signal }),
+  selectLocalModel: (model: string | null, revision: number) =>
+    request("/model/configuration", { body: { model, revision } }),
+  accounting: (project: string, signal?: AbortSignal) =>
+    request<ReviewAccounting>(`${projectPath(project)}/accounting`, { signal }),
+  saveBudget: (
+    project: string,
+    {
+      daily_turn_limit,
+      daily_output_limit,
+      revision,
+    }: Pick<
+      ReviewBudget,
+      "daily_turn_limit" | "daily_output_limit" | "revision"
+    >,
+  ) =>
+    request(`${projectPath(project)}/accounting/budget`, {
+      body: { daily_turn_limit, daily_output_limit, revision },
+    }),
+  backupInventory: (signal?: AbortSignal) =>
+    request<ReviewBackupInventory>("/backups", { signal }),
+  createBackup: () =>
+    request<{ id: string }>("/backups", { body: { confirmed: true } }),
+  saveRetention: (keep_latest: number) =>
+    request("/backups/retention", { body: { keep_latest } }),
+  pruneBackups: (snapshot_ids: string[]) =>
+    request<{ removed: number }>("/backups/prune", {
+      body: { confirmed: true, snapshot_ids },
+    }),
+  recoverBackup: (id: string) =>
+    request<{ relative_directory: string }>(
+      `/backups/${encodeURIComponent(id)}/recover`,
+      { body: { confirmed: true } },
+    ),
+  report: (project: string, run: string, signal?: AbortSignal) =>
+    request<ReviewReport>(reportPath(project, run), { signal }),
+  addReportDecision: (
+    project: string,
+    run: string,
+    disposition: ReviewDisposition,
+    note: string,
+  ) =>
+    request(`${reportPath(project, run)}/decisions`, {
+      body: { disposition, note },
+    }),
+  async exportReport(project: string, run: string) {
+    return (await responseFor(`${reportPath(project, run)}/export`)).blob();
+  },
   appendNote: (projectId: string, sessionId: string, message: string) =>
     request(`${sessionPath(projectId, sessionId)}/notes`, {
       body: { message },
