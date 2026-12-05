@@ -35,11 +35,9 @@ export interface RunSummary {
 }
 
 export interface RunEvidence {
-  id: string;
   kind: string;
   source: string;
   sha256: string;
-  summary: string;
   synthetic: boolean;
   collected_at: string;
 }

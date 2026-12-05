@@ -1,6 +1,6 @@
 # ARGUS on OpenHands Canvas
 
-The standalone review build uses the OpenHands `entry.client.tsx`, React Router
+The Canvas review build uses the OpenHands `entry.client.tsx`, React Router
 tree, application shell, theme and query providers. It starts from Canvas
 `2c4f474509b1d9c7ce89f3420dcd33bbf3269396` and the Engine review contract at
 `9f7d23cdcbb6d88b7abc5d5b94dc9c5de8f04fc9`. Earlier Canvas prototype branches are
@@ -22,31 +22,23 @@ cd ../engine
 uv venv --python 3.13 .venv
 uv pip sync --python .venv/bin/python requirements.lock
 export ARGUS_DATABASE="$PWD/.argus/argus.sqlite3"
-```
-
-Point `ARGUS_DATABASE` at your existing SQLite file to retain earlier review
-projects and sessions. Stop the Engine control service before starting review.
-For a fresh database, create the first project through the review history CLI.
-
-```sh
-PYTHONPATH=src .venv/bin/python -m argus.review_history_cli \
-  --database "$ARGUS_DATABASE" create-project "My review project"
-```
-
-Generate a separate review credential, copy it from your local terminal, and
-start the review server. Enter the credential at `http://127.0.0.1:8766`.
-
-```sh
+mkdir -p "$PWD/.argus/workspace"
+export ARGUS_API_TOKEN="$(.venv/bin/python -c 'import secrets; print(secrets.token_hex(32))')"
 export ARGUS_REVIEW_TOKEN="$(.venv/bin/python -c 'import secrets; print(secrets.token_hex(32))')"
 printf '%s\n' "$ARGUS_REVIEW_TOKEN"
-PYTHONPATH=src .venv/bin/python -m argus.review_server \
-  --database "$ARGUS_DATABASE" --dist "$PWD/../canvas/dist-argus"
+PYTHONPATH=src .venv/bin/python -m argus.cli serve \
+  --database "$ARGUS_DATABASE" --workspace-root "$PWD/.argus/workspace" \
+  --port 8765 --review-dist "$PWD/../canvas/dist-argus" --review-port 8766
 ```
 
-The credential lives in the page's memory. A reload or new tab requires the
-review credential again. Opening `/` after signing in restores the last
-selection from SQLite. A valid project or conversation link opens its own
-record. Application Settings includes **Clear last selection** and **Disconnect**.
+Set `ARGUS_DATABASE` to your existing SQLite file to retain earlier review
+projects and sessions. Stop any process that already owns the file before
+starting the combined command. At `http://127.0.0.1:8766`, enter the review
+credential printed above. Only trusted local Engine clients use the control
+credential at `http://127.0.0.1:8765`. The review credential lives in the page's
+memory. A reload or new tab requires it again. Opening `/` after signing in
+restores the last selection from SQLite. Application Settings includes **Clear
+last selection** and **Disconnect**.
 
 ## Compatibility
 
@@ -55,7 +47,8 @@ record. Application Settings includes **Clear last selection** and **Disconnect*
 | Application shell, desktop and mobile sidebar, theme, keyboard command menu | Retained | Original shell and controls with ARGUS branding and project/session title search |
 | Projects list, modal, project board and scoped sidebar | Adapted | Existing review projects and name-only creation through SQLite. Review sessions appear in the board and sidebar |
 | Conversation route, messages and composer | Adapted | Review-session IDs, saved chronological operator notes, plain-text note saving, original message bubbles and composer field, resize grip and send affordance |
-| Workspace drawer and mobile panel route | Adapted | Read-only recorded-run catalog with stored evidence, recorded activity, and derived report metadata |
+| Workspace drawer and mobile panel route | Adapted | Session evidence status and a link to the independent recorded-run library |
+| Recorded-run library | Adapted | Read-only metadata for stored evidence and activity, plus derived report counts |
 | Application settings | Adapted | Browser theme and language preferences, disconnect, clear saved selection. Shared Canvas strings use existing translations. Added review copy is English |
 | Project editing, removal, coordination, memory and attachments | Unavailable | The reviewed service supports project and session creation, listing, detail, and note append |
 | Live conversations, agent commands, runtime tools, Cloud and backend selection, automations and extensions | Unavailable | The review build serves a restricted route set and talks only to the same-origin review API |
@@ -70,14 +63,18 @@ records and selection. Selection writes in a tab follow navigation order.
 The settings theme and language are browser preferences. The review token,
 transcripts and run metadata do not go in browser persistent storage.
 
-The Engine review server owns one `Store` under the same exclusive lock as the
-control CLI and backup. Stop the owner before switching services. Concurrent
-control and review are still unsupported. Combining them would require one
-lock owner, one startup recovery pass and separate credential-scoped listeners.
-The review API exposes metadata for already recorded runs and publishes their
-stored provenance and recorded state. Synthetic evidence is visibly labeled.
-Report counts are derived at read time. Finding validation labels reflect the
-stored record, and the browser performs no evidence verification.
+The combined Engine process holds one exclusive lock and runs startup recovery
+once before handling requests on the two credential-scoped listeners. It drains
+both listeners on Ctrl+C or SIGTERM before releasing the lock. Standalone
+review and control processes still compete for that same lock. Rebuild Canvas
+while the service is stopped so the HTML and its CSP hashes stay in sync.
+
+The record library shows run metadata, evidence provenance and digests, audit
+categories, and report counts. The evidence response contains `kind`, `source`,
+`sha256`, `synthetic`, and `collected_at`. Synthetic evidence is visibly labeled.
+Finding validation labels reflect the stored record. Session drawers never list
+the global run catalog or infer associations from project names. Sessions show
+an empty evidence state until explicit session-to-run associations exist.
 
 Live agent messaging, approvals, terminals, automation, VCS, tool execution and
 provider credentials have no review API endpoints. Review mode uses the local
@@ -87,11 +84,13 @@ security policy. The existing review migration and lock semantics are retained.
 
 ## Browser verification
 
-The smoke test starts the production review build on an ephemeral loopback port.
+The smoke test starts one combined Engine process with the production review
+build and separate ephemeral loopback ports.
 It seeds a private SQLite file with an older review session and a synthetic
 fixture receipt, then creates additional records through the visible UI. It
 restarts the service against the same file, rotates the review credential,
-and checks restoration, isolation, theme, mobile navigation and network calls.
+and checks restoration, both credential boundaries, session evidence isolation,
+theme, mobile navigation, CSP violations, and browser network calls.
 
 ```sh
 cd canvas
