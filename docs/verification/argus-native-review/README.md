@@ -1,5 +1,36 @@
 # ARGUS Native Review Verification
 
+## Apple Silicon desktop package
+
+The ad-hoc signed ARM64 `ARGUS.app` passed strict code-signature verification
+and launched through macOS Launch Services. The native window used the existing
+Canvas review shell, and quitting exited both the app and its bundled review
+process. The packaged Playwright smoke used a fresh private SQLite directory and
+verified automatic credentials, workspace restoration after restart, note and
+objective persistence, and a real project export. The test stopped the review
+process, used the recovery screen to reconnect, then killed the parent app to
+verify that Engine exited and the next launch could acquire the database lock.
+Settings showed both the default disabled model and a real reachable local
+`gemma3:1b` when configured. Screenshots contain synthetic test data.
+
+- [Native macOS window](desktop-native-window.png)
+- [Restored review conversation](desktop-review.png)
+- [Review service recovery](desktop-recovery.png)
+- [Model disabled](desktop-model-disabled.png)
+- [Local model reachable](desktop-model-available.png)
+
+The production Chromium smoke passed in the existing combined browser lifecycle
+both with the model disabled and with real local Ollama. The model run exercised
+streaming, recorded usage, cancellation, restart, project isolation and provider
+failure. Canvas production build, ARM64 packaging, typecheck, translation
+coverage, changed-file lint and formatting, and two new desktop request-policy
+tests passed. Engine Ruff, mypy, and 27 focused tests passed. Full Engine testing
+on this Mac produced 967 passes, 46 skips and the same five failures documented
+on the browser milestone baseline: one GPG Ed25519 failure and four Linux mount
+tests that depend on `/proc/self/mountinfo`.
+
+[Build and startup instructions](../../ARGUS_NATIVE_REVIEW.md).
+
 ## Project knowledge workspace
 
 In production Chrome on Apple Silicon macOS, the smoke linked a synthetic

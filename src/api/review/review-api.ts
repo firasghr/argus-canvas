@@ -1,3 +1,5 @@
+import { isManagedDesktopReview } from "#/utils/desktop-shell";
+
 export interface ReviewProject {
   id: string;
   name: string;
@@ -142,7 +144,9 @@ export class ReviewApiError extends Error {
   }
 }
 
-let credential: string | null = null;
+const managedCredential = Symbol("desktop review transport");
+type ReviewCredential = string | typeof managedCredential | null;
+let credential: ReviewCredential = null;
 let connectionRevision = 0;
 const listeners = new Set<() => void>();
 
@@ -156,7 +160,7 @@ export function subscribeReviewConnection(listener: () => void) {
 export const isReviewConnected = () => credential !== null;
 export const getReviewConnectionRevision = () => connectionRevision;
 
-function setCredential(value: string | null) {
+function setCredential(value: ReviewCredential) {
   credential = value;
   connectionRevision += 1;
   listeners.forEach((listener) => listener());
@@ -178,7 +182,7 @@ async function responseFor(
   const response = await fetch(`/review-api${path}`, {
     method: body ? "POST" : "GET",
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...(typeof token === "string" && { Authorization: `Bearer ${token}` }),
       ...(body && { "Content-Type": "application/json" }),
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -195,7 +199,7 @@ async function responseFor(
 async function request<T>(
   path: string,
   options?: RequestOptions,
-  token?: string | null,
+  token?: ReviewCredential,
 ) {
   const response = await responseFor(path, options, token);
   return (await response.json()) as T;
@@ -204,6 +208,17 @@ async function request<T>(
 export async function connectReview(token: string) {
   const selection = await request<ReviewSelection>("/selection", {}, token);
   setCredential(token);
+  return selection;
+}
+
+export async function connectManagedReview() {
+  if (!isManagedDesktopReview()) throw new ReviewApiError(401);
+  const selection = await request<ReviewSelection>(
+    "/selection",
+    {},
+    managedCredential,
+  );
+  setCredential(managedCredential);
   return selection;
 }
 

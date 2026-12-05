@@ -1,6 +1,10 @@
 // Product copy for the local review profile. Shared controls use Canvas i18n.
 export const reviewCopy = {
   connect: "Connect to ARGUS",
+  desktopConnection: "Connect to local review",
+  desktopConnecting: "Connecting to the managed review service…",
+  desktopConnectionFailed:
+    "Could not connect. Use ARGUS → Restart Local Review to restart the service.",
   credential: "Review credential",
   connectionHint: "Enter the credential from the local ARGUS review service.",
   invalidCredential: "The review credential was rejected.",
