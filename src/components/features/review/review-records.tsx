@@ -3,7 +3,11 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Activity, FileText, Fingerprint } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
-import { reviewApi, type RunRecords } from "#/api/review/review-api";
+import {
+  reviewApi,
+  reviewRecordPath,
+  type RunRecords,
+} from "#/api/review/review-api";
 import { reviewCopy } from "#/api/review/review-copy";
 import { I18nKey } from "#/i18n/declaration";
 import { BrandButton } from "#/components/features/settings/brand-button";
@@ -90,10 +94,19 @@ function RecordedEvidence({ records }: { records: RunRecords }) {
           className="flex flex-col gap-1 rounded-lg border border-control bg-base-secondary p-3 text-sm"
         >
           <strong>
-            {item.synthetic
-              ? reviewCopy.synthetic
-              : reviewCopy.recordedEvidence}
+            {item.synthetic &&
+            records.verified_synthetic_digests?.includes(item.sha256)
+              ? reviewCopy.verifiedSynthetic
+              : item.synthetic
+                ? reviewCopy.synthetic
+                : reviewCopy.recordedEvidence}
           </strong>
+          {item.synthetic &&
+            records.verified_synthetic_digests?.includes(item.sha256) && (
+              <span className="text-xs text-muted">
+                {reviewCopy.verifiedSyntheticDetail}
+              </span>
+            )}
           <span className="break-words text-xs text-muted">
             {item.kind} · {item.source} ·{" "}
             {new Date(item.collected_at).toLocaleString()}
@@ -104,6 +117,46 @@ function RecordedEvidence({ records }: { records: RunRecords }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function CairnFacts({ graph }: { graph: NonNullable<RunRecords["cairn"]> }) {
+  return (
+    <section
+      aria-label={reviewCopy.cairnProvenance}
+      className="flex flex-col gap-2 border-t border-border pt-3 text-sm"
+    >
+      <h3 className="font-medium">{reviewCopy.cairnProvenance}</h3>
+      {graph.status === "recorded" ? (
+        <>
+          <p>{reviewCopy.cairnUnverified}</p>
+          <p className="text-xs text-muted">
+            {`${graph.receipt.project_id} · #${graph.receipt.sequence} · ${new Date(graph.receipt.recorded_at).toLocaleString()}`}
+          </p>
+          <code className="break-all text-xs text-muted">
+            {evidenceDigestAlgorithm} {graph.receipt.digest}
+          </code>
+          <ul className="flex flex-col gap-1">
+            {graph.facts.map((fact) => (
+              <li key={fact.cairn_id} className="break-all text-xs">
+                {`${fact.cairn_id} · ${evidenceDigestAlgorithm} ${fact.description_sha256}`}
+              </li>
+            ))}
+          </ul>
+          {graph.facts.length < graph.receipt.fact_count && (
+            <p className="text-xs text-muted">
+              {graph.facts.length} / {graph.receipt.fact_count}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="text-muted">
+          {graph.status === "no_observation"
+            ? reviewCopy.cairnNoObservation
+            : reviewCopy.cairnUnavailable}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -135,9 +188,11 @@ function ReportMetadata({ records }: { records: RunRecords }) {
 
 function RecordDetail({
   runId,
+  project,
   onBack,
 }: {
   runId: string;
+  project?: string;
   onBack: () => void;
 }) {
   const { t } = useTranslation("openhands");
@@ -146,8 +201,8 @@ function RecordDetail({
   const tabRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
   const { data, isError } = useQuery({
     ...queryOptions,
-    queryKey: ["argus-review", "record", runId],
-    queryFn: ({ signal }) => reviewApi.record(runId, signal),
+    queryKey: ["argus-review", "record", project, runId],
+    queryFn: ({ signal }) => reviewApi.record(runId, signal, project),
   });
 
   return (
@@ -213,7 +268,12 @@ function RecordDetail({
             aria-label={tabs.find(({ id }) => id === selected)?.label}
             className="flex flex-col gap-3"
           >
-            {selected === "evidence" && <RecordedEvidence records={data} />}
+            {selected === "evidence" && (
+              <>
+                <RecordedEvidence records={data} />
+                {data.cairn && <CairnFacts graph={data.cairn} />}
+              </>
+            )}
             {selected === "activity" && <RecordedActivity runId={runId} />}
             {selected === "report" && <ReportMetadata records={data} />}
           </div>
@@ -232,9 +292,11 @@ function RecordDetail({
 
 function RecordedRuns({
   linkedRun,
+  project,
   onClearLink,
 }: {
   linkedRun: string | null;
+  project?: string;
   onClearLink: () => void;
 }) {
   const { t } = useTranslation("openhands");
@@ -250,6 +312,7 @@ function RecordedRuns({
     <RecordDetail
       key={runId}
       runId={runId}
+      project={project}
       onBack={() => {
         if (linkedRun) onClearLink();
         setRunId(undefined);
@@ -316,12 +379,17 @@ function RecordedRuns({
 export function ReviewRecords({
   compact = false,
   linkedRuns = [],
+  project,
 }: {
   compact?: boolean;
   linkedRuns?: string[];
+  project?: string;
 }) {
   const [params, setParams] = useSearchParams();
   const linkedRun = params.get("run");
+  const recordProject = linkedRun
+    ? (params.get("project") ?? undefined)
+    : undefined;
   const Container = compact ? "section" : "main";
   return (
     <Container
@@ -343,7 +411,7 @@ export function ReviewRecords({
                   <li key={run}>
                     <Link
                       className="break-all underline"
-                      to={`/records?run=${run}`}
+                      to={reviewRecordPath(run, project)}
                     >
                       {run}
                     </Link>
@@ -363,8 +431,9 @@ export function ReviewRecords({
           <>
             <h1 className="text-xl font-medium">{reviewCopy.records}</h1>
             <RecordedRuns
-              key={linkedRun}
+              key={`${recordProject ?? ""}/${linkedRun ?? ""}`}
               linkedRun={linkedRun}
+              project={recordProject}
               onClearLink={() => setParams({}, { replace: true })}
             />
           </>

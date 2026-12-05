@@ -9,8 +9,10 @@ const pageSize = 50;
 
 export function ReviewEvidencePicker({
   onSelect,
+  options,
 }: {
   onSelect: (run: RunSummary) => void;
+  options?: RunSummary[];
 }) {
   const [offset, setOffset] = React.useState(0);
   const query = useQuery({
@@ -18,8 +20,9 @@ export function ReviewEvidencePicker({
     queryFn: ({ signal }) => reviewApi.records(offset, signal),
     meta: { disableToast: true },
     retry: false,
+    enabled: options === undefined,
   });
-  const runs = query.data ?? [];
+  const runs = options ?? query.data ?? [];
   return (
     <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
       <select
@@ -48,7 +51,7 @@ export function ReviewEvidencePicker({
           {reviewCopy.previous}
         </BrandButton>
       )}
-      {runs.length === pageSize && (
+      {options === undefined && runs.length === pageSize && (
         <BrandButton
           type="button"
           variant="secondary"

@@ -31,6 +31,7 @@ import { reviewCopy } from "#/api/review/review-copy";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { NewReviewSessionModal } from "#/components/features/review/new-review-session-modal";
 import { useRememberReviewSelection } from "#/components/features/review/review-selection";
+import { ReviewProjectKnowledge } from "#/components/features/review/review-project-knowledge";
 
 /** /projects/:projectId: the coordinator, the board, the files and the memory. */
 export default function ProjectPage() {
@@ -198,6 +199,16 @@ export default function ProjectPage() {
           <ProjectFiles projectId={projectId} titles={titles} />
         )}
         {!ARGUS_REVIEW && <ProjectMemory projectId={projectId} />}
+        {ARGUS_REVIEW && (
+          <ReviewProjectKnowledge
+            key={projectId}
+            project={projectId}
+            sessions={conversations.map((item) => ({
+              id: item.conversation_id,
+              title: item.title ?? item.conversation_id,
+            }))}
+          />
+        )}
         {ARGUS_REVIEW && isCreatingSession && (
           <NewReviewSessionModal
             projectId={projectId}

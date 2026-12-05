@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import {
   reviewApi,
+  reviewRecordPath,
   type DiscussionTurn,
   type ReviewSession,
   type ReviewSessionSummary,
@@ -25,11 +26,14 @@ import { ProjectBadge } from "#/components/features/conversation/project-badge";
 import { useConversationId } from "#/hooks/use-conversation-id";
 import { useConversationPanelRoute } from "#/hooks/use-conversation-panel-route";
 import {
+  reviewKnowledgeKey,
   reviewSessionKey,
   useRefreshReviewSessions,
+  useReviewKnowledge,
   useReviewSession,
 } from "#/hooks/query/use-review";
 import { cn } from "#/utils/utils";
+import { projectPath } from "#/utils/project-paths";
 import { reviewConversationPath } from "#/utils/review-paths";
 import { ReviewComposer } from "./review-composer";
 import { useRememberReviewSelection } from "./review-selection";
@@ -43,7 +47,13 @@ const turnStatusLabels = {
   failed: reviewCopy.discussionFailed,
 };
 
-function DiscussionMessages({ turn }: { turn: DiscussionTurn }) {
+function DiscussionMessages({
+  turn,
+  project,
+}: {
+  turn: DiscussionTurn;
+  project: string;
+}) {
   const { status, input_tokens: input, output_tokens: output } = turn;
   const usage = [
     input === null ? null : `${input} input tokens`,
@@ -60,7 +70,7 @@ function DiscussionMessages({ turn }: { turn: DiscussionTurn }) {
       <ChatMessage type="user" message={turn.message} plainText />
       <span className="mt-1 self-end text-xs text-muted">
         {reviewCopy.evidenceQuestion} ·{" "}
-        <Link className="underline" to={`/records?run=${turn.run_id}`}>
+        <Link className="underline" to={reviewRecordPath(turn.run_id, project)}>
           {turn.run_id.slice(0, 8)}
         </Link>
       </span>
@@ -100,6 +110,7 @@ function ReviewChat({
   const scroll = React.useRef<HTMLDivElement>(null);
   const [error, setError] = React.useState<string>();
   const [showPicker, setShowPicker] = React.useState(false);
+  const knowledge = useReviewKnowledge(session.project_id, showPicker);
   const [run, setRun] = React.useState<{ id: string; label: string }>();
   const [liveTurn, setLiveTurn] = React.useState<DiscussionTurn>();
   const [generating, setGenerating] = React.useState(false);
@@ -122,6 +133,9 @@ function ReviewChat({
   const refreshHistory = () =>
     Promise.all([
       client.invalidateQueries({ queryKey, exact: true }),
+      client.invalidateQueries({
+        queryKey: reviewKnowledgeKey(session.project_id),
+      }),
       refresh(),
     ]);
 
@@ -194,7 +208,11 @@ function ReviewChat({
       >
         {messages.map((entry, index) =>
           entry.kind === "turn" ? (
-            <DiscussionMessages key={entry.id} turn={entry} />
+            <DiscussionMessages
+              key={entry.id}
+              turn={entry}
+              project={session.project_id}
+            />
           ) : (
             <div key={`note-${entry.id ?? index}`} className="flex flex-col">
               <ChatMessage type="user" message={entry.message} plainText />
@@ -204,13 +222,18 @@ function ReviewChat({
             </div>
           ),
         )}
-        {liveTurn && <DiscussionMessages turn={liveTurn} />}
+        {liveTurn && (
+          <DiscussionMessages turn={liveTurn} project={session.project_id} />
+        )}
       </div>
       <div className={CHAT_COMPOSER_CLASS_NAME}>
         {history.discussion_enabled && (
           <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
             {run && (
-              <Link className="underline" to={`/records?run=${run.id}`}>
+              <Link
+                className="underline"
+                to={reviewRecordPath(run.id, session.project_id)}
+              >
                 {run.label}
               </Link>
             )}
@@ -255,14 +278,28 @@ function ReviewChat({
             )}
           </div>
         )}
-        {showPicker && (
+        {showPicker && knowledge.data && knowledge.data.records.length > 0 && (
           <ReviewEvidencePicker
+            options={knowledge.data.records.map((entry) => entry.run)}
             onSelect={(selected) => {
               setRun({ id: selected.id, label: selected.project_id });
               setShowPicker(false);
               setError(undefined);
             }}
           />
+        )}
+        {showPicker && knowledge.data?.records.length === 0 && (
+          <p className="mb-2 text-sm text-muted">
+            {reviewCopy.noProjectEvidence}{" "}
+            <Link className="underline" to={projectPath(session.project_id)}>
+              {reviewCopy.knowledge}
+            </Link>
+          </p>
+        )}
+        {showPicker && knowledge.isError && (
+          <p role="alert" className="text-sm text-danger">
+            {reviewCopy.knowledgeLoadFailed}
+          </p>
         )}
         {error ? (
           <p className="text-sm text-danger" role="alert">
@@ -316,14 +353,13 @@ export function ReviewConversation() {
   const loaded = history.data ? session : undefined;
   useRememberReviewSelection(loaded?.project_id, loaded?.id);
 
-  const linkedRuns = [
-    ...new Set(
-      history.data?.messages.flatMap((entry) =>
-        entry.kind === "turn" ? [entry.run_id] : [],
-      ) ?? [],
-    ),
-  ];
-  const panel = <ReviewRecords compact linkedRuns={linkedRuns} />;
+  const panel = (
+    <ReviewRecords
+      compact
+      linkedRuns={history.data?.linked_run_ids}
+      project={loaded?.project_id}
+    />
+  );
   const header = (
     <div className="flex h-full items-center gap-3 px-3 text-sm font-medium">
       {loaded ? <ProjectBadge tags={{ project: loaded.project_id }} /> : null}

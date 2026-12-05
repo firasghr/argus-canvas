@@ -56,13 +56,36 @@ export ARGUS_REVIEW_OLLAMA_MODEL=gemma3:1b
 export ARGUS_REVIEW_OLLAMA_PORT=11484
 ```
 
-Open a review session. Choose **Discuss evidence**, explicitly select a saved
-run with evidence, then ask about the receipt or a defensive remediation. The
+Open a review session. Choose **Discuss evidence**, explicitly select a linked
+project run with evidence, then ask about the receipt or a defensive remediation. The
 existing conversation composer streams the reply and offers **Stop**. Completed
 replies and provider-reported token counts are saved with the question. Failed,
 stopped, and interrupted questions are preserved with their status. Use
 **Resume discussion** for the most recent discussed run or **Write a note** for
 an operator note. Review notes are excluded from model context.
+
+## Use the project knowledge workspace
+
+Open the existing Projects page and select a project. Under **Project knowledge**:
+
+1. Save a project objective and create or open a review session on the existing board.
+2. Select **Link from recorded runs**. Choose an Engine run, optionally choose an
+   existing conversation from the project, then select **Link record**.
+3. Open the evidence reference to inspect the recorded receipt and provenance.
+   The fixture verification label applies only to the exact public synthetic
+   sentinel. When the optional Cairn ledger is configured, its recorded
+   observations show the graph receipt and fact digests as unverified.
+4. Append a project note or defensive remediation summary in the journal. Pick
+   **Related evidence** to cite an existing project reference. Enter an
+   operator-authored **Report draft** and save it.
+5. Select **Export project history** to download a JSON snapshot with the
+   project documents, journal, sessions, discussion transcripts, and Engine
+   evidence references.
+
+Application Settings shows model availability and recorded token totals.
+Uncounted and partial turns appear separately from the provider-reported totals.
+The project workspace supports one local authenticated operator. Associations
+are explicit, and drafts and notes are retained in the authoritative SQLite file.
 
 ## Compatibility
 
@@ -70,13 +93,14 @@ an operator note. Review notes are excluded from model context.
 | --- | --- | --- |
 | Application shell, desktop and mobile sidebar, theme, keyboard command menu | Retained | Original shell and controls with ARGUS branding and project/session title search |
 | Projects list, modal, project board and scoped sidebar | Adapted | Existing review projects and name-only creation through SQLite. Review sessions appear in the board and sidebar |
+| Project knowledge | Adapted | Objectives, explicit evidence associations, operator journal, report drafts, and a project history export inside the existing project page |
 | Conversation route, messages and composer | Adapted | Saved notes and model discussions use the original message bubbles and composer, with a stop control for streaming replies |
 | Workspace drawer and mobile panel route | Adapted | Session evidence status and a link to the independent recorded-run library |
 | Recorded-run library | Adapted | Read-only metadata for stored evidence and activity, plus derived report counts |
-| Application settings | Adapted | Browser theme and language preferences, disconnect, clear saved selection. Shared Canvas strings use existing translations. Added review copy is English |
+| Application settings | Adapted | Browser theme and language, saved selection, disconnect, local model status and provider-reported tokens |
 | Project editing, removal, coordination, memory and attachments | Unavailable | The reviewed service supports project and session creation, listing, detail, and note append |
 | Live conversations, agent commands, runtime tools, Cloud and backend selection, automations and extensions | Unavailable | The review build serves a restricted route set and talks only to the same-origin review API |
-| Desktop packaging, imported snapshot history, report export, hosted models, and automatic project-to-run links | Unavailable | The verified delivery is the loopback web app and local Ollama. A run is linked to a review session by an explicit discussion question |
+| Desktop packaging, imported snapshot history, hosted models, and automatic project-to-run links | Unavailable | The verified delivery is the loopback web app and local Ollama |
 
 ## Data and lifecycle
 
@@ -98,7 +122,8 @@ categories, and report counts. The evidence response contains `kind`, `source`,
 `sha256`, `synthetic`, and `collected_at`. Synthetic evidence is visibly labeled.
 Finding validation labels reflect the stored record. Session drawers never list
 the global run catalog or infer associations from project names. Sessions show
-only runs explicitly selected for a saved discussion question.
+only explicitly linked runs. A discussion can use any explicitly selected run
+already linked to its review project.
 
 Live agent messaging, approvals, terminals, automation, VCS, tool execution and
 provider credentials have no review API endpoints. Review mode uses the local
@@ -111,7 +136,9 @@ security policy. The existing review migration and lock semantics are retained.
 The smoke test starts one combined Engine process with the production review
 build and separate ephemeral loopback ports.
 It seeds a private SQLite file with an older review session and a synthetic
-fixture receipt, then creates additional records through the visible UI. It
+fixture receipt, plus a synthetic Cairn provenance receipt in the existing
+ledger format. It creates links, objectives, notes, remediation and a report
+draft through the visible UI and downloads the project export. It
 restarts the service against the same file, rotates the review credential,
 and checks restoration, both credential boundaries, session evidence isolation,
 theme, mobile navigation, CSP violations, and browser network calls.

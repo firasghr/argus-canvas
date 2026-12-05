@@ -1,5 +1,34 @@
 # ARGUS Native Review Verification
 
+## Project knowledge workspace
+
+In production Chrome on Apple Silicon macOS, the smoke linked a synthetic
+Engine run to a project and conversation, saved an objective, added an operator
+note and evidence-cited remediation, and saved a report draft. It opened the
+linked record and checked that the verified synthetic fixture and the unverified
+Cairn fact digests had distinct labels. Its Cairn ledger held a seeded synthetic
+receipt. The workflow used the existing ledger reader with no live Cairn socket.
+
+After Engine restart, the browser reopened the project, checked its persisted
+links and draft, and downloaded and parsed its version-2 JSON export. The export
+contained the scoped notes, model transcripts, and evidence digests. A different
+project could not read the linked record through its project route. Both the
+real `gemma3:1b` run and the model-disabled run passed. Application Settings
+showed recorded provider counts and correctly reported the unavailable model
+after the smoke deliberately stopped using a reachable provider.
+
+- [Project knowledge and report draft](knowledge-workspace.png)
+- [Synthetic fixture and Cairn provenance](knowledge-provenance.png)
+- [Application Settings with recorded tokens](knowledge-model-settings.png)
+
+The production Canvas build, typecheck, translation coverage, formatting and
+66 focused tests passed. Changed-file ESLint had no errors and one inherited
+warning in the original project coordinator form. Engine's 39 focused tests
+passed, including migration of earlier discussion links, project isolation,
+revision conflicts, verified fixture attribution, and the exported snapshot.
+Engine Ruff and mypy passed. The full Engine suite recorded 965 passes,
+46 skips and the five macOS failures from Engine PR #62.
+
 ## Local evidence discussion
 
 The production smoke ran on Apple Silicon macOS with Chrome, one Engine owner,

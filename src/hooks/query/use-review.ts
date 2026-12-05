@@ -6,6 +6,17 @@ import { ARGUS_REVIEW } from "#/utils/review-mode";
 export const reviewSessionsKey = ["argus-review", "sessions"] as const;
 export const reviewSessionKey = (projectId?: string, sessionId?: string) =>
   ["argus-review", "session", projectId, sessionId] as const;
+export const reviewKnowledgeKey = (project: string) =>
+  ["argus-review", "knowledge", project] as const;
+export function useReviewKnowledge(project: string, enabled = true) {
+  return useQuery({
+    queryKey: reviewKnowledgeKey(project),
+    queryFn: ({ signal }) => reviewApi.knowledge(project, signal),
+    enabled,
+    retry: false,
+    meta: { disableToast: true },
+  });
+}
 
 export function useReviewSessions(enabled = true) {
   return useQuery({
