@@ -13,6 +13,8 @@ import { BrandButton } from "#/components/features/settings/brand-button";
 import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
 import { ModalBody } from "#/components/shared/modals/modal-body";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
+import { ReviewWorkspaceHeading } from "./review-workspace-controls";
+import styles from "./review-workspace.module.css";
 import {
   ReviewCell,
   ReviewRow,
@@ -190,9 +192,11 @@ function AssetEditor({
 export function ReviewAssets({
   project,
   archived,
+  workspace = false,
 }: {
   project: string;
   archived: boolean;
+  workspace?: boolean;
 }) {
   const data = useQuery({
     queryKey: ["argus-review", "assets", project],
@@ -201,26 +205,38 @@ export function ReviewAssets({
     meta: { disableToast: true },
   });
   const [editor, setEditor] = React.useState<ReviewAsset | "new">();
+  const add = !archived && (
+    <BrandButton
+      type="button"
+      variant="secondary"
+      className={styles["review-control"]}
+      onClick={() => setEditor("new")}
+    >
+      {operatorCopy.addAsset}
+    </BrandButton>
+  );
   return (
     <section
       className="flex min-w-0 flex-col gap-3"
       aria-label={operatorCopy.authorizedAssets}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-semibold text-contrast">
-          {operatorCopy.authorizedAssets}
-        </h3>
-        {!archived && (
-          <BrandButton
-            type="button"
-            variant="secondary"
-            onClick={() => setEditor("new")}
-          >
-            {operatorCopy.addAsset}
-          </BrandButton>
-        )}
-      </div>
-      <p className="text-sm text-muted">{operatorCopy.assetBoundary}</p>
+      {workspace ? (
+        <ReviewWorkspaceHeading
+          title={productCopy.assets}
+          description={operatorCopy.assetBoundary}
+          actions={add}
+        />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-semibold text-contrast">
+              {operatorCopy.authorizedAssets}
+            </h3>
+            {add}
+          </div>
+          <p className="text-sm text-muted">{operatorCopy.assetBoundary}</p>
+        </>
+      )}
       {data.isError ? (
         <p role="alert" className="text-sm text-danger">
           {operatorCopy.assetsLoadFailed}
@@ -276,18 +292,21 @@ export function ReviewAssets({
                 )}
               </ReviewCell>
               <ReviewCell className="min-w-28 text-xs text-muted">
-                <time dateTime={asset.updated_at}>
-                  {new Date(asset.updated_at).toLocaleString()}
-                </time>
-                {!archived && (
-                  <BrandButton
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setEditor(asset)}
-                  >
-                    {operatorCopy.editAsset}
-                  </BrandButton>
-                )}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <time dateTime={asset.updated_at}>
+                    {new Date(asset.updated_at).toLocaleString()}
+                  </time>
+                  {!archived && (
+                    <BrandButton
+                      type="button"
+                      variant="secondary"
+                      className={styles["review-control"]}
+                      onClick={() => setEditor(asset)}
+                    >
+                      {operatorCopy.editAsset}
+                    </BrandButton>
+                  )}
+                </div>
               </ReviewCell>
             </ReviewRow>
           ))}

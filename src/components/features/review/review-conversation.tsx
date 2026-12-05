@@ -26,7 +26,13 @@ import { ConversationMain } from "#/components/features/conversation/conversatio
 import { ConversationMobilePanelPage } from "#/components/features/conversation/conversation-main/conversation-mobile-panel-page";
 import { RightPanelToggle } from "#/components/features/conversation/right-panel-toggle";
 import { ConversationTitleText } from "#/components/features/conversation/conversation-title-text";
-import { ProjectBadge } from "#/components/features/conversation/project-badge";
+import { useProject } from "#/hooks/query/use-projects";
+import { SidebarMobileMenuToggle } from "#/components/features/sidebar/sidebar-mobile-menu-toggle";
+import {
+  ReviewProjectMobileNavigation,
+  ReviewProjectToolbar,
+} from "./review-project-navigation";
+import { ReviewWorkspaceLayout } from "./strix/workspace-layout";
 import { useConversationId } from "#/hooks/use-conversation-id";
 import { useConversationPanelRoute } from "#/hooks/use-conversation-panel-route";
 import {
@@ -440,6 +446,7 @@ export function ReviewConversation() {
   const isMobilePanel = useConversationPanelRoute(conversationId);
   const { session, history, isLoading, isError, isNotFound } =
     useReviewSession(conversationId);
+  const { data: project } = useProject(session?.project_id);
   const loaded = history.data ? session : undefined;
   const archived = history.data?.archived_at || loaded?.archived_at;
   useRememberReviewSelection(
@@ -456,7 +463,6 @@ export function ReviewConversation() {
   );
   const header = (
     <div className="flex h-full items-center gap-3 px-3 text-sm font-medium">
-      {loaded ? <ProjectBadge tags={{ project: loaded.project_id }} /> : null}
       <span className="min-w-0 flex-1 truncate">
         <ConversationTitleText title={session?.title ?? reviewCopy.session} />
       </span>
@@ -477,12 +483,46 @@ export function ReviewConversation() {
       </div>
     );
 
-  return isMobilePanel && loaded ? (
-    <ConversationMobilePanelPage
-      reviewPanel={panel}
-      onNavigateBack={() => navigate(reviewConversationPath(loaded.id))}
-    />
-  ) : (
-    <ConversationMain review={{ header, chat, panel: loaded ? panel : null }} />
+  if (isMobilePanel && loaded)
+    return (
+      <ConversationMobilePanelPage
+        reviewPanel={panel}
+        onNavigateBack={() => navigate(reviewConversationPath(loaded.id))}
+      />
+    );
+  if (!session)
+    return <ConversationMain review={{ header, chat, panel: null }} />;
+  return (
+    <ReviewWorkspaceLayout
+      contained
+      toolbar={
+        <>
+          <div className="md:hidden">
+            <SidebarMobileMenuToggle />
+          </div>
+          <ReviewProjectToolbar
+            project={session.project_id}
+            name={project?.name}
+            view="chat"
+            actions={
+              <>
+                <span className="hidden max-w-56 truncate text-sm text-contrast lg:block">
+                  <ConversationTitleText title={session.title} />
+                </span>
+                {loaded && <RightPanelToggle />}
+              </>
+            }
+          />
+        </>
+      }
+      navigation={
+        <ReviewProjectMobileNavigation
+          project={session.project_id}
+          view="chat"
+        />
+      }
+    >
+      <ConversationMain review={{ chat, panel: loaded ? panel : null }} />
+    </ReviewWorkspaceLayout>
   );
 }

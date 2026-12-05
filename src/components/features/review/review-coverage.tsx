@@ -2,7 +2,7 @@ import React from "react";
 import { CoverageOutcome } from "./strix/coverage-outcome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { reviewApi } from "#/api/review/review-api";
+import { reviewApi, reviewRecordPath } from "#/api/review/review-api";
 import {
   productCopy as copy,
   assessmentLabels,
@@ -16,6 +16,13 @@ import type {
   NewObservation,
 } from "#/api/review/review-product-types";
 import { BrandButton } from "#/components/features/settings/brand-button";
+import { useReviewKnowledge } from "#/hooks/query/use-review";
+import { ReviewCairnGraph } from "./review-cairn-graph";
+import {
+  ReviewWorkspaceHeading,
+  reviewCompactField,
+} from "./review-workspace-controls";
+import styles from "./review-workspace.module.css";
 import {
   formControlFieldClassName,
   formControlMultilineFieldClassName,
@@ -322,6 +329,65 @@ function ComparisonForm({
   );
 }
 
+function ProjectCairn({ project }: { project: string }) {
+  const { data: knowledge, isError, isPending } = useReviewKnowledge(project);
+  const [run, setRun] = React.useState("");
+  const linked = knowledge?.records.find((entry) => entry.run.id === run);
+  const record = useQuery({
+    ...reviewProductQuery,
+    queryKey: ["argus-review", "record", project, run],
+    queryFn: ({ signal }) => reviewApi.record(run, signal, project),
+    enabled: Boolean(linked),
+  });
+  const graph = record.data?.cairn;
+  return (
+    <section
+      aria-label={copy.cairnWorkspace}
+      className={`${styles["review-outline"]} min-w-0 space-y-3 p-4`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold text-contrast">{copy.cairnWorkspace}</h2>
+        <select
+          aria-label={copy.cairnLinkedRun}
+          className={reviewCompactField}
+          value={linked ? run : ""}
+          onChange={(event) => setRun(event.target.value)}
+        >
+          <option value="">{copy.cairnLinkedRun}</option>
+          {knowledge?.records.map(({ run: item }) => (
+            <option key={item.id} value={item.id}>
+              {item.project_id}
+            </option>
+          ))}
+        </select>
+      </div>
+      <ProductFeedback
+        error={isError || record.isError}
+        loading={isPending || Boolean(linked && record.isPending)}
+        empty={knowledge?.records.length === 0}
+      />
+      {!linked && Boolean(knowledge?.records.length) && (
+        <p className="text-sm text-muted">{copy.cairnChooseHelp}</p>
+      )}
+      {linked &&
+        record.data &&
+        (graph?.status === "recorded" ? (
+          <>
+            <ReviewCairnGraph graph={graph} />
+            <Link
+              to={reviewRecordPath(run, project)}
+              className="text-sm text-accent underline"
+            >
+              {copy.cairnRecordLink}
+            </Link>
+          </>
+        ) : (
+          <p className="text-sm text-muted">{copy.cairnNoGraph}</p>
+        ))}
+    </section>
+  );
+}
+
 export function ReviewCoverage({
   project,
   archived,
@@ -361,64 +427,92 @@ export function ReviewCoverage({
     );
   };
   return (
-    <section
-      aria-label={copy.coverage}
-      className="flex flex-col gap-3 rounded-lg border border-control p-3 text-sm"
-    >
-      <h2 className="text-base font-medium">{copy.coverage}</h2>
-      <p className="text-muted">{copy.coverageHelp}</p>
-      <ProductFeedback loading={coverage.isPending} error={coverage.isError} />
-      {data && (
-        <>
-          <p>{`v${data.version} · ${copy.supportedControls} ${data.supported_controls} · ${copy.applicableControls} ${data.applicable_controls} · ${copy.totalControls} ${data.total_controls}`}</p>
-          <ul className="divide-y divide-border rounded-lg border border-border bg-base-secondary">
-            {data.controls.map((item) => (
-              <CoverageOutcome key={item.id} control={item}>
-                {item.observation_ids.length > 0 && (
-                  <details className="my-1">
-                    <summary className="cursor-pointer">{copy.source}</summary>
-                    <ul>
-                      {item.observation_ids.map((id) => (
-                        <li key={id}>{reference(id)}</li>
-                      ))}
-                    </ul>
+    <div className="flex min-w-0 flex-col gap-4">
+      <ReviewWorkspaceHeading title={copy.intelligence} />
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
+        <ProjectCairn project={project} />
+        <section
+          aria-label={copy.coverage}
+          className={`${styles["review-outline"]} flex min-w-0 flex-col gap-3 p-4 text-sm`}
+        >
+          <h2 className="text-base font-medium">{copy.coverage}</h2>
+          <p className="text-muted">{copy.coverageHelp}</p>
+          <ProductFeedback
+            loading={coverage.isPending}
+            error={coverage.isError}
+          />
+          {data && (
+            <>
+              <p>{`v${data.version} · ${copy.supportedControls} ${data.supported_controls} · ${copy.applicableControls} ${data.applicable_controls} · ${copy.totalControls} ${data.total_controls}`}</p>
+              <ul className="divide-y divide-border rounded-lg border border-border bg-base-secondary">
+                {data.controls.map((item) => (
+                  <CoverageOutcome key={item.id} control={item}>
+                    {item.observation_ids.length > 0 && (
+                      <details className="my-1">
+                        <summary className="cursor-pointer">
+                          {copy.source}
+                        </summary>
+                        <ul>
+                          {item.observation_ids.map((id) => (
+                            <li key={id}>{reference(id)}</li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </CoverageOutcome>
+                ))}
+              </ul>
+              {!archived && (
+                <details className="border-t border-border/50 pt-3">
+                  <summary className="cursor-pointer font-medium text-contrast">
+                    {copy.observation}
+                  </summary>
+                  <div className="pt-3">
+                    <ObservationForm project={project} data={data} />
+                  </div>
+                </details>
+              )}
+              <section
+                aria-label={copy.compare}
+                className="flex flex-col gap-2"
+              >
+                <h3 className="text-base font-medium">{copy.compare}</h3>
+                {data.comparisons.length === 0 && (
+                  <p className="text-muted">{copy.noComparisons}</p>
+                )}
+                <ul className="divide-y divide-border">
+                  {data.comparisons.map((item) => (
+                    <li key={item.id} className="flex flex-col gap-1 py-2">
+                      <strong>{comparisonStates[item.state]}</strong>
+                      <dl className="grid grid-cols-2 gap-2 break-words">
+                        <dt>{copy.before}</dt>
+                        <dd>{reference(item.before_id)}</dd>
+                        <dt>{copy.after}</dt>
+                        <dd>{reference(item.after_id)}</dd>
+                        <dt>{copy.recommendation}</dt>
+                        <dd>{item.recommendation}</dd>
+                        <dt>{copy.change}</dt>
+                        <dd>{item.operator_change}</dd>
+                      </dl>
+                    </li>
+                  ))}
+                </ul>
+                {!archived && (
+                  <details className="border-t border-border/50 pt-3">
+                    <summary className="cursor-pointer font-medium text-contrast">
+                      {copy.compareEditor}
+                    </summary>
+                    <ComparisonForm
+                      project={project}
+                      observations={data.observations}
+                    />
                   </details>
                 )}
-              </CoverageOutcome>
-            ))}
-          </ul>
-          {!archived && <ObservationForm project={project} data={data} />}
-          <section aria-label={copy.compare} className="flex flex-col gap-2">
-            <h3 className="text-base font-medium">{copy.compare}</h3>
-            {data.comparisons.length === 0 && (
-              <p className="text-muted">{copy.noComparisons}</p>
-            )}
-            <ul className="divide-y divide-border">
-              {data.comparisons.map((item) => (
-                <li key={item.id} className="flex flex-col gap-1 py-2">
-                  <strong>{comparisonStates[item.state]}</strong>
-                  <dl className="grid grid-cols-2 gap-2 break-words">
-                    <dt>{copy.before}</dt>
-                    <dd>{reference(item.before_id)}</dd>
-                    <dt>{copy.after}</dt>
-                    <dd>{reference(item.after_id)}</dd>
-                    <dt>{copy.recommendation}</dt>
-                    <dd>{item.recommendation}</dd>
-                    <dt>{copy.change}</dt>
-                    <dd>{item.operator_change}</dd>
-                  </dl>
-                </li>
-              ))}
-            </ul>
-            {!archived && (
-              <ComparisonForm
-                project={project}
-                observations={data.observations}
-              />
-            )}
-          </section>
-        </>
-      )}
-    </section>
+              </section>
+            </>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }

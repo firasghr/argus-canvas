@@ -7,13 +7,10 @@ import { projectPath } from "#/utils/project-paths";
 import { ProjectConversationList } from "./project-conversation-list";
 import { ARGUS_REVIEW } from "#/utils/review-mode";
 import {
-  productView,
   ReviewProjectRail,
   ReviewProjectSelector,
-  usesReviewWorkspaceLayout,
+  useReviewProjectSection,
 } from "#/components/features/review/review-project-navigation";
-import { useNavigation } from "#/context/navigation-context";
-import { useSidebarStore } from "#/stores/sidebar-store";
 
 /**
  * The sidebar in a project view: the project's name, which opens its page,
@@ -32,12 +29,8 @@ export function ProjectSidebar({
 }) {
   const { t } = useTranslation("openhands");
   const { data: project } = useProject(projectId);
-  const collapsed = useSidebarStore((state) => state.collapsed);
   const name = project?.name ?? t(I18nKey.PROJECTS$LOADING);
-  const { currentSearch } = useNavigation();
-  const view = productView(new URLSearchParams(currentSearch).get("view"));
-  const workspace =
-    ARGUS_REVIEW && onProjectPage && usesReviewWorkspaceLayout(view);
+  const view = useReviewProjectSection();
   return (
     <div
       data-testid="project-sidebar"
@@ -45,14 +38,15 @@ export function ProjectSidebar({
     >
       {/* A break from the app's navigation above, then the project's name
           as the title of the list under it, set like the project page's. */}
-      {workspace ? (
+      {ARGUS_REVIEW ? (
         <header className="mb-2 px-2 pr-4 pt-2">
-          <div
+          <NavigationLink
+            to={projectPath(projectId)}
             data-testid="project-sidebar-name"
-            className="mb-2 pl-1 text-xs font-medium text-muted"
+            className="mb-2 block pl-1 text-xs font-medium text-muted hover:text-contrast"
           >
             {t(I18nKey.PROJECTS$PROJECT_TAB)}
-          </div>
+          </NavigationLink>
           {project ? (
             <ReviewProjectSelector
               project={projectId}
@@ -97,9 +91,7 @@ export function ProjectSidebar({
         </header>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 pl-1.5 pr-2.5 pt-1 custom-scrollbar-always">
-        {ARGUS_REVIEW && onProjectPage && !collapsed && (
-          <ReviewProjectRail project={projectId} />
-        )}
+        {ARGUS_REVIEW && <ReviewProjectRail project={projectId} />}
         <ProjectConversationList
           projectId={projectId}
           conversationId={conversationId}

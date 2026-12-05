@@ -94,7 +94,7 @@ function getDesktopTabPanelClass(isRightPanelShown: boolean) {
 
 interface ConversationMainProps {
   children?: ReactNode;
-  review?: { header: ReactNode; chat: ReactNode; panel: ReactNode };
+  review?: { header?: ReactNode; chat: ReactNode; panel: ReactNode };
 }
 
 export function ConversationMain({
@@ -362,7 +362,7 @@ export function ConversationMain({
               : undefined
           }
         >
-          {!isAutomationSetupMode ? (
+          {!isAutomationSetupMode && (!review || review.header) ? (
             <div
               data-testid="chat-pane-header"
               className={cn(

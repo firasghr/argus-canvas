@@ -9,26 +9,43 @@ export function ReviewWorkspaceLayout({
   toolbar,
   navigation,
   children,
+  contentKey,
+  contained = false,
 }: {
   toolbar: ReactNode;
   navigation?: ReactNode;
   children: ReactNode;
+  contentKey?: string;
+  contained?: boolean;
 }) {
   return (
     <main
+      data-testid="review-workspace"
       className={`${styles["review-workspace"]} flex min-h-0 min-w-0 flex-1 flex-col`}
     >
-      <header className={`${styles["review-workspace-header"]} shrink-0`}>
+      <header
+        data-testid="review-workspace-toolbar"
+        className={`${styles["review-workspace-header"]} shrink-0`}
+      >
         <div className="mx-auto flex h-13 w-full max-w-352 items-center justify-between gap-3 px-4 sm:px-8">
           {toolbar}
         </div>
         {navigation}
       </header>
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto custom-scrollbar-always">
-        <div className="mx-auto flex w-full min-w-0 max-w-352 flex-col gap-5 px-4 pb-10 pt-5 sm:px-8 sm:pt-6">
+      {contained ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {children}
         </div>
-      </div>
+      ) : (
+        <div
+          key={contentKey}
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto custom-scrollbar-always"
+        >
+          <div className="mx-auto flex w-full min-w-0 max-w-352 flex-col gap-5 px-4 pb-10 pt-5 sm:px-8 sm:pt-6">
+            {children}
+          </div>
+        </div>
+      )}
     </main>
   );
 }

@@ -56,11 +56,17 @@ function useOpenHandsProjectView(): ProjectView | undefined {
 }
 
 function useReviewProjectView(): ProjectView | undefined {
-  const { currentPath, conversationId } = useNavigation();
+  const { currentPath, currentSearch, conversationId } = useNavigation();
   const page = matchPath(`${PROJECTS_PATH}/:projectId`, currentPath);
   const { session } = useReviewSession(conversationId);
   if (page?.params.projectId)
     return { projectId: page.params.projectId, onProjectPage: true };
+  if (currentPath === "/records") {
+    const params = new URLSearchParams(currentSearch);
+    const recordProject = params.get("project");
+    if (recordProject && params.has("run"))
+      return { projectId: recordProject, onProjectPage: true };
+  }
   return session
     ? { projectId: session.project_id, onProjectPage: false }
     : undefined;

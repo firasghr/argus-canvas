@@ -301,3 +301,30 @@
     border-top: 1px solid var(--review-rule);
   }
 }
+
+.review-workspace .review-data-table {
+  background: var(--review-surface);
+  border: 1px solid var(--review-rule);
+  border-radius: var(--review-radius);
+}
+.review-data-table table {
+  white-space: normal;
+}
+.review-workspace .review-data-table thead {
+  background: var(--review-subtle);
+  border-color: var(--review-rule);
+}
+.review-workspace .review-data-table th {
+  height: 36px;
+  padding: 8px 12px;
+}
+.review-workspace .review-data-table td {
+  height: 56px;
+  padding: 8px 12px;
+}
+.review-workspace .review-data-table tbody tr {
+  border-color: var(--review-rule);
+}
+.review-workspace .review-data-table tbody tr:hover {
+  background: var(--review-hover);
+}

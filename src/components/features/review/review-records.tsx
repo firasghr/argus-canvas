@@ -2,7 +2,7 @@ import React from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Activity, FileText, Fingerprint } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   reviewApi,
   reviewRecordPath,
@@ -22,6 +22,10 @@ import { productCopy } from "#/api/review/review-product-copy";
 import { ReviewCairnGraph } from "./review-cairn-graph";
 import { ReviewRunReport } from "./review-run-report";
 import { ReviewCell, ReviewRow, ReviewTable } from "./review-table";
+import {
+  productPath,
+  useReviewProjectSection,
+} from "./review-project-navigation";
 
 const tabs = [
   { id: "evidence", label: reviewCopy.evidence, icon: Fingerprint },
@@ -117,9 +121,14 @@ function RecordedEvidence({ records }: { records: RunRecords }) {
           </ReviewCell>
           <ReviewCell className="min-w-40">
             <p className="break-words text-xs">{item.source}</p>
-            <code className="block break-all text-xs text-muted">
-              {evidenceDigestAlgorithm} {item.sha256}
-            </code>
+            <details className="mt-1 text-xs text-muted">
+              <summary className="cursor-pointer">
+                {productCopy.technicalDetails}
+              </summary>
+              <code className="block break-all">
+                {evidenceDigestAlgorithm} {item.sha256}
+              </code>
+            </details>
           </ReviewCell>
           <ReviewCell className="min-w-28 text-xs text-muted">
             <time dateTime={item.collected_at}>
@@ -462,28 +471,37 @@ function RecordedRuns({
 
 export function ReviewRecords({
   compact = false,
+  framed = false,
   linkedRuns = [],
   project,
 }: {
   compact?: boolean;
+  framed?: boolean;
   linkedRuns?: string[];
   project?: string;
 }) {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const view = useReviewProjectSection();
   const linkedRun = params.get("run");
   const recordProject = linkedRun
     ? (params.get("project") ?? undefined)
     : undefined;
-  const Container = compact ? "section" : "main";
+  const Container = compact || framed ? "section" : "main";
   return (
     <Container
       className={cn(
         compact
           ? "flex h-full flex-col overflow-y-auto p-4 custom-scrollbar"
-          : settingsLikeMainScrollClassName,
+          : !framed && settingsLikeMainScrollClassName,
       )}
     >
-      <div className="mx-auto flex w-full min-w-0 max-w-200 flex-col gap-4">
+      <div
+        className={cn(
+          "flex w-full min-w-0 flex-col gap-4",
+          !framed && "mx-auto max-w-200",
+        )}
+      >
         {compact ? (
           <>
             <h2 className="text-base font-medium">
@@ -513,12 +531,18 @@ export function ReviewRecords({
           </>
         ) : (
           <>
-            <h1 className="text-xl font-medium">{reviewCopy.records}</h1>
+            {!framed && (
+              <h1 className="text-xl font-medium">{reviewCopy.records}</h1>
+            )}
             <RecordedRuns
               key={`${recordProject ?? ""}/${linkedRun ?? ""}`}
               linkedRun={linkedRun}
               project={recordProject}
-              onClearLink={() => setParams({}, { replace: true })}
+              onClearLink={() => {
+                if (framed && recordProject)
+                  navigate(productPath(recordProject, view));
+                else setParams({}, { replace: true });
+              }}
             />
           </>
         )}

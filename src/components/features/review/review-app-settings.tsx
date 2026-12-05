@@ -19,6 +19,9 @@ import {
   ReviewSettingsNavigation,
 } from "./review-product-settings";
 import { ReviewDataManagement } from "./review-data-management";
+import { ReviewWorkspaceHeading } from "./review-workspace-controls";
+import { productCopy } from "#/api/review/review-product-copy";
+import styles from "./review-workspace.module.css";
 
 const availabilityLabels = {
   available: reviewCopy.modelAvailable,
@@ -71,8 +74,11 @@ export function ReviewAppSettings() {
 
   return (
     <div data-testid="app-settings-screen" className="flex flex-col gap-6">
+      <ReviewWorkspaceHeading title={productCopy.settings} />
       <ReviewSettingsNavigation />
-      <div className="grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2">
+      <div
+        className={`${styles["review-outline"]} grid gap-4 p-4 sm:grid-cols-2`}
+      >
         <LanguageInput
           name="review-language"
           defaultKey={i18n.resolvedLanguage ?? "en"}
@@ -87,29 +93,23 @@ export function ReviewAppSettings() {
       </div>
       <div
         id="review-models"
-        className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
+        className={`${styles["review-outline"]} flex flex-col gap-4 p-4`}
       >
         <LocalModelPicker />
         <ReviewModelUsage />
         <ReviewNamedProfiles />
       </div>
-      <div
-        id="review-components"
-        className="rounded-lg border border-border bg-surface p-4"
-      >
+      <div id="review-components" className={`${styles["review-outline"]} p-4`}>
         <ReviewSystemStatus />
       </div>
       <div
         id="review-capabilities"
-        className="rounded-lg border border-border bg-surface p-4"
+        className={`${styles["review-outline"]} p-4`}
       >
         <ReviewCapabilities />
       </div>
       <ReviewSettingsAudit />
-      <div
-        id="review-storage"
-        className="rounded-lg border border-border bg-surface p-4"
-      >
+      <div id="review-storage" className={`${styles["review-outline"]} p-4`}>
         <ReviewDataManagement />
       </div>
       <p className="text-sm text-muted">{reviewCopy.reviewOnly}</p>

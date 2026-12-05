@@ -407,6 +407,7 @@ try {
   await expect(
     page.getByText("Verified synthetic fixture", { exact: true }),
   ).toBeVisible();
+  await page.getByText("Technical details", { exact: true }).first().click();
   await expect(page.getByText(/SHA-256 [0-9a-f]{64}/)).toBeVisible();
   await expect(
     page.getByText(/Exact synthetic sentinel verified locally/),

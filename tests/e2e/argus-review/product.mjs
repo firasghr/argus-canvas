@@ -142,8 +142,15 @@ export async function exerciseProduct(page, { output, mode, model }) {
   await openProject(page, projectName);
   await view(page, "Intelligence");
   await expect(page.getByRole("region", { name: coverageName })).toBeVisible();
+  await page
+    .getByText("Project knowledge and editing", { exact: true })
+    .click();
   await addLocalText(page, "controlled-before.txt");
   await addLocalText(page, "controlled-after.txt");
+  await page
+    .getByText("Record control observation", { exact: true })
+    .first()
+    .click();
   await observe(
     page,
     "contradicts",
@@ -165,6 +172,9 @@ export async function exerciseProduct(page, { output, mode, model }) {
     exact: true,
   });
   const earlier = compare.getByLabel("Before observation");
+  await compare
+    .getByText("Add a remediation comparison", { exact: true })
+    .click();
   const later = compare.getByLabel("After observation");
   await earlier.selectOption({
     label: await earlier
@@ -237,7 +247,9 @@ export async function exerciseProduct(page, { output, mode, model }) {
   }
 
   await page.getByTestId("review-settings-link").click();
-  const audited = page.getByLabel("Choose review project");
+  const settings = page.getByTestId("app-settings-screen");
+  await expect(settings).toBeVisible();
+  const audited = settings.getByLabel("Choose review project");
   await audited.selectOption({ label: "Synthetic operator fixture" });
   const approvals = page.getByRole("region", {
     name: "Approval audit",

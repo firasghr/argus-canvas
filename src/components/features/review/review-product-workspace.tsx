@@ -1,4 +1,10 @@
 import styles from "./review-workspace.module.css";
+import { FileText } from "lucide-react";
+import {
+  ReviewWorkspaceHeading,
+  ReviewListToolbar,
+  reviewCompactField,
+} from "./review-workspace-controls";
 import React from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
@@ -151,55 +157,46 @@ export function ReviewCatalogView({
 
   return (
     <section aria-label={copy.evidence} className="flex flex-col gap-3 text-sm">
-      <h2 className="text-base font-medium">{copy.evidence}</h2>
-      <p className="text-muted">{copy.evidenceHelp}</p>
-      <form
-        className="flex flex-wrap items-end gap-2"
+      <ReviewWorkspaceHeading
+        title={copy.evidence}
+        description={copy.evidenceHelp}
+        actions={
+          <BrandButton
+            type="button"
+            variant="secondary"
+            className={styles["review-control"]}
+            isDisabled={download.isPending || !list.data}
+            onClick={() => download.mutate()}
+          >
+            {copy.exportPage}
+          </BrandButton>
+        }
+      />
+      <ReviewListToolbar
+        search={copy.searchEvidence}
+        value={draft}
+        onChange={setDraft}
         onSubmit={(event) => {
           event.preventDefault();
           setQuery({ ...query, q: draft, offset: 0 });
         }}
       >
-        <label className="flex flex-col gap-1">
-          {copy.search}
-          <input
-            type="search"
-            className={formControlFieldClassName}
-            value={draft}
-            maxLength={160}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          {copy.sort}
-          <select
-            aria-label={copy.sort}
-            className={formControlFieldClassName}
-            value={query.sort}
-            onChange={(event) =>
-              setQuery({
-                ...query,
-                sort: event.target.value as CatalogQuery["sort"],
-                offset: 0,
-              })
-            }
-          >
-            <option value="newest">{copy.latest}</option>
-            <option value="oldest">{copy.oldest}</option>
-          </select>
-        </label>
-        <BrandButton type="submit" variant="secondary">
-          {copy.apply}
-        </BrandButton>
-        <BrandButton
-          type="button"
-          variant="secondary"
-          isDisabled={download.isPending || !list.data}
-          onClick={() => download.mutate()}
+        <select
+          aria-label={copy.sort}
+          className={reviewCompactField}
+          value={query.sort}
+          onChange={(event) =>
+            setQuery({
+              ...query,
+              sort: event.target.value as CatalogQuery["sort"],
+              offset: 0,
+            })
+          }
         >
-          {copy.exportPage}
-        </BrandButton>
-      </form>
+          <option value="newest">{copy.latest}</option>
+          <option value="oldest">{copy.oldest}</option>
+        </select>
+      </ReviewListToolbar>
       {feedback}
       {list.data && (
         <>
@@ -209,19 +206,36 @@ export function ReviewCatalogView({
             {list.data.items.map((item) => (
               <ReviewRow key={item.id}>
                 <ReviewCell className="min-w-36 align-top">
-                  <p className="mt-1 break-words font-medium text-contrast">
-                    {item.source ?? item.run_label}
+                  <p className="break-words font-semibold text-contrast">
+                    {item.provenance ||
+                      item.run_label ||
+                      (item.source ? label(item.source) : copy.unknown)}
                   </p>
-                  <code className="break-all text-xs text-muted">
-                    {item.id}
-                  </code>
-                  {item.sha256 && (
-                    <p className="max-w-56 break-all font-mono text-xs text-muted">{`SHA-256 · ${item.sha256}`}</p>
-                  )}
+                  <details className="mt-1 text-xs text-muted">
+                    <summary className="cursor-pointer hover:text-contrast">
+                      {copy.technicalDetails}
+                    </summary>
+                    <dl className="mt-2 space-y-1">
+                      <div>
+                        <dt>{copy.recordId}</dt>
+                        <dd>
+                          <code className="break-all">{item.id}</code>
+                        </dd>
+                      </div>
+                      {item.sha256 && (
+                        <div>
+                          <dt>{copy.digest}</dt>
+                          <dd>
+                            <code className="break-all">{item.sha256}</code>
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                  </details>
                 </ReviewCell>
                 <ReviewCell className="min-w-32 align-top">
-                  {item.provenance && (
-                    <p className="break-words text-xs">{item.provenance}</p>
+                  {item.source && (
+                    <p className="break-words text-xs">{label(item.source)}</p>
                   )}
                   {item.synthetic && (
                     <p className="mt-1 text-xs text-muted">{copy.synthetic}</p>
@@ -234,13 +248,15 @@ export function ReviewCatalogView({
                   )}
                 </ReviewCell>
                 <ReviewCell className="min-w-40 align-top">
-                  <div className="flex flex-col gap-1.5 text-xs">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
                     {item.run_id ? (
                       <Link
                         to={reviewRecordPath(item.run_id, project, "report")}
-                        className="underline"
+                        className={`${styles["review-record-link"]} inline-flex items-center gap-1 text-accent`}
+                        aria-label={copy.reportLink}
                       >
-                        {copy.reportLink}
+                        <FileText aria-hidden className="size-3.5" />
+                        {copy.reportShort}
                       </Link>
                     ) : (
                       <Link
@@ -599,49 +615,37 @@ export function ReviewOperations({
   const title = reports ? copy.reports : copy.operations;
   return (
     <section className="flex flex-col gap-3 text-sm" aria-label={title}>
-      <h2 className="text-base font-medium">{title}</h2>
-      {reports && <p className="text-muted">{copy.reportHelp}</p>}
-      <form
-        className="flex flex-wrap items-end gap-2"
+      <ReviewWorkspaceHeading
+        title={title}
+        description={reports ? copy.reportHelp : undefined}
+      />
+      <ReviewListToolbar
+        search={copy.search}
+        value={draft}
+        onChange={setDraft}
         onSubmit={(event) => {
           event.preventDefault();
           setOffset(0);
           setQuery(draft);
         }}
       >
-        <label className="flex flex-col gap-1">
-          {copy.search}
-          <input
-            type="search"
-            className={formControlFieldClassName}
-            value={draft}
-            maxLength={160}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          {copy.state}
-          <select
-            aria-label={copy.state}
-            className={formControlFieldClassName}
-            value={state}
-            onChange={(event) => {
-              setState(event.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="">{copy.all}</option>
-            {runStates.map((value) => (
-              <option key={value} value={value}>
-                {label(value)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <BrandButton type="submit" variant="secondary">
-          {copy.apply}
-        </BrandButton>
-      </form>
+        <select
+          aria-label={copy.state}
+          className={reviewCompactField}
+          value={state}
+          onChange={(event) => {
+            setState(event.target.value);
+            setOffset(0);
+          }}
+        >
+          <option value="">{copy.allRunStates}</option>
+          {runStates.map((value) => (
+            <option key={value} value={value}>
+              {label(value)}
+            </option>
+          ))}
+        </select>
+      </ReviewListToolbar>
       <ProductFeedback
         loading={list.isPending}
         error={list.isError}
@@ -654,16 +658,21 @@ export function ReviewOperations({
               <ReviewCell className="min-w-32 font-medium">
                 {reports ? (
                   <Link
-                    className="underline"
+                    className={`${styles["review-record-link"]} inline-flex items-center gap-2 font-semibold text-contrast`}
                     to={reviewRecordPath(row.id, project, "report")}
                   >
+                    <FileText
+                      aria-hidden
+                      className="size-4 shrink-0 text-accent"
+                    />
                     {row.project_id}
                   </Link>
                 ) : (
                   <button
                     type="button"
-                    className="underline"
-                    onClick={() => setRun(row.id)}
+                    className={`${styles["review-record-link"]} text-left font-semibold text-contrast`}
+                    aria-expanded={run === row.id}
+                    onClick={() => setRun(run === row.id ? "" : row.id)}
                   >
                     {row.project_id}
                   </button>
@@ -698,7 +707,16 @@ export function ReviewOperations({
         onChange={setOffset}
       />
       {run && <RecordedRun project={project} id={run} onRun={setRun} />}
-      {!reports && <ReviewAudit project={project} category="diagnostics" />}
+      {!reports && (
+        <details className={`${styles["review-outline"]} px-4 py-3`}>
+          <summary className="cursor-pointer font-medium text-contrast">
+            {copy.diagnostics}
+          </summary>
+          <div className="pt-3">
+            <ReviewAudit project={project} category="diagnostics" />
+          </div>
+        </details>
+      )}
     </section>
   );
 }

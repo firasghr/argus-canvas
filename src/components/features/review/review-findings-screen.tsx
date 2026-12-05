@@ -29,7 +29,8 @@ import { useCloseOnEscape } from "#/hooks/use-close-on-escape";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
 import { cn } from "#/utils/utils";
 import { productPath } from "./review-project-navigation";
-import { ReviewStatus } from "./review-table";
+import { ReviewStatus, ReviewTable } from "./review-table";
+import { ReviewWorkspaceHeading } from "./review-workspace-controls";
 import { IssueSeverity } from "./strix/severity-summary";
 
 const severityOptions = [
@@ -311,26 +312,22 @@ export function ReviewFindingsScreen({
       aria-label={copy.findings}
       className="flex min-w-0 flex-col gap-4 text-sm"
     >
-      <header className="flex flex-wrap items-start justify-between gap-2 sm:flex-nowrap">
-        <div>
-          <h1 className="text-2xl font-semibold leading-8 tracking-tight text-contrast">
-            {copy.findings}
-          </h1>
-          <p className="mt-1 max-w-prose text-sm text-muted">
-            {copy.findingHelp}
-          </p>
-        </div>
-        <BrandButton
-          type="button"
-          variant="secondary"
-          startContent={<Download className="size-4" aria-hidden />}
-          onClick={onExport}
-          isDisabled={!data || exportPending}
-          className={`${styles["review-control"]} whitespace-nowrap`}
-        >
-          {copy.exportPage}
-        </BrandButton>
-      </header>
+      <ReviewWorkspaceHeading
+        title={copy.findings}
+        description={copy.findingHelp}
+        actions={
+          <BrandButton
+            type="button"
+            variant="secondary"
+            startContent={<Download className="size-4" aria-hidden />}
+            onClick={onExport}
+            isDisabled={!data || exportPending}
+            className={`${styles["review-control"]} whitespace-nowrap`}
+          >
+            {copy.exportPage}
+          </BrandButton>
+        }
+      />
       {data && <FindingsSummary counts={data.severity_counts} />}
       <div className={`${styles["review-outline"]} min-w-0`}>
         <form
@@ -425,121 +422,95 @@ export function ReviewFindingsScreen({
               selected && styles["review-with-selection"],
             )}
           >
-            <div className={`${styles["review-table-viewport"]} min-w-0`}>
-              <table className={`${styles["review-findings-table"]} text-left`}>
-                <thead
-                  className={`${styles["review-soft"]} text-xs text-muted`}
-                >
-                  <tr>
-                    {headings.map((heading) => (
-                      <th key={heading} scope="col">
-                        {heading}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.items.map((item) => {
-                    const open = selected?.id === item.id;
-                    const receipt =
-                      item.supporting_evidence.length === 1
-                        ? item.supporting_evidence[0]
-                        : undefined;
-                    const evidenceCount = (
-                      <>
-                        <Paperclip className="size-3" aria-hidden />
-                        <span className="max-sm:sr-only">{copy.evidence}</span>
-                        {item.evidence_ids.length}
-                      </>
-                    );
-                    return (
-                      <tr key={item.id} data-selected={open ? "" : undefined}>
-                        <td>
-                          {item.severity && (
-                            <IssueSeverity severity={item.severity} />
-                          )}
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            aria-expanded={open}
-                            aria-controls={open ? detailId : undefined}
-                            className={`${styles["review-record-button"]} flex min-w-0 items-center gap-1 text-sm font-semibold leading-5 text-contrast`}
-                            onClick={(event) => {
-                              if (open) {
-                                close();
-                                return;
-                              }
-                              trigger.current = event.currentTarget;
-                              setSelection(item.id);
-                            }}
+            <ReviewTable columns={headings} embedded>
+              {data.items.map((item) => {
+                const open = selected?.id === item.id;
+                const receipt =
+                  item.supporting_evidence.length === 1
+                    ? item.supporting_evidence[0]
+                    : undefined;
+                const evidenceCount = (
+                  <>
+                    <Paperclip className="size-3" aria-hidden />
+                    <span className="max-sm:sr-only">{copy.evidence}</span>
+                    {item.evidence_ids.length}
+                  </>
+                );
+                return (
+                  <tr key={item.id} data-selected={open ? "" : undefined}>
+                    <td>
+                      {item.severity && (
+                        <IssueSeverity severity={item.severity} />
+                      )}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        aria-controls={open ? detailId : undefined}
+                        className={`${styles["review-record-button"]} flex min-w-0 items-center gap-1 text-sm font-semibold leading-5 text-contrast`}
+                        onClick={(event) => {
+                          if (open) {
+                            close();
+                            return;
+                          }
+                          trigger.current = event.currentTarget;
+                          setSelection(item.id);
+                        }}
+                      >
+                        <span className="truncate" title={findingLabel(item)}>
+                          {findingLabel(item)}
+                        </span>
+                        <ChevronRight
+                          className="size-3.5 shrink-0 text-muted"
+                          aria-hidden
+                        />
+                      </button>
+                      <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted sm:gap-x-3">
+                        <span>
+                          {isSynthetic(item) ? copy.synthetic : copy.recorded}
+                        </span>
+                        {receipt ? (
+                          <NavigationLink
+                            to={productPath(project, "evidence", receipt.id)}
+                            aria-label={`${copy.scopedEvidence} · ${receipt.id.slice(0, 8)}`}
+                            className={`${styles["review-record-link"]} inline-flex items-center gap-1 whitespace-nowrap text-accent`}
                           >
-                            <span
-                              className="truncate"
-                              title={findingLabel(item)}
-                            >
-                              {findingLabel(item)}
-                            </span>
-                            <ChevronRight
-                              className="size-3.5 shrink-0 text-muted"
-                              aria-hidden
-                            />
-                          </button>
-                          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted sm:gap-x-3">
-                            <span>
-                              {isSynthetic(item)
-                                ? copy.synthetic
-                                : copy.recorded}
-                            </span>
-                            {receipt ? (
-                              <NavigationLink
-                                to={productPath(
-                                  project,
-                                  "evidence",
-                                  receipt.id,
-                                )}
-                                aria-label={`${copy.scopedEvidence} · ${receipt.id.slice(0, 8)}`}
-                                className={`${styles["review-record-link"]} inline-flex items-center gap-1 whitespace-nowrap text-accent`}
-                              >
-                                {evidenceCount}
-                              </NavigationLink>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                                {evidenceCount}
-                              </span>
-                            )}
-                          </p>
-                        </td>
-                        <td className="text-xs">
-                          <FindingAssets project={project} item={item} />
-                          {item.assets.length === 0 && copy.unknown}
-                        </td>
-                        <td>
-                          {item.recorded_status && (
-                            <RecordedVerification
-                              status={item.recorded_status}
-                            />
-                          )}
-                        </td>
-                        <td className="text-xs tabular-nums text-muted">
-                          <time dateTime={item.at}>
-                            {date.format(new Date(item.at))}
-                          </time>
-                        </td>
-                        <td>
-                          {item.run_id && (
-                            <FindingReportLink
-                              project={project}
-                              run={item.run_id}
-                            />
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                            {evidenceCount}
+                          </NavigationLink>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                            {evidenceCount}
+                          </span>
+                        )}
+                      </p>
+                    </td>
+                    <td className="text-xs">
+                      <FindingAssets project={project} item={item} />
+                      {item.assets.length === 0 && copy.unknown}
+                    </td>
+                    <td>
+                      {item.recorded_status && (
+                        <RecordedVerification status={item.recorded_status} />
+                      )}
+                    </td>
+                    <td className="text-xs tabular-nums text-muted">
+                      <time dateTime={item.at}>
+                        {date.format(new Date(item.at))}
+                      </time>
+                    </td>
+                    <td>
+                      {item.run_id && (
+                        <FindingReportLink
+                          project={project}
+                          run={item.run_id}
+                        />
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </ReviewTable>
             {selected && (
               <FindingDetail
                 key={selected.id}

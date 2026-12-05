@@ -11,27 +11,47 @@ import {
   type StatusTone,
 } from "#/utils/status-tone-classes";
 import { cn } from "#/utils/utils";
+import styles from "./review-workspace.module.css";
 
 export function ReviewTable({
   columns,
   children,
+  embedded = false,
 }: {
   columns: string[];
   children: ReactNode;
+  /** Findings embeds the list and reading panel in one existing outline. */
+  embedded?: boolean;
 }) {
   return (
     <div
-      className={cn(settingsListContainerClassName, "min-w-0 overflow-x-auto")}
+      className={cn(
+        "min-w-0 overflow-x-auto",
+        embedded
+          ? styles["review-table-viewport"]
+          : cn(settingsListContainerClassName, styles["review-data-table"]),
+      )}
     >
-      <table className="w-full border-collapse text-left">
-        <thead className={settingsListTableHeadClassName}>
+      <table
+        className={cn(
+          "w-full border-collapse text-left",
+          embedded && styles["review-findings-table"],
+        )}
+      >
+        <thead
+          className={
+            embedded
+              ? cn(styles["review-soft"], "text-xs text-muted")
+              : settingsListTableHeadClassName
+          }
+        >
           <tr>
             {columns.map((name) => (
               <th
                 key={name}
                 scope="col"
                 className={cn(
-                  settingsListTableHeaderCellClassName,
+                  !embedded && settingsListTableHeaderCellClassName,
                   "whitespace-nowrap text-xs text-muted",
                 )}
               >

@@ -32,6 +32,10 @@ run = Run(request=JobRequest(project_id="synthetic-graph-history", idempotency_k
     workspace=workspace, scope=Scope(workspace_roots=(workspace,))), state=State.COMPLETED)
 store.create(run, AgentTask(run_id=run.id, adapter="synthetic", objective="Read-only review fixture", state=run.state))
 knowledge.link(project, run.id, session)
+if len(sys.argv) > 2:
+    from uuid import UUID
+    extra = next(item for item in history.list_projects() if item["name"] == sys.argv[2])
+    knowledge.link(UUID(str(extra["id"])), run.id)
 knowledge.append(project, "remediation", "Record the alpine patch validation ticket.", run.id)
 ledger_dir = db.parent / "ledger"
 ledger_dir.mkdir(mode=0o700, exist_ok=True)
@@ -59,11 +63,16 @@ const body = "Alpine Ticket AT-104. Keep a dated remediation validation note.";
 const session = "Defensive source review";
 const title = "Persistent intelligence fixture";
 
-export function seedIntelligence(engine, database) {
-  execFileSync(resolve(engine, ".venv/bin/python"), ["-c", fixture, database], {
-    cwd: engine,
-    env: { ...process.env, PYTHONPATH: "src:." },
-  });
+export function seedIntelligence(engine, database, linkedProject) {
+  const linked = linkedProject ? [linkedProject] : [];
+  execFileSync(
+    resolve(engine, ".venv/bin/python"),
+    ["-c", fixture, database, ...linked],
+    {
+      cwd: engine,
+      env: { ...process.env, PYTHONPATH: "src:." },
+    },
+  );
 }
 
 async function openProject(page, name = title) {
