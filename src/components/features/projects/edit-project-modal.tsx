@@ -1,3 +1,4 @@
+import { operatorCopy } from "#/api/review/review-operator-copy";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +18,8 @@ import {
   formControlMultilineFieldClassName,
 } from "#/utils/form-control-classes";
 import { cn } from "#/utils/utils";
+import { reviewApi } from "#/api/review/review-api";
+import { reviewProjectMeta } from "#/api/review/review-projects";
 
 interface EditProjectModalProps {
   project: Project;
@@ -33,18 +36,30 @@ export function EditProjectModal({
   const { t } = useTranslation("openhands");
   const queryClient = useQueryClient();
   const { backend } = useActiveBackend();
+  const review = reviewProjectMeta(project);
+  const [revision] = React.useState(review?.revision);
+  const archived = Boolean(review?.archivedAt);
   const [name, setName] = React.useState(project.name);
   const [goal, setGoal] = React.useState(project.description);
   const [isConfirmingDelete, setIsConfirmingDelete] = React.useState(false);
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: projectsQueryRoot(backend) });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: projectsQueryRoot(backend) }),
+      ...(review
+        ? [queryClient.invalidateQueries({ queryKey: ["argus-review"] })]
+        : []),
+    ]);
 
   const save = useMutation({
-    mutationFn: () =>
-      ProjectsService.updateProject(project.id, {
+    mutationFn: async () => {
+      const values = {
         name: name.trim(),
         description: goal.trim(),
-      }),
+      };
+      if (revision !== undefined)
+        await reviewApi.editProject(project.id, { ...values, revision });
+      else await ProjectsService.updateProject(project.id, values);
+    },
     meta: { disableToast: true },
     onSuccess: () => {
       refresh();
@@ -54,11 +69,16 @@ export function EditProjectModal({
       displayApiErrorToast(error, t(I18nKey.PROJECTS$UPDATE_FAILED)),
   });
   const remove = useMutation({
-    mutationFn: () => ProjectsService.deleteProject(project.id),
+    mutationFn: async () => {
+      if (revision !== undefined)
+        await reviewApi.archiveProject(project.id, !archived, revision);
+      else await ProjectsService.deleteProject(project.id);
+    },
     meta: { disableToast: true },
-    onSuccess: () => {
-      refresh();
-      onDeleted();
+    onSuccess: async () => {
+      await refresh();
+      if (archived) onClose();
+      else onDeleted();
     },
     onError: (error) => {
       setIsConfirmingDelete(false);
@@ -67,13 +87,22 @@ export function EditProjectModal({
   });
 
   const busy = save.isPending || remove.isPending;
-  const canSave = name.trim().length > 0 && !busy;
+  const canSave = !archived && name.trim().length > 0 && !busy;
+  const archiveLabel = archived
+    ? operatorCopy.restoreProject
+    : operatorCopy.archiveProject;
 
   if (isConfirmingDelete) {
     return (
       <ConfirmationModal
-        text={t(I18nKey.PROJECTS$DELETE_CONFIRM, { name: project.name })}
-        confirmText={t(I18nKey.BUTTON$DELETE)}
+        text={
+          review
+            ? archived
+              ? `Restore ${project.name} to active projects?`
+              : `Archive ${project.name}? Saved history and exports will stay available.`
+            : t(I18nKey.PROJECTS$DELETE_CONFIRM, { name: project.name })
+        }
+        confirmText={review ? archiveLabel : t(I18nKey.BUTTON$DELETE)}
         isConfirming={remove.isPending}
         onCancel={() => setIsConfirmingDelete(false)}
         onConfirm={() => remove.mutate()}
@@ -104,13 +133,16 @@ export function EditProjectModal({
               data-testid="edit-project-name"
               className={formControlFieldClassName}
               value={name}
-              maxLength={256}
+              maxLength={review ? 160 : 256}
+              disabled={archived}
               required
               onChange={(event) => setName(event.target.value)}
             />
           </label>
           <label className="flex flex-col gap-1.5 text-sm text-foreground">
-            {t(I18nKey.PROJECTS$GOAL)}
+            {review
+              ? operatorCopy.projectDescription
+              : t(I18nKey.PROJECTS$GOAL)}
             <textarea
               data-testid="edit-project-goal"
               className={cn(
@@ -118,7 +150,8 @@ export function EditProjectModal({
                 "min-h-24 px-3 py-2 text-sm text-contrast",
               )}
               value={goal}
-              maxLength={4096}
+              maxLength={review ? 2000 : 4096}
+              disabled={archived}
               onChange={(event) => setGoal(event.target.value)}
             />
           </label>
@@ -130,7 +163,7 @@ export function EditProjectModal({
               isDisabled={busy}
               onClick={() => setIsConfirmingDelete(true)}
             >
-              {t(I18nKey.PROJECTS$DELETE)}
+              {review ? archiveLabel : t(I18nKey.PROJECTS$DELETE)}
             </BrandButton>
             <span className="flex gap-2">
               <BrandButton type="button" variant="secondary" onClick={onClose}>

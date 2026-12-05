@@ -9,6 +9,11 @@ import { resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { chromium, expect } from "@playwright/test";
+import {
+  checkOperatorHealth,
+  exerciseOperatorWorkspace,
+  seedOperatorWorkspace,
+} from "./operator-workspace.mjs";
 
 const canvas = fileURLToPath(new URL("../../../", import.meta.url));
 const engine = resolve(
@@ -220,6 +225,7 @@ try {
     0,
     seed.stderr || String(seed.error ?? "Fixture setup failed"),
   );
+  seedOperatorWorkspace(engine, database);
   await startService(reviewKeys[0]);
   assert.equal((await fetch(`${base}/server/index.js`)).status, 404);
   for (const [url, wrongKey, expected] of [
@@ -728,6 +734,13 @@ try {
   await expect(
     page.getByText("This page is unavailable in review mode."),
   ).toBeVisible();
+  await checkOperatorHealth(page, {
+    mode: "browser",
+    ledger: true,
+    ollama: model ? "unavailable" : "disabled",
+    output: evidence,
+  });
+  await exerciseOperatorWorkspace(page, { mode: "browser", output: evidence });
   assert.deepEqual(unexpected, []);
   console.log(
     "ARGUS browser smoke passed with Chromium, one SQLite owner, and separate review and Engine listeners.",

@@ -1,3 +1,4 @@
+import { operatorCopy } from "#/api/review/review-operator-copy";
 import React from "react";
 import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -32,6 +33,8 @@ import { BrandButton } from "#/components/features/settings/brand-button";
 import { NewReviewSessionModal } from "#/components/features/review/new-review-session-modal";
 import { useRememberReviewSelection } from "#/components/features/review/review-selection";
 import { ReviewProjectKnowledge } from "#/components/features/review/review-project-knowledge";
+import { reviewProjectMeta } from "#/api/review/review-projects";
+import { ReviewOperatorWorkspace } from "#/components/features/review/review-operator-workspace";
 
 /** /projects/:projectId: the coordinator, the board, the files and the memory. */
 export default function ProjectPage() {
@@ -47,7 +50,10 @@ export default function ProjectPage() {
   const { navigate } = useNavigation();
   const [isEditing, setIsEditing] = React.useState(false);
   const [isCreatingSession, setIsCreatingSession] = React.useState(false);
-  useRememberReviewSelection(ARGUS_REVIEW ? project?.id : undefined);
+  const archived = Boolean(reviewProjectMeta(project)?.archivedAt);
+  useRememberReviewSelection(
+    ARGUS_REVIEW && !archived ? project?.id : undefined,
+  );
 
   const coordinator = board?.coordinator ?? null;
   const conversations = board?.conversations ?? [];
@@ -92,7 +98,7 @@ export default function ProjectPage() {
             >
               {project.name}
             </h1>
-            {!ARGUS_REVIEW && (
+            {(!ARGUS_REVIEW || reviewProjectMeta(project)) && (
               <button
                 type="button"
                 data-testid="project-edit"
@@ -105,6 +111,9 @@ export default function ProjectPage() {
               </button>
             )}
           </div>
+          {archived && (
+            <p className="text-sm text-muted">{operatorCopy.archivedNotice}</p>
+          )}
           {project.description ? (
             <p className="max-w-prose whitespace-pre-wrap text-sm text-muted">
               {project.description}
@@ -173,7 +182,7 @@ export default function ProjectPage() {
                 ? reviewCopy.sessions
                 : t(I18nKey.PROJECTS$CONVERSATIONS)}
             </h2>
-            {ARGUS_REVIEW && (
+            {ARGUS_REVIEW && !archived && (
               <BrandButton
                 type="button"
                 variant="primary"
@@ -200,22 +209,30 @@ export default function ProjectPage() {
         )}
         {!ARGUS_REVIEW && <ProjectMemory projectId={projectId} />}
         {ARGUS_REVIEW && (
+          <ReviewOperatorWorkspace
+            key={`operations-${projectId}`}
+            project={projectId}
+            archived={archived}
+          />
+        )}
+        {ARGUS_REVIEW && (
           <ReviewProjectKnowledge
             key={projectId}
             project={projectId}
+            archived={archived}
             sessions={conversations.map((item) => ({
               id: item.conversation_id,
               title: item.title ?? item.conversation_id,
             }))}
           />
         )}
-        {ARGUS_REVIEW && isCreatingSession && (
+        {ARGUS_REVIEW && !archived && isCreatingSession && (
           <NewReviewSessionModal
             projectId={projectId}
             onClose={() => setIsCreatingSession(false)}
           />
         )}
-        {!ARGUS_REVIEW && isEditing ? (
+        {isEditing ? (
           <EditProjectModal
             project={project}
             onClose={() => setIsEditing(false)}

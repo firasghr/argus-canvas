@@ -1,0 +1,210 @@
+import { operatorCopy } from "#/api/review/review-operator-copy";
+import React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { reviewApi, type ReviewAsset } from "#/api/review/review-api";
+import { BrandButton } from "#/components/features/settings/brand-button";
+import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
+import { ModalBody } from "#/components/shared/modals/modal-body";
+import { formControlFieldClassName } from "#/utils/form-control-classes";
+
+function AssetEditor({
+  project,
+  asset,
+  onClose,
+}: {
+  project: string;
+  asset?: ReviewAsset;
+  onClose: () => void;
+}) {
+  const client = useQueryClient();
+  const [name, setName] = React.useState(asset?.name ?? "");
+  const [reference, setReference] = React.useState(asset?.reference ?? "");
+  const [authorization, setAuthorization] = React.useState(
+    asset?.authorization_reference ?? "",
+  );
+  const [retired, setRetired] = React.useState(Boolean(asset?.retired_at));
+  const title = asset
+    ? operatorCopy.editAuthorizedAsset
+    : operatorCopy.addAsset;
+  const save = useMutation({
+    mutationFn: () =>
+      reviewApi.saveAsset(project, asset?.id, {
+        name,
+        reference,
+        authorization_reference: authorization,
+        revision: asset?.revision ?? 0,
+        retired,
+      }),
+    meta: { disableToast: true },
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({
+          queryKey: ["argus-review", "assets", project],
+        }),
+        client.invalidateQueries({
+          queryKey: ["argus-review", "operations", project],
+        }),
+      ]);
+      onClose();
+    },
+  });
+  const canSave = Boolean(
+    name.trim() && reference.trim() && authorization.trim() && !save.isPending,
+  );
+  return (
+    <ModalBackdrop onClose={onClose} aria-label={title}>
+      <ModalBody width="md" className="items-stretch">
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canSave) save.mutate();
+          }}
+        >
+          <h3 className="text-base font-medium">{title}</h3>
+          <label className="flex flex-col gap-1 text-sm">
+            {operatorCopy.assetName}
+            <input
+              className={formControlFieldClassName}
+              required
+              maxLength={160}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {operatorCopy.assetReference}
+            <input
+              className={formControlFieldClassName}
+              required
+              maxLength={512}
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">
+            {operatorCopy.authorizationReference}
+            <input
+              className={formControlFieldClassName}
+              required
+              maxLength={512}
+              value={authorization}
+              onChange={(event) => setAuthorization(event.target.value)}
+            />
+          </label>
+          {asset && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={retired}
+                onChange={(event) => setRetired(event.target.checked)}
+              />
+              {operatorCopy.retired}
+            </label>
+          )}
+          {save.isError && (
+            <p role="alert" className="text-sm text-danger">
+              {operatorCopy.assetSaveFailed}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <BrandButton type="button" variant="secondary" onClick={onClose}>
+              {operatorCopy.cancel}
+            </BrandButton>
+            <BrandButton type="submit" variant="primary" isDisabled={!canSave}>
+              {operatorCopy.saveAsset}
+            </BrandButton>
+          </div>
+        </form>
+      </ModalBody>
+    </ModalBackdrop>
+  );
+}
+
+export function ReviewAssets({
+  project,
+  archived,
+}: {
+  project: string;
+  archived: boolean;
+}) {
+  const data = useQuery({
+    queryKey: ["argus-review", "assets", project],
+    queryFn: ({ signal }) => reviewApi.assets(project, signal),
+    retry: false,
+    meta: { disableToast: true },
+  });
+  const [editor, setEditor] = React.useState<ReviewAsset | "new">();
+  return (
+    <section
+      className="flex flex-col gap-2 rounded-lg border border-control bg-base-secondary p-4"
+      aria-label={operatorCopy.authorizedAssets}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">{operatorCopy.authorizedAssets}</h3>
+        {!archived && (
+          <BrandButton
+            type="button"
+            variant="secondary"
+            onClick={() => setEditor("new")}
+          >
+            {operatorCopy.addAsset}
+          </BrandButton>
+        )}
+      </div>
+      <p className="text-sm text-muted">{operatorCopy.assetBoundary}</p>
+      {data.isError ? (
+        <p role="alert" className="text-sm text-danger">
+          {operatorCopy.assetsLoadFailed}
+        </p>
+      ) : !data.data ? (
+        <p role="status" className="text-sm text-muted">
+          {operatorCopy.assetsLoading}
+        </p>
+      ) : !data.data.length ? (
+        <p className="text-sm text-muted">{operatorCopy.noAssets}</p>
+      ) : (
+        <ul className="divide-y divide-border text-sm">
+          {data.data.map((asset) => (
+            <li
+              className="flex flex-wrap items-start justify-between gap-2 py-3"
+              key={asset.id}
+            >
+              <dl className="min-w-0">
+                <dt>
+                  <strong>{asset.name}</strong>
+                  {asset.retired_at && operatorCopy.retiredSuffix}
+                </dt>
+                <dd className="break-all">{asset.reference}</dd>
+                <dd className="break-all text-muted">
+                  {operatorCopy.authorizationReferenceLabel}{" "}
+                  {asset.authorization_reference}
+                </dd>
+                <dd className="text-xs text-muted">
+                  {operatorCopy.updated}{" "}
+                  {new Date(asset.updated_at).toLocaleString()}
+                </dd>
+              </dl>
+              {!archived && (
+                <BrandButton
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setEditor(asset)}
+                >
+                  {operatorCopy.editAsset}
+                </BrandButton>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!archived && editor && (
+        <AssetEditor
+          project={project}
+          asset={editor === "new" ? undefined : editor}
+          onClose={() => setEditor(undefined)}
+        />
+      )}
+    </section>
+  );
+}
