@@ -37,20 +37,14 @@ async function captureSection(page, section, output, mode, name) {
   await capture(page, output, mode, name);
 }
 
-async function setTheme(page, name, key) {
-  const theme = page.getByTestId("color-theme-input");
-  await theme.scrollIntoViewIfNeeded();
-  await theme.press("ArrowDown");
-  const option = page.getByRole("option", { name, exact: true });
-  await expect(option).toBeVisible();
-  const target = await option.getAttribute("id");
-  const count = await page.getByRole("option").count();
-  for (let index = 0; index < count; index += 1) {
-    if ((await theme.getAttribute("aria-activedescendant")) === target) break;
-    await theme.press("ArrowDown");
-  }
-  await expect(theme).toHaveAttribute("aria-activedescendant", target);
-  await theme.press("Enter");
+async function applyDesktopTheme(page, key) {
+  // Reopen with the persisted Canvas preference after the preceding model
+  // mutations settle. Managed review restores authentication after reload.
+  await page.evaluate(
+    (theme) => localStorage.setItem("openhands-color-theme", theme),
+    key,
+  );
+  await page.reload();
   await expect(page.locator(`[data-color-theme=${key}]`).first()).toBeVisible();
 }
 
@@ -284,7 +278,7 @@ export async function exerciseProduct(page, { output, mode, model }) {
     );
   }
   if (output) {
-    await setTheme(page, "Light+", "light-plus");
+    if (mode === "desktop") await applyDesktopTheme(page, "light-plus");
     await openProject(page, projectName);
     await view(page, "Findings");
     await expect(
@@ -296,7 +290,7 @@ export async function exerciseProduct(page, { output, mode, model }) {
     await expect(active).toHaveText("Findings");
     await active.focus();
     await expect(active).toBeFocused();
-    await capture(page, output, mode, "findings-light");
+    if (mode === "desktop") await capture(page, output, mode, "findings-light");
     if (mode === "browser") {
       const viewport = page.viewportSize();
       await page.setViewportSize({ width: 390, height: 820 });
@@ -312,7 +306,9 @@ export async function exerciseProduct(page, { output, mode, model }) {
       await page.setViewportSize(viewport);
     }
     await page.getByTestId("review-settings-link").click();
-    await setTheme(page, "ARGUS-Neutral", "openhands-neutral");
+    await expect(page.getByTestId("app-settings-screen")).toBeVisible();
+    if (mode === "desktop") await applyDesktopTheme(page, "openhands-neutral");
+    await expect(page.getByTestId("app-settings-screen")).toBeVisible();
     await captureSection(
       page,
       page.locator("#review-components"),

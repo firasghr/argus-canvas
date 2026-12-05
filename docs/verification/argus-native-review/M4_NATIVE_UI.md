@@ -61,3 +61,46 @@ reference pages are outside the reviewed presentation contracts.
   reference's action controls and live event streams remain unavailable.
 - Models and usage reflect installed Ollama models and measured local counts.
   The review retains the existing accounting and private restore contracts.
+
+## Reproduce the comparison
+
+Build the baseline checkout and this branch using the same Engine checkout and
+the [existing Apple Silicon build instructions](M4_ARTEX.md#reproduce-on-apple-silicon).
+Run this branch's production smoke harness against each package. Set
+`ARGUS_DESKTOP_APP` to the absolute path to the package being captured. Set
+`ARGUS_SCREENSHOTS_DIR` separately for each run. Use an existing loopback
+Ollama instance with `gemma3:1b` installed for the model workflow.
+
+```sh
+cd canvas
+ARGUS_RICH_VISUAL_FIXTURE=1 ARGUS_DESKTOP_TEST_MODEL_PORT=11484 \
+  ARGUS_SCREENSHOTS_DIR=/tmp/argus-ui-desktop \
+  node tests/e2e/argus-review/desktop-smoke.mjs
+
+ARGUS_BROWSER='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  ARGUS_RICH_VISUAL_FIXTURE=1 ARGUS_REVIEW_OLLAMA_MODEL=gemma3:1b \
+  ARGUS_REVIEW_OLLAMA_PORT=11484 ARGUS_SCREENSHOTS_DIR=/tmp/argus-ui-browser \
+  node tests/e2e/argus-review/smoke.mjs
+```
+
+For an isolated visual handoff, add `ARGUS_KEEP_SYNTHETIC_DESKTOP_STATE=1`
+to the desktop command. A successful run prints the private test directory.
+ARGUS can open that directory with `open -n -a /absolute/path/ARGUS.app
+--env ARGUS_DESKTOP_DATA_DIR=/absolute/path/to/test-directory`.
+
+## Verification
+
+| Check | Result |
+| --- | --- |
+| Source reuse | OpenHands shell, project board, chat, composer, settings and dialogs remain the application surfaces. The Strix extracts and license are bundled with production Canvas |
+| Production browser | Chrome passed real Ollama discussion with streaming, usage, stop, restart, project isolation and provider failure. Product navigation, evidence and reports, keyboard focus and the 390-pixel Findings layout were exercised |
+| Original macOS package | Exact original Canvas build passed with the same synthetic fixture and comparison captures |
+| Corrected macOS package | ARM64 build passed strict ad-hoc signature verification. Production Electron smoke passed scoped review, graph controls, reports, budgets, model-disabled startup, retry, restoration, restart and clean shutdown |
+| Appearance and resizing | The macOS app rendered Light+ and OpenHands Neutral. The capture run resized the real window to 850 by 730. The existing theme picker was also exercised through keyboard selection in an isolated native session |
+| Focused Canvas regressions | 56 passed across the Project, Projects, Application Settings, command menu and managed review policy suites. Type checking and changed-file ESLint passed |
+
+[Full-window screenshot pairs and reference links](native-ui/screenshots.md)
+
+The owner review build is also launchable as an isolated copy outside the
+repository. The before-and-after captures are available for approval before
+Phase 06 starts.
