@@ -2,7 +2,7 @@ import React from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Activity, FileText, Fingerprint } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { reviewApi, type RunRecords } from "#/api/review/review-api";
 import { reviewCopy } from "#/api/review/review-copy";
 import { I18nKey } from "#/i18n/declaration";
@@ -230,10 +230,16 @@ function RecordDetail({
   );
 }
 
-function RecordedRuns() {
+function RecordedRuns({
+  linkedRun,
+  onClearLink,
+}: {
+  linkedRun: string | null;
+  onClearLink: () => void;
+}) {
   const { t } = useTranslation("openhands");
   const [offset, setOffset] = React.useState(0);
-  const [runId, setRunId] = React.useState<string>();
+  const [runId, setRunId] = React.useState(linkedRun ?? undefined);
   const { data, isError } = useQuery({
     ...queryOptions,
     queryKey: ["argus-review", "records", offset],
@@ -244,7 +250,10 @@ function RecordedRuns() {
     <RecordDetail
       key={runId}
       runId={runId}
-      onBack={() => setRunId(undefined)}
+      onBack={() => {
+        if (linkedRun) onClearLink();
+        setRunId(undefined);
+      }}
     />
   ) : (
     <>
@@ -304,7 +313,15 @@ function RecordedRuns() {
   );
 }
 
-export function ReviewRecords({ compact = false }: { compact?: boolean }) {
+export function ReviewRecords({
+  compact = false,
+  linkedRuns = [],
+}: {
+  compact?: boolean;
+  linkedRuns?: string[];
+}) {
+  const [params, setParams] = useSearchParams();
+  const linkedRun = params.get("run");
   const Container = compact ? "section" : "main";
   return (
     <Container
@@ -320,7 +337,24 @@ export function ReviewRecords({ compact = false }: { compact?: boolean }) {
             <h2 className="text-base font-medium">
               {reviewCopy.sessionEvidence}
             </h2>
-            <p className="text-sm text-muted">{reviewCopy.noLinkedEvidence}</p>
+            {linkedRuns.length ? (
+              <ul className="flex flex-col gap-2 text-sm">
+                {linkedRuns.map((run) => (
+                  <li key={run}>
+                    <Link
+                      className="break-all underline"
+                      to={`/records?run=${run}`}
+                    >
+                      {run}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted">
+                {reviewCopy.noLinkedEvidence}
+              </p>
+            )}
             <Link to="/records" className="w-fit text-sm underline">
               {reviewCopy.openRecordedRuns}
             </Link>
@@ -328,7 +362,11 @@ export function ReviewRecords({ compact = false }: { compact?: boolean }) {
         ) : (
           <>
             <h1 className="text-xl font-medium">{reviewCopy.records}</h1>
-            <RecordedRuns />
+            <RecordedRuns
+              key={linkedRun}
+              linkedRun={linkedRun}
+              onClearLink={() => setParams({}, { replace: true })}
+            />
           </>
         )}
       </div>

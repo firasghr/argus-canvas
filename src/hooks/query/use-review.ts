@@ -30,6 +30,12 @@ export function useReviewSession(conversationId?: string | null) {
     enabled: Boolean(session),
     retry: false,
     meta: { disableToast: true },
+    refetchInterval: (query) =>
+      query.state.data?.messages.some(
+        (entry) => entry.kind === "turn" && entry.status === "pending",
+      )
+        ? 600
+        : false,
   });
 
   return {

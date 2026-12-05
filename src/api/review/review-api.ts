@@ -15,8 +15,33 @@ export interface ReviewSessionSummary {
 export interface ReviewSession {
   id: string;
   title: string;
-  messages: { source: "user"; message: string }[];
+  discussion_enabled?: boolean;
+  messages: ReviewMessage[];
 }
+
+export type DiscussionStatus =
+  "pending" | "complete" | "failed" | "cancelled" | "interrupted";
+
+export interface DiscussionTurn {
+  kind: "turn";
+  id: string;
+  message: string;
+  run_id: string;
+  model: string;
+  status: DiscussionStatus;
+  answer: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+}
+
+export type ReviewMessage =
+  DiscussionTurn | { kind?: "note"; id?: string; message: string };
+
+type DiscussionEvent =
+  | { type: "started"; id: string; model: string }
+  | { type: "delta"; text: string }
+  | { type: "done"; input_tokens: number | null; output_tokens: number | null }
+  | { type: "error"; code: "discussion_unavailable" | "provider_failed" };
 
 export interface ReviewSelection {
   project_id: string | null;
@@ -92,7 +117,7 @@ export function disconnectReview() {
 
 type RequestOptions = { body?: object; signal?: AbortSignal };
 
-async function request<T>(
+async function responseFor(
   path: string,
   options: RequestOptions = {},
   token = credential,
@@ -113,6 +138,15 @@ async function request<T>(
   });
   if (response.status === 401 && token === credential) disconnectReview();
   if (!response.ok) throw new ReviewApiError(response.status);
+  return response;
+}
+
+async function request<T>(
+  path: string,
+  options?: RequestOptions,
+  token?: string | null,
+) {
+  const response = await responseFor(path, options, token);
   return (await response.json()) as T;
 }
 
@@ -127,6 +161,50 @@ const projectPath = (projectId: string) =>
 const sessionPath = (projectId: string, sessionId: string) =>
   `${projectPath(projectId)}/sessions/${encodeURIComponent(sessionId)}`;
 
+async function discuss(
+  projectId: string,
+  sessionId: string,
+  runId: string,
+  question: string,
+  onEvent: (event: DiscussionEvent) => void,
+  signal: AbortSignal,
+) {
+  const response = await responseFor(
+    `${sessionPath(projectId, sessionId)}/discussion`,
+    {
+      body: { run_id: runId, question },
+      signal,
+    },
+  );
+  if (
+    !response.body ||
+    !response.headers.get("Content-Type")?.startsWith("application/x-ndjson")
+  )
+    throw new Error("Expected a discussion stream");
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done)
+        throw new Error("Discussion ended without a terminal event");
+      const lines = (buffer + chunk.value).split("\n");
+      buffer = lines.pop() ?? "";
+      if (buffer.length > 64_000)
+        throw new Error("Discussion event exceeded limit");
+      for (const line of lines) {
+        if (!line) continue;
+        const event = JSON.parse(line) as DiscussionEvent;
+        onEvent(event);
+        if (event.type === "done" || event.type === "error") return;
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}
+
 export const reviewApi = {
   projects: () => request<ReviewProject[]>("/projects"),
   project: (projectId: string) =>
@@ -140,7 +218,11 @@ export const reviewApi = {
       body: { name },
     }),
   session: (projectId: string, sessionId: string, signal?: AbortSignal) =>
-    request<ReviewSession>(sessionPath(projectId, sessionId), { signal }),
+    request<ReviewSession>(
+      `${sessionPath(projectId, sessionId)}?timeline=true`,
+      { signal },
+    ),
+  discuss,
   appendNote: (projectId: string, sessionId: string, message: string) =>
     request(`${sessionPath(projectId, sessionId)}/notes`, {
       body: { message },

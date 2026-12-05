@@ -40,19 +40,43 @@ memory. A reload or new tab requires it again. Opening `/` after signing in
 restores the last selection from SQLite. Application Settings includes **Clear
 last selection** and **Disconnect**.
 
+## Enable evidence discussion
+
+In a separate terminal, start a local-only Ollama daemon.
+
+```sh
+OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11484 ollama serve
+```
+
+Run these commands before starting the combined Engine command above.
+
+```sh
+OLLAMA_HOST=127.0.0.1:11484 ollama pull gemma3:1b
+export ARGUS_REVIEW_OLLAMA_MODEL=gemma3:1b
+export ARGUS_REVIEW_OLLAMA_PORT=11484
+```
+
+Open a review session. Choose **Discuss evidence**, explicitly select a saved
+run with evidence, then ask about the receipt or a defensive remediation. The
+existing conversation composer streams the reply and offers **Stop**. Completed
+replies and provider-reported token counts are saved with the question. Failed,
+stopped, and interrupted questions are preserved with their status. Use
+**Resume discussion** for the most recent discussed run or **Write a note** for
+an operator note. Review notes are excluded from model context.
+
 ## Compatibility
 
 | OpenHands surface | ARGUS support | Adapter or limit |
 | --- | --- | --- |
 | Application shell, desktop and mobile sidebar, theme, keyboard command menu | Retained | Original shell and controls with ARGUS branding and project/session title search |
 | Projects list, modal, project board and scoped sidebar | Adapted | Existing review projects and name-only creation through SQLite. Review sessions appear in the board and sidebar |
-| Conversation route, messages and composer | Adapted | Review-session IDs, saved chronological operator notes, plain-text note saving, original message bubbles and composer field, resize grip and send affordance |
+| Conversation route, messages and composer | Adapted | Saved notes and model discussions use the original message bubbles and composer, with a stop control for streaming replies |
 | Workspace drawer and mobile panel route | Adapted | Session evidence status and a link to the independent recorded-run library |
 | Recorded-run library | Adapted | Read-only metadata for stored evidence and activity, plus derived report counts |
 | Application settings | Adapted | Browser theme and language preferences, disconnect, clear saved selection. Shared Canvas strings use existing translations. Added review copy is English |
 | Project editing, removal, coordination, memory and attachments | Unavailable | The reviewed service supports project and session creation, listing, detail, and note append |
 | Live conversations, agent commands, runtime tools, Cloud and backend selection, automations and extensions | Unavailable | The review build serves a restricted route set and talks only to the same-origin review API |
-| Desktop packaging, imported snapshot history, report export, and review-project-to-run links | Unavailable | The verified delivery is the loopback web app. Engine run project labels and review project UUIDs have separate identities |
+| Desktop packaging, imported snapshot history, report export, hosted models, and automatic project-to-run links | Unavailable | The verified delivery is the loopback web app and local Ollama. A run is linked to a review session by an explicit discussion question |
 
 ## Data and lifecycle
 
@@ -74,7 +98,7 @@ categories, and report counts. The evidence response contains `kind`, `source`,
 `sha256`, `synthetic`, and `collected_at`. Synthetic evidence is visibly labeled.
 Finding validation labels reflect the stored record. Session drawers never list
 the global run catalog or infer associations from project names. Sessions show
-an empty evidence state until explicit session-to-run associations exist.
+only runs explicitly selected for a saved discussion question.
 
 Live agent messaging, approvals, terminals, automation, VCS, tool execution and
 provider credentials have no review API endpoints. Review mode uses the local
@@ -102,6 +126,11 @@ ARGUS_BROWSER='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
 On other platforms, set `ARGUS_BROWSER` to a Chromium executable or omit it to
 use Playwright's installed Chromium. The smoke test uses the sibling `engine`
 checkout by default. Set `ARGUS_ENGINE_DIR` to use a different checkout.
+
+Set `ARGUS_REVIEW_OLLAMA_MODEL=gemma3:1b` and `ARGUS_REVIEW_OLLAMA_PORT=11484`
+on the smoke command to include real model streaming, stop, restart, project
+isolation, and provider failure. The test uses only its synthetic receipt and
+defensive questions. Optional screenshot capture masks generated answer text.
 
 See [verification evidence](verification/argus-native-review/README.md) for
 the screenshot comparisons and observed test results.

@@ -19,6 +19,7 @@ const dist = resolve(canvas, "dist-argus");
 const state = await mkdtemp(resolve(tmpdir(), "argus-review-e2e-"));
 const database = resolve(state, "argus.sqlite3");
 const evidence = process.env.ARGUS_SCREENSHOTS_DIR;
+const model = process.env.ARGUS_REVIEW_OLLAMA_MODEL;
 const env = { ...process.env, PYTHONPATH: "src:." };
 delete env.ARGUS_API_TOKEN;
 delete env.ARGUS_REVIEW_TOKEN;
@@ -75,7 +76,10 @@ let child;
 let browser;
 let serviceLog = "";
 
-async function startService(key) {
+async function startService(
+  key,
+  modelPort = env.ARGUS_REVIEW_OLLAMA_PORT ?? "11434",
+) {
   child = spawn(
     python,
     [
@@ -95,7 +99,12 @@ async function startService(key) {
     ],
     {
       cwd: engine,
-      env: { ...env, ARGUS_REVIEW_TOKEN: key, ARGUS_API_TOKEN: controlKey },
+      env: {
+        ...env,
+        ARGUS_REVIEW_TOKEN: key,
+        ARGUS_API_TOKEN: controlKey,
+        ARGUS_REVIEW_OLLAMA_PORT: modelPort,
+      },
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
@@ -132,17 +141,26 @@ async function stopService() {
   await exited;
 }
 
-async function saveScreenshot(page, name) {
+async function saveScreenshot(page, name, mask = []) {
   if (evidence)
     await page.screenshot({
       path: resolve(evidence, `argus-${name}.png`),
       animations: "disabled",
+      mask,
+      maskColor: "#b9b4aa",
     });
 }
 
 async function signIn(page, key) {
   await page.getByLabel("Review credential").fill(key);
   await page.getByRole("button", { name: "Connect to ARGUS" }).click();
+}
+
+async function ask(page, question) {
+  await page.getByTestId("chat-input").fill(question);
+  await page
+    .getByRole("button", { name: "Ask about selected evidence" })
+    .click();
 }
 
 async function createProject(page, name) {
@@ -391,6 +409,73 @@ try {
   await page.getByTestId("sidebar-mobile-drawer-close").click();
   await page.setViewportSize({ width: 1440, height: 1000 });
 
+  const discussionTurns = page.getByTestId("review-discussion-turn");
+  if (model) {
+    await page
+      .getByRole("button", { name: "Discuss evidence", exact: true })
+      .click();
+    const picker = page.getByRole("combobox", {
+      name: "Choose a recorded run",
+    });
+    const runOption = picker.getByRole("option", {
+      name: /synthetic-fixture-run/,
+    });
+    await expect(runOption).toHaveCount(1);
+    const runId = await runOption.getAttribute("value");
+    await picker.selectOption(runId);
+    await ask(
+      page,
+      "What does this synthetic receipt establish, and what would confirm a defensive fix?",
+    );
+    await page
+      .locator(
+        '[data-discussion-status="pending"] [data-testid="agent-message"]',
+      )
+      .waitFor({ timeout: 100_000 });
+    await expect(
+      discussionTurns.first().getByTestId("agent-message"),
+    ).toHaveText(/.{24,}/s, { timeout: 100_000 });
+    await expect(discussionTurns.first()).toContainText(
+      /\d+ input tokens · \d+ output tokens/,
+      { timeout: 100_000 },
+    );
+    await expect(discussionTurns.first()).toContainText(
+      `Model response · ${model}`,
+    );
+    await expect(
+      discussionTurns.first().getByTestId("agent-message"),
+    ).toContainText(/synthetic|digest|evidence|fix/i);
+    await saveScreenshot(page, "discussion", [
+      page.getByTestId("agent-message"),
+    ]);
+
+    await ask(
+      page,
+      "Describe the limits of this receipt and give a thorough defensive verification checklist.",
+    );
+    await expect(
+      discussionTurns.last().getByText("Generating a response…"),
+    ).toBeVisible();
+    await page.getByTestId("stop-button").click();
+    await expect(discussionTurns.last()).toContainText(
+      "Response stopped. The question was saved.",
+    );
+    await expect(
+      discussionTurns.last().getByTestId("agent-message"),
+    ).toHaveCount(0);
+    assert.equal(
+      (
+        await fetch(
+          `${base}/review-api/projects/${second}/sessions/${session}?timeline=true`,
+          {
+            headers: { Authorization: `Bearer ${reviewKeys[0]}` },
+          },
+        )
+      ).status,
+      404,
+    );
+  }
+
   const saved = await fetch(`${base}/review-api/selection`, {
     headers: { Authorization: `Bearer ${reviewKeys[0]}` },
   });
@@ -414,7 +499,54 @@ try {
   await page.goto(base);
   await signIn(page, reviewKeys[1]);
   await expect(page).toHaveURL(deepLink);
-  await expect(page.getByTestId("user-message")).toHaveText(note);
+  await expect(page.getByTestId("user-message").first()).toHaveText(note);
+  if (model) {
+    await expect(
+      discussionTurns.first().getByTestId("agent-message"),
+    ).toBeVisible();
+    await expect(discussionTurns.last()).toContainText(
+      "Response stopped. The question was saved.",
+    );
+    await page.getByRole("button", { name: "Resume discussion" }).click();
+    await ask(
+      page,
+      "What should a defender document after confirming the fix for this synthetic example?",
+    );
+    await expect(discussionTurns.last()).toContainText(
+      /\d+ input tokens · \d+ output tokens/,
+      { timeout: 100_000 },
+    );
+
+    await stopService();
+    // Hold a spare loopback port without serving HTTP so the configured provider is offline.
+    const offline = createServer((connection) => connection.destroy());
+    offline.listen(0, "127.0.0.1");
+    await once(offline, "listening");
+    try {
+      await startService(reviewKeys[1], String(offline.address().port));
+      await page.goto(deepLink);
+      await signIn(page, reviewKeys[1]);
+      await page.getByRole("button", { name: "Resume discussion" }).click();
+      await ask(
+        page,
+        "Which defensive validation record should be stored with this synthetic receipt?",
+      );
+      await expect(discussionTurns.last()).toContainText(
+        "The local model could not finish this response. The question was saved.",
+      );
+      await expect(
+        discussionTurns.last().getByTestId("agent-message"),
+      ).toHaveCount(0);
+      await expect(
+        discussionTurns.first().getByTestId("agent-message"),
+      ).toBeVisible();
+    } finally {
+      offline.close();
+    }
+    console.log(
+      "Real Ollama discussion passed: streaming, usage, stop, restart, isolation, and provider failure.",
+    );
+  }
 
   await page.getByTestId("review-settings-link").click();
   await expect(page.getByTestId("app-settings-screen")).toBeVisible();

@@ -1,5 +1,27 @@
 # ARGUS Native Review Verification
 
+## Local evidence discussion
+
+The production smoke ran on Apple Silicon macOS with Chrome, one Engine owner,
+and `gemma3:1b` on a cloud-disabled Ollama daemon. In the existing Canvas
+composer, the test selected a synthetic receipt, observed streamed text before
+the terminal event, and verified provider-reported token counts. It stopped a
+second response and restored the captured question and first answer after
+restarting Engine. It then resumed the discussion with a real follow-up. A
+cross-project transcript request returned 404. Restarting Engine with an
+unavailable provider yielded a visible failure and kept the previous answers.
+
+[Canvas discussion and provider counts](discussion-usage.png). Generated text is
+masked in the screenshot to keep transcripts out of the repository.
+
+Production Canvas build, TypeScript, translation coverage, and 66 focused
+tests passed. Changed-file ESLint reported two inherited color warnings and no
+errors. Engine Ruff and mypy passed. Full `make check` reached pytest and
+reported 963 passed, 46 skipped and the same five macOS failures observed on
+Engine PR #61. The focused discussion tests cover credential and project
+boundaries, filtered model context, storage/restart, cancellation, malformed
+provider streams, and unknown usage.
+
 ## Unified lifecycle
 
 The production smoke test ran in Chrome on Apple Silicon macOS against one
