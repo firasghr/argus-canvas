@@ -5,13 +5,29 @@ import type {
 } from "#/api/projects-service/projects-service.api";
 import { type ReviewProject, type ReviewSessionSummary } from "./review-api";
 
-export function asProject(project: ReviewProject): Project {
+type ReviewProjectMeta = { revision: number; archivedAt: string | null };
+
+export function reviewProjectMeta(
+  project?: Project,
+): ReviewProjectMeta | undefined {
+  if (project && "review" in project)
+    return (project as Project & { review: ReviewProjectMeta }).review;
+  return undefined;
+}
+
+export function asProject(
+  project: ReviewProject,
+): Project & { review: ReviewProjectMeta } {
   return {
     ...project,
-    description: "",
+    description: project.description ?? "",
     coordinator_conversation_id: null,
     worker_agent_profile_id: null,
-    updated_at: project.created_at,
+    updated_at: project.updated_at ?? project.created_at,
+    review: {
+      revision: project.revision ?? 0,
+      archivedAt: project.archived_at ?? null,
+    },
   };
 }
 

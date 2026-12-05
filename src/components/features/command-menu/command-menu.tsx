@@ -176,16 +176,18 @@ export function CommandMenu() {
           to: projectPath(id),
         }),
       );
-      reviewSessions?.forEach((session) =>
-        reviewCommands.push({
-          id: `review-session-${session.id}`,
-          group: "navigation",
-          title: session.title,
-          description: projectsById.get(session.project_id),
-          icon: <MessageSquare size={18} />,
-          to: reviewConversationPath(session.id),
-        }),
-      );
+      reviewSessions
+        ?.filter((session) => !session.archived_at)
+        .forEach((session) =>
+          reviewCommands.push({
+            id: `review-session-${session.id}`,
+            group: "navigation",
+            title: session.title,
+            description: projectsById.get(session.project_id),
+            icon: <MessageSquare size={18} />,
+            to: reviewConversationPath(session.id),
+          }),
+        );
     }
     return [
       ...commands

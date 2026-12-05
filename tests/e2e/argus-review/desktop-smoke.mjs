@@ -13,6 +13,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { _electron as electron, expect } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+import {
+  checkOperatorHealth,
+  exerciseOperatorWorkspace,
+  openArchivedFixture,
+  seedOperatorWorkspace,
+} from "./operator-workspace.mjs";
 
 const bundle = resolve(
   process.env.ARGUS_DESKTOP_APP ?? "dist-argus-desktop/mac-arm64/ARGUS.app",
@@ -135,6 +142,13 @@ async function capture(page, name) {
 }
 
 try {
+  seedOperatorWorkspace(
+    resolve(
+      process.env.ARGUS_ENGINE_DIR ??
+        fileURLToPath(new URL("../../../../engine/", import.meta.url)),
+    ),
+    join(state, "argus.sqlite3"),
+  );
   let page = await launch();
   await verifyPrivateConnection(page);
   await page.getByTestId("sidebar-projects-link").click();
@@ -223,6 +237,35 @@ try {
     );
     await capture(page, "model-available");
   }
+  await checkOperatorHealth(page, {
+    mode: "desktop",
+    ledger: false,
+    ollama: modelPort ? "available" : "disabled",
+    output: shots,
+  });
+  await exerciseOperatorWorkspace(page, { mode: "desktop", output: shots });
+  owned = reviewPid();
+  await app.close();
+  await processGone(owned);
+  page = await launch();
+  await openArchivedFixture(page);
+  await page
+    .locator("summary")
+    .filter({ hasText: /^Operator workspace$/ })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Authorized assets" }),
+  ).toContainText("Synthetic change ticket 03");
+  await page.getByTestId("project-edit").click();
+  await page.getByRole("button", { name: "Restore project" }).click();
+  await page.getByRole("button", { name: "Restore project" }).click();
+  await page.getByTestId("sidebar-projects-link").click();
+  await page.getByRole("link", { name: "Synthetic workspace archive" }).click();
+  await page
+    .getByTestId("project-page")
+    .getByRole("link", { name: "Recorded operator note", exact: true })
+    .click();
+  await expect(page.getByTestId("chat-input")).toBeVisible();
   owned = reviewPid();
   await app.close();
   await processGone(owned);

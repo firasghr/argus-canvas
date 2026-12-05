@@ -1,3 +1,4 @@
+import { operatorCopy } from "#/api/review/review-operator-copy";
 import React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
@@ -226,120 +227,132 @@ function ReviewChat({
           <DiscussionMessages turn={liveTurn} project={session.project_id} />
         )}
       </div>
-      <div className={CHAT_COMPOSER_CLASS_NAME}>
-        {history.discussion_enabled && (
-          <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
-            {run && (
-              <Link
-                className="underline"
-                to={reviewRecordPath(run.id, session.project_id)}
-              >
-                {run.label}
-              </Link>
-            )}
-            <button
-              type="button"
-              className="underline"
-              disabled={generating}
-              onClick={() => setShowPicker(!showPicker)}
-            >
-              {run ? reviewCopy.chooseDifferentEvidence : reviewCopy.discuss}
-            </button>
-            {run ? (
+      {history.archived_at || session.archived_at ? (
+        <p className="p-4 text-center text-sm text-muted">
+          {operatorCopy.archivedConversation}
+        </p>
+      ) : (
+        <div className={CHAT_COMPOSER_CLASS_NAME}>
+          {history.discussion_enabled && (
+            <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
+              {run && (
+                <Link
+                  className="underline"
+                  to={reviewRecordPath(run.id, session.project_id)}
+                >
+                  {run.label}
+                </Link>
+              )}
               <button
                 type="button"
                 className="underline"
                 disabled={generating}
-                onClick={() => {
-                  setRun(undefined);
-                  setShowPicker(false);
-                  setError(undefined);
-                }}
+                onClick={() => setShowPicker(!showPicker)}
               >
-                {reviewCopy.writeNote}
+                {run ? reviewCopy.chooseDifferentEvidence : reviewCopy.discuss}
               </button>
-            ) : (
-              previousTurn && (
+              {run ? (
                 <button
                   type="button"
                   className="underline"
+                  disabled={generating}
                   onClick={() => {
-                    setRun({
-                      id: previousTurn.run_id,
-                      label: previousTurn.run_id.slice(0, 8),
-                    });
+                    setRun(undefined);
                     setShowPicker(false);
                     setError(undefined);
                   }}
                 >
-                  {reviewCopy.resumeDiscussion}
+                  {reviewCopy.writeNote}
                 </button>
-              )
+              ) : (
+                previousTurn && (
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => {
+                      setRun({
+                        id: previousTurn.run_id,
+                        label: previousTurn.run_id.slice(0, 8),
+                      });
+                      setShowPicker(false);
+                      setError(undefined);
+                    }}
+                  >
+                    {reviewCopy.resumeDiscussion}
+                  </button>
+                )
+              )}
+            </div>
+          )}
+          {showPicker &&
+            knowledge.data &&
+            knowledge.data.records.length > 0 && (
+              <ReviewEvidencePicker
+                options={knowledge.data.records.map((entry) => entry.run)}
+                onSelect={(selected) => {
+                  setRun({ id: selected.id, label: selected.project_id });
+                  setShowPicker(false);
+                  setError(undefined);
+                }}
+              />
             )}
-          </div>
-        )}
-        {showPicker && knowledge.data && knowledge.data.records.length > 0 && (
-          <ReviewEvidencePicker
-            options={knowledge.data.records.map((entry) => entry.run)}
-            onSelect={(selected) => {
-              setRun({ id: selected.id, label: selected.project_id });
-              setShowPicker(false);
+          {showPicker && knowledge.data?.records.length === 0 && (
+            <p className="mb-2 text-sm text-muted">
+              {reviewCopy.noProjectEvidence}{" "}
+              <Link className="underline" to={projectPath(session.project_id)}>
+                {reviewCopy.knowledge}
+              </Link>
+            </p>
+          )}
+          {showPicker && knowledge.isError && (
+            <p role="alert" className="text-sm text-danger">
+              {reviewCopy.knowledgeLoadFailed}
+            </p>
+          )}
+          {error ? (
+            <p className="text-sm text-danger" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <ReviewComposer
+            placeholder={
+              run ? reviewCopy.questionPlaceholder : reviewCopy.notePlaceholder
+            }
+            submitLabel={run ? reviewCopy.ask : reviewCopy.noteSave}
+            onStop={run ? () => abort.current?.abort() : undefined}
+            onSubmit={async (message) => {
               setError(undefined);
+              if (run) {
+                await discuss(run.id, message);
+                return;
+              }
+              if (
+                Array.from(message).length > 8000 ||
+                new TextEncoder().encode(message).length > 16000 ||
+                message.includes("\0")
+              ) {
+                setError(reviewCopy.noteInvalid);
+                throw new RangeError(reviewCopy.noteInvalid);
+              }
+              await reviewApi.appendNote(
+                session.project_id,
+                session.id,
+                message,
+              );
+              await refreshHistory();
+            }}
+            onFailure={(failure) => {
+              if (!(
+                failure instanceof RangeError ||
+                (failure instanceof Error && failure.name === "AbortError")
+              ))
+                setError(
+                  run ? reviewCopy.discussionRejected : reviewCopy.noteFailed,
+                );
             }}
           />
-        )}
-        {showPicker && knowledge.data?.records.length === 0 && (
-          <p className="mb-2 text-sm text-muted">
-            {reviewCopy.noProjectEvidence}{" "}
-            <Link className="underline" to={projectPath(session.project_id)}>
-              {reviewCopy.knowledge}
-            </Link>
-          </p>
-        )}
-        {showPicker && knowledge.isError && (
-          <p role="alert" className="text-sm text-danger">
-            {reviewCopy.knowledgeLoadFailed}
-          </p>
-        )}
-        {error ? (
-          <p className="text-sm text-danger" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <ReviewComposer
-          placeholder={
-            run ? reviewCopy.questionPlaceholder : reviewCopy.notePlaceholder
-          }
-          submitLabel={run ? reviewCopy.ask : reviewCopy.noteSave}
-          onStop={run ? () => abort.current?.abort() : undefined}
-          onSubmit={async (message) => {
-            setError(undefined);
-            if (run) {
-              await discuss(run.id, message);
-              return;
-            }
-            if (
-              Array.from(message).length > 8000 ||
-              new TextEncoder().encode(message).length > 16000 ||
-              message.includes("\0")
-            ) {
-              setError(reviewCopy.noteInvalid);
-              throw new RangeError(reviewCopy.noteInvalid);
-            }
-            await reviewApi.appendNote(session.project_id, session.id, message);
-            await refreshHistory();
-          }}
-          onFailure={(failure) => {
-            if (!(
-              failure instanceof RangeError ||
-              (failure instanceof Error && failure.name === "AbortError")
-            ))
-              setError(
-                run ? reviewCopy.discussionRejected : reviewCopy.noteFailed,
-              );
-          }}
-        />
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -351,7 +364,11 @@ export function ReviewConversation() {
   const { session, history, isLoading, isError, isNotFound } =
     useReviewSession(conversationId);
   const loaded = history.data ? session : undefined;
-  useRememberReviewSelection(loaded?.project_id, loaded?.id);
+  const archived = history.data?.archived_at || loaded?.archived_at;
+  useRememberReviewSelection(
+    archived ? undefined : loaded?.project_id,
+    loaded?.id,
+  );
 
   const panel = (
     <ReviewRecords

@@ -33,6 +33,7 @@ an installer, and Intel builds are outside this package.
 Rebuilds stage and verify the replacement bundle before changing the launch
 path. Keep enough free space to hold the previous and staged bundles together.
 [Phase 02 candidate verification](verification/argus-native-review/M4_PHASE_02.md)
+and [Phase 03 operator workspace verification](verification/argus-native-review/M4_PHASE_03.md).
 
 The desktop data directory is `~/Library/Application Support/ARGUS`. It must be
 owned by the current user with mode `0700`; the SQLite database is
@@ -155,18 +156,35 @@ Uncounted and partial turns appear separately from the provider-reported totals.
 The project workspace supports one local authenticated operator. Associations
 are explicit, and drafts and notes are retained in the authoritative SQLite file.
 
+## Use the operator workspace
+
+Open **Settings → Application → System status** for the current local checks.
+The view shows the service mode and time of the last check. **Refresh status**
+rechecks availability. A current database, gateway, ledger, or model inventory
+probe describes that interface. Native acceptance has its own evidence gates.
+
+Open a project and expand **Operator workspace**. **Authorized assets** accepts
+an asset name, an inert asset reference, and an operator-entered authorization
+reference. **Operational history** shows project events and recorded activity
+from the explicitly linked runs. Choose **Inspect a linked run** to see task
+states, mission relationships, diagnostics, and read-only authorization history.
+The original project edit dialog supports rename, description, archive and
+restore. The **Archived projects** filter keeps saved conversations and exports
+reachable. Archived workspaces are read-only until restored.
+
 ## Compatibility
 
 | OpenHands surface | ARGUS support | Adapter or limit |
 | --- | --- | --- |
 | Application shell, desktop and mobile sidebar, theme, keyboard command menu | Retained | Original shell and controls with ARGUS branding and project/session title search |
-| Projects list, modal, project board and scoped sidebar | Adapted | Existing review projects and name-only creation through SQLite. Review sessions appear in the board and sidebar |
+| Projects list, modal, project board and scoped sidebar | Adapted | Review projects, project editing and archival through SQLite. Review sessions appear in the board and sidebar |
 | Project knowledge | Adapted | Objectives, explicit evidence associations, operator journal, report drafts, and a project history export inside the existing project page |
+| Operator workspace | Adapted | Operator-recorded asset metadata and read-only history, diagnostics, task relationships and approval records for explicitly linked runs |
 | Conversation route, messages and composer | Adapted | Saved notes and model discussions use the original message bubbles and composer, with a stop control for streaming replies |
 | Workspace drawer and mobile panel route | Adapted | Session evidence status and a link to the independent recorded-run library |
 | Recorded-run library | Adapted | Read-only metadata for stored evidence and activity, plus derived report counts |
-| Application settings | Adapted | Browser theme and language, saved selection, disconnect, local model status and provider-reported tokens |
-| Project editing, removal, coordination, memory and attachments | Unavailable | The reviewed service supports project and session creation, listing, detail, and note append |
+| Application settings | Adapted | System health, service mode, browser theme and language, saved selection, disconnect, model status and provider-reported tokens |
+| Permanent project removal, coordination, memory and attachments | Unavailable | Archived projects retain the saved review data |
 | Live conversations, agent commands, runtime tools, Cloud and backend selection, automations and extensions | Unavailable | The review build serves a restricted route set and talks only to the same-origin review API |
 | Apple Silicon desktop app | Adapted | Bundled review-only profile, automatic local review authentication, and native window and loading states |
 | Imported snapshot history, hosted models, and automatic project-to-run links | Unavailable | Project exports and explicit record links remain available |

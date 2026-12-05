@@ -33,10 +33,12 @@ function DocumentEditor({
   project,
   kind,
   document,
+  archived,
 }: {
   project: string;
   kind: KnowledgeDocumentKind;
   document?: KnowledgeDocument;
+  archived: boolean;
 }) {
   const client = useQueryClient();
   const [edit, setEdit] = React.useState<{ body: string; revision: number }>();
@@ -56,7 +58,7 @@ function DocumentEditor({
       className={sectionClass}
       onSubmit={(event) => {
         event.preventDefault();
-        if (edit) save.mutate(edit);
+        if (edit && !archived) save.mutate(edit);
       }}
     >
       <label className="flex flex-col gap-2 text-sm font-medium">
@@ -66,6 +68,7 @@ function DocumentEditor({
           rows={kind === "objective" ? 3 : 6}
           maxLength={8000}
           disabled={save.isPending}
+          readOnly={archived}
           value={edit?.body ?? document?.body ?? ""}
           onChange={(event) => {
             setEdit({
@@ -82,37 +85,39 @@ function DocumentEditor({
           {new Date(document.updated_at).toLocaleString()}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        <BrandButton
-          type="submit"
-          variant="secondary"
-          isDisabled={!edit || save.isPending}
-        >
-          {kind === "objective"
-            ? reviewCopy.saveObjective
-            : reviewCopy.saveReport}
-        </BrandButton>
-        {save.isSuccess && (
-          <span className="text-xs text-muted" role="status">
-            {reviewCopy.draftSaved}
-          </span>
-        )}
-        {save.isError && (
+      {!archived && (
+        <div className="flex flex-wrap items-center gap-3">
           <BrandButton
-            type="button"
+            type="submit"
             variant="secondary"
-            onClick={async () => {
-              await client.invalidateQueries({
-                queryKey: reviewKnowledgeKey(project),
-              });
-              setEdit(undefined);
-              save.reset();
-            }}
+            isDisabled={!edit || save.isPending}
           >
-            {reviewCopy.reopenDraft}
+            {kind === "objective"
+              ? reviewCopy.saveObjective
+              : reviewCopy.saveReport}
           </BrandButton>
-        )}
-      </div>
+          {save.isSuccess && (
+            <span className="text-xs text-muted" role="status">
+              {reviewCopy.draftSaved}
+            </span>
+          )}
+          {save.isError && (
+            <BrandButton
+              type="button"
+              variant="secondary"
+              onClick={async () => {
+                await client.invalidateQueries({
+                  queryKey: reviewKnowledgeKey(project),
+                });
+                setEdit(undefined);
+                save.reset();
+              }}
+            >
+              {reviewCopy.reopenDraft}
+            </BrandButton>
+          )}
+        </div>
+      )}
       {save.isError && (
         <p className="text-sm text-danger" role="alert">
           {reviewCopy.draftConflict}
@@ -126,10 +131,12 @@ function EvidenceReferences({
   project,
   records,
   sessions,
+  archived,
 }: {
   project: string;
   records: ReviewKnowledge["records"];
   sessions: { id: string; title: string }[];
+  archived: boolean;
 }) {
   const client = useQueryClient();
   const [picker, setPicker] = React.useState(false);
@@ -185,26 +192,28 @@ function EvidenceReferences({
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <BrandButton
-          type="button"
-          variant="secondary"
-          isDisabled={link.isPending}
-          onClick={() => {
-            setPicker(!picker);
-            setRun(undefined);
-            link.reset();
-          }}
-        >
-          {reviewCopy.linkFromLibrary}
-        </BrandButton>
-        {link.isError && (
-          <span role="alert" className="text-sm text-danger">
-            {reviewCopy.recordLinkFailed}
-          </span>
-        )}
-      </div>
-      {picker && (
+      {!archived && (
+        <div className="flex flex-wrap items-center gap-2">
+          <BrandButton
+            type="button"
+            variant="secondary"
+            isDisabled={link.isPending}
+            onClick={() => {
+              setPicker(!picker);
+              setRun(undefined);
+              link.reset();
+            }}
+          >
+            {reviewCopy.linkFromLibrary}
+          </BrandButton>
+          {link.isError && (
+            <span role="alert" className="text-sm text-danger">
+              {reviewCopy.recordLinkFailed}
+            </span>
+          )}
+        </div>
+      )}
+      {!archived && picker && (
         <>
           <ReviewEvidencePicker onSelect={setRun} />
           <label className="flex flex-col gap-2 text-sm">
@@ -248,10 +257,12 @@ function Journal({
   project,
   records,
   entries,
+  archived,
 }: {
   project: string;
   records: ReviewKnowledge["records"];
   entries: ReviewKnowledge["entries"];
+  archived: boolean;
 }) {
   const client = useQueryClient();
   const [kind, setKind] = React.useState<KnowledgeEntryKind>("note");
@@ -270,71 +281,73 @@ function Journal({
   return (
     <section className={sectionClass} aria-label={reviewCopy.projectJournal}>
       <h3 className="text-sm font-medium">{reviewCopy.projectJournal}</h3>
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (body.trim()) add.mutate();
-        }}
-      >
-        <select
-          className={formControlFieldClassName}
-          aria-label={reviewCopy.projectJournal}
-          value={kind}
-          disabled={add.isPending}
-          onChange={(event) =>
-            setKind(
-              event.target.value === "remediation" ? "remediation" : "note",
-            )
-          }
+      {!archived && (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (body.trim()) add.mutate();
+          }}
         >
-          <option value="note">{reviewCopy.projectNote}</option>
-          <option value="remediation">{reviewCopy.remediation}</option>
-        </select>
-        <label className="flex flex-col gap-2 text-sm">
-          {kind === "note"
-            ? reviewCopy.projectNote
-            : reviewCopy.remediationSummary}
-          <textarea
-            className={formControlMultilineFieldClassName}
-            rows={3}
-            maxLength={4000}
-            value={body}
+          <select
+            className={formControlFieldClassName}
+            aria-label={reviewCopy.projectJournal}
+            value={kind}
             disabled={add.isPending}
-            onChange={(event) => setBody(event.target.value)}
-          />
-        </label>
-        {records.length > 0 && (
+            onChange={(event) =>
+              setKind(
+                event.target.value === "remediation" ? "remediation" : "note",
+              )
+            }
+          >
+            <option value="note">{reviewCopy.projectNote}</option>
+            <option value="remediation">{reviewCopy.remediation}</option>
+          </select>
           <label className="flex flex-col gap-2 text-sm">
-            {reviewCopy.journalEvidence}
-            <select
-              className={formControlFieldClassName}
-              value={run}
+            {kind === "note"
+              ? reviewCopy.projectNote
+              : reviewCopy.remediationSummary}
+            <textarea
+              className={formControlMultilineFieldClassName}
+              rows={3}
+              maxLength={4000}
+              value={body}
               disabled={add.isPending}
-              onChange={(event) => setRun(event.target.value)}
-            >
-              <option value="">{reviewCopy.noRelatedEvidence}</option>
-              {records.map(({ run: record }) => (
-                <option key={record.id} value={record.id}>
-                  {record.project_id} · {record.id.slice(0, 8)}
-                </option>
-              ))}
-            </select>
+              onChange={(event) => setBody(event.target.value)}
+            />
           </label>
-        )}
-        <BrandButton
-          type="submit"
-          variant="secondary"
-          isDisabled={!body.trim() || add.isPending}
-        >
-          {reviewCopy.saveEntry}
-        </BrandButton>
-        {add.isError && (
-          <p role="alert" className="text-sm text-danger">
-            {reviewCopy.knowledgeFailed}
-          </p>
-        )}
-      </form>
+          {records.length > 0 && (
+            <label className="flex flex-col gap-2 text-sm">
+              {reviewCopy.journalEvidence}
+              <select
+                className={formControlFieldClassName}
+                value={run}
+                disabled={add.isPending}
+                onChange={(event) => setRun(event.target.value)}
+              >
+                <option value="">{reviewCopy.noRelatedEvidence}</option>
+                {records.map(({ run: record }) => (
+                  <option key={record.id} value={record.id}>
+                    {record.project_id} · {record.id.slice(0, 8)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <BrandButton
+            type="submit"
+            variant="secondary"
+            isDisabled={!body.trim() || add.isPending}
+          >
+            {reviewCopy.saveEntry}
+          </BrandButton>
+          {add.isError && (
+            <p role="alert" className="text-sm text-danger">
+              {reviewCopy.knowledgeFailed}
+            </p>
+          )}
+        </form>
+      )}
       {entries.length > 0 && (
         <ol className="divide-y divide-border text-sm">
           {entries.map((item) => (
@@ -367,9 +380,11 @@ function Journal({
 export function ReviewProjectKnowledge({
   project,
   sessions,
+  archived,
 }: {
   project: string;
   sessions: { id: string; title: string }[];
+  archived: boolean;
 }) {
   const knowledge = useReviewKnowledge(project);
   const download = useMutation({
@@ -406,17 +421,25 @@ export function ReviewProjectKnowledge({
         project={project}
         kind="objective"
         document={documents.objective}
+        archived={archived}
       />
       <EvidenceReferences
         project={project}
         records={records}
         sessions={sessions}
+        archived={archived}
       />
-      <Journal project={project} records={records} entries={entries} />
+      <Journal
+        project={project}
+        records={records}
+        entries={entries}
+        archived={archived}
+      />
       <DocumentEditor
         project={project}
         kind="report"
         document={documents.report}
+        archived={archived}
       />
     </section>
   );

@@ -23,7 +23,9 @@ function ReviewHistoryList() {
         <p className="text-sm text-muted">{t(I18nKey.PROJECTS$LOADING)}</p>
       ) : (
         <ReviewConversationList
-          conversations={data.map(asProjectConversation)}
+          conversations={data
+            .filter((session) => !session.archived_at)
+            .map(asProjectConversation)}
         />
       )}
     </div>

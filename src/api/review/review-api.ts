@@ -4,6 +4,10 @@ export interface ReviewProject {
   id: string;
   name: string;
   created_at: string;
+  description: string;
+  updated_at: string;
+  revision: number;
+  archived_at: string | null;
 }
 
 export interface ReviewSessionSummary {
@@ -12,11 +16,13 @@ export interface ReviewSessionSummary {
   title: string;
   created_at: string;
   updated_at: string;
+  archived_at: string | null;
 }
 
 export interface ReviewSession {
   id: string;
   title: string;
+  archived_at?: string | null;
   discussion_enabled?: boolean;
   linked_run_ids?: string[];
   messages: ReviewMessage[];
@@ -136,6 +142,52 @@ export interface ReviewModelSettings {
     output_tokens: number | null;
     incomplete_counts: number;
   }[];
+}
+
+export interface ReviewSystemStatus {
+  mode: "combined" | "desktop" | "standalone";
+  checked_at: string;
+  components: {
+    component: "engine" | "hermes" | "strix" | "cairn" | "ollama";
+    installed: boolean | null;
+    configured: boolean;
+    available: boolean | null;
+    signal: string;
+    verification: "current_probe" | "historical" | "unverified";
+    version: string | null;
+  }[];
+}
+
+export interface ReviewAsset {
+  id: string;
+  name: string;
+  reference: string;
+  authorization_reference: string;
+  revision: number;
+  updated_at: string;
+  retired_at: string | null;
+}
+
+export interface OperationEvent {
+  source: "engine_audit" | "operator_metadata" | "discussion";
+  kind: string;
+  component: string;
+  at: string;
+  run_id: string | null;
+  asset_id: string | null;
+}
+
+export interface OperationRun {
+  run: RunSummary;
+  source_run_id: string | null;
+  tasks: { id: string; adapter: string; state: string; created_at: string }[];
+  diagnostic: string | null;
+  hermes_phase: string | null;
+  strix_outcome: string | null;
+  cleanup_confirmed: boolean | null;
+  approvals: OperationEvent[];
+  hermes_approval_states: { state: string; expires_at: string }[];
+  strix_grant_window: { issued_at: string; expires_at: string } | null;
 }
 
 export class ReviewApiError extends Error {
@@ -277,11 +329,54 @@ async function discuss(
 }
 
 export const reviewApi = {
-  projects: () => request<ReviewProject[]>("/projects"),
+  projects: (archived = false, signal?: AbortSignal) =>
+    request<ReviewProject[]>(
+      archived ? "/projects?archived=true" : "/projects",
+      { signal },
+    ),
   project: (projectId: string) =>
     request<ReviewProject>(projectPath(projectId)),
   createProject: (name: string) =>
     request<ReviewProject>("/projects", { body: { name } }),
+  editProject: (
+    id: string,
+    body: Pick<ReviewProject, "name" | "description" | "revision">,
+  ) => request<ReviewProject>(projectPath(id), { body }),
+  archiveProject: (id: string, archived: boolean, revision: number) =>
+    request<ReviewProject>(`${projectPath(id)}/archive`, {
+      body: { archived, revision },
+    }),
+  systemStatus: (signal?: AbortSignal) =>
+    request<ReviewSystemStatus>("/system-status", { signal }),
+  assets: (id: string, signal?: AbortSignal) =>
+    request<ReviewAsset[]>(`${projectPath(id)}/assets`, { signal }),
+  saveAsset: (
+    id: string,
+    assetId: string | undefined,
+    body: Pick<
+      ReviewAsset,
+      "name" | "reference" | "authorization_reference" | "revision"
+    > & { retired: boolean },
+  ) =>
+    request<ReviewAsset>(
+      `${projectPath(id)}/assets${assetId ? `/${encodeURIComponent(assetId)}` : ""}`,
+      { body },
+    ),
+  operations: (
+    id: string,
+    offset: number,
+    limit: number,
+    signal?: AbortSignal,
+  ) =>
+    request<OperationEvent[]>(
+      `${projectPath(id)}/operations?offset=${offset}&limit=${limit}`,
+      { signal },
+    ),
+  operationRun: (id: string, runId: string, signal?: AbortSignal) =>
+    request<OperationRun>(
+      `${projectPath(id)}/operations/${encodeURIComponent(runId)}`,
+      { signal },
+    ),
   sessions: (signal?: AbortSignal) =>
     request<ReviewSessionSummary[]>("/sessions", { signal }),
   createSession: (projectId: string, name: string) =>
