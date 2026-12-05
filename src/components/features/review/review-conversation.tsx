@@ -1,8 +1,9 @@
 import React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   reviewApi,
+  type DiscussionTurn,
   type ReviewSession,
   type ReviewSessionSummary,
 } from "#/api/review/review-api";
@@ -33,6 +34,59 @@ import { reviewConversationPath } from "#/utils/review-paths";
 import { ReviewComposer } from "./review-composer";
 import { useRememberReviewSelection } from "./review-selection";
 import { ReviewRecords } from "./review-records";
+import { ReviewEvidencePicker } from "./review-evidence-picker";
+
+const turnStatusLabels = {
+  pending: reviewCopy.discussionPending,
+  cancelled: reviewCopy.discussionCancelled,
+  interrupted: reviewCopy.discussionInterrupted,
+  failed: reviewCopy.discussionFailed,
+};
+
+function DiscussionMessages({ turn }: { turn: DiscussionTurn }) {
+  const { status, input_tokens: input, output_tokens: output } = turn;
+  const usage = [
+    input === null ? null : `${input} input tokens`,
+    output === null ? null : `${output} output tokens`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <div
+      className="flex flex-col"
+      data-testid="review-discussion-turn"
+      data-discussion-status={status}
+    >
+      <ChatMessage type="user" message={turn.message} plainText />
+      <span className="mt-1 self-end text-xs text-muted">
+        {reviewCopy.evidenceQuestion} ·{" "}
+        <Link className="underline" to={`/records?run=${turn.run_id}`}>
+          {turn.run_id.slice(0, 8)}
+        </Link>
+      </span>
+      {turn.answer && (
+        <>
+          <ChatMessage
+            type="agent"
+            message={turn.answer}
+            plainText
+            isStreaming={status === "pending"}
+          />
+          <span className="mt-1 text-xs text-muted">
+            {reviewCopy.modelResponse} · {turn.model}
+            {status === "complete" &&
+              ` · ${usage || reviewCopy.usageUnavailable}`}
+          </span>
+        </>
+      )}
+      {status !== "complete" && (
+        <p className="mt-2 text-sm text-muted" role="status">
+          {turnStatusLabels[status]}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function ReviewChat({
   session,
@@ -45,12 +99,87 @@ function ReviewChat({
   const refresh = useRefreshReviewSessions();
   const scroll = React.useRef<HTMLDivElement>(null);
   const [error, setError] = React.useState<string>();
+  const [showPicker, setShowPicker] = React.useState(false);
+  const [run, setRun] = React.useState<{ id: string; label: string }>();
+  const [liveTurn, setLiveTurn] = React.useState<DiscussionTurn>();
+  const [generating, setGenerating] = React.useState(false);
+  const abort = React.useRef<AbortController | null>(null);
   const queryKey = reviewSessionKey(session.project_id, session.id);
-  const count = history.messages.length;
+  const messages = history.messages.filter(
+    (entry) => entry.id !== liveTurn?.id || !liveTurn,
+  );
+  const count = messages.length + Number(Boolean(liveTurn));
+  const previousTurn = history.messages
+    .filter((entry) => entry.kind === "turn")
+    .at(-1);
+
+  React.useEffect(() => () => abort.current?.abort(), []);
 
   React.useLayoutEffect(() => {
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [count]);
+  }, [count, liveTurn?.answer]);
+
+  const refreshHistory = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey, exact: true }),
+      refresh(),
+    ]);
+
+  const discuss = async (selectedRun: string, question: string) => {
+    if (Array.from(question).length > 2000 || question.includes("\0")) {
+      setError(reviewCopy.questionInvalid);
+      throw new RangeError(reviewCopy.questionInvalid);
+    }
+    const controller = new AbortController();
+    abort.current = controller;
+    setGenerating(true);
+    let started = false;
+    let rejected = false;
+    try {
+      await reviewApi.discuss(
+        session.project_id,
+        session.id,
+        selectedRun,
+        question,
+        (event) => {
+          if (event.type === "started") {
+            started = true;
+            setLiveTurn({
+              kind: "turn",
+              id: event.id,
+              model: event.model,
+              run_id: selectedRun,
+              status: "pending",
+              message: question,
+              answer: null,
+              input_tokens: null,
+              output_tokens: null,
+            });
+          } else if (event.type === "delta") {
+            setLiveTurn(
+              (current) =>
+                current && {
+                  ...current,
+                  answer: (current.answer ?? "") + event.text,
+                },
+            );
+          } else if (event.type === "error" && !started) {
+            rejected = true;
+            setError(reviewCopy.discussionBusy);
+          }
+        },
+        controller.signal,
+      );
+      if (rejected) throw new RangeError(reviewCopy.discussionBusy);
+    } catch (failure) {
+      if (!started) throw failure;
+    } finally {
+      abort.current = null;
+      await refreshHistory();
+      setLiveTurn(undefined);
+      setGenerating(false);
+    }
+  };
 
   return (
     <div className={CHAT_BODY_CLASS_NAME} data-testid="chat-interface">
@@ -63,26 +192,95 @@ function ReviewChat({
           CHAT_SCROLL_BOTTOM_PADDING_CLASS_NAME,
         )}
       >
-        {history.messages.map((note, index) => (
-          <div key={index} className="flex flex-col">
-            <ChatMessage type={note.source} message={note.message} plainText />
-            <span className="mt-1 self-end text-xs text-muted">
-              {reviewCopy.note}
-            </span>
-          </div>
-        ))}
+        {messages.map((entry, index) =>
+          entry.kind === "turn" ? (
+            <DiscussionMessages key={entry.id} turn={entry} />
+          ) : (
+            <div key={`note-${entry.id ?? index}`} className="flex flex-col">
+              <ChatMessage type="user" message={entry.message} plainText />
+              <span className="mt-1 self-end text-xs text-muted">
+                {reviewCopy.note}
+              </span>
+            </div>
+          ),
+        )}
+        {liveTurn && <DiscussionMessages turn={liveTurn} />}
       </div>
       <div className={CHAT_COMPOSER_CLASS_NAME}>
+        {history.discussion_enabled && (
+          <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
+            {run && (
+              <Link className="underline" to={`/records?run=${run.id}`}>
+                {run.label}
+              </Link>
+            )}
+            <button
+              type="button"
+              className="underline"
+              disabled={generating}
+              onClick={() => setShowPicker(!showPicker)}
+            >
+              {run ? reviewCopy.chooseDifferentEvidence : reviewCopy.discuss}
+            </button>
+            {run ? (
+              <button
+                type="button"
+                className="underline"
+                disabled={generating}
+                onClick={() => {
+                  setRun(undefined);
+                  setShowPicker(false);
+                  setError(undefined);
+                }}
+              >
+                {reviewCopy.writeNote}
+              </button>
+            ) : (
+              previousTurn && (
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => {
+                    setRun({
+                      id: previousTurn.run_id,
+                      label: previousTurn.run_id.slice(0, 8),
+                    });
+                    setShowPicker(false);
+                    setError(undefined);
+                  }}
+                >
+                  {reviewCopy.resumeDiscussion}
+                </button>
+              )
+            )}
+          </div>
+        )}
+        {showPicker && (
+          <ReviewEvidencePicker
+            onSelect={(selected) => {
+              setRun({ id: selected.id, label: selected.project_id });
+              setShowPicker(false);
+              setError(undefined);
+            }}
+          />
+        )}
         {error ? (
           <p className="text-sm text-danger" role="alert">
             {error}
           </p>
         ) : null}
         <ReviewComposer
-          placeholder={reviewCopy.notePlaceholder}
-          submitLabel={reviewCopy.noteSave}
+          placeholder={
+            run ? reviewCopy.questionPlaceholder : reviewCopy.notePlaceholder
+          }
+          submitLabel={run ? reviewCopy.ask : reviewCopy.noteSave}
+          onStop={run ? () => abort.current?.abort() : undefined}
           onSubmit={async (message) => {
             setError(undefined);
+            if (run) {
+              await discuss(run.id, message);
+              return;
+            }
             if (
               Array.from(message).length > 8000 ||
               new TextEncoder().encode(message).length > 16000 ||
@@ -92,14 +290,16 @@ function ReviewChat({
               throw new RangeError(reviewCopy.noteInvalid);
             }
             await reviewApi.appendNote(session.project_id, session.id, message);
-            await Promise.all([
-              client.invalidateQueries({ queryKey, exact: true }),
-              refresh(),
-            ]);
+            await refreshHistory();
           }}
           onFailure={(failure) => {
-            if (!(failure instanceof RangeError))
-              setError(reviewCopy.noteFailed);
+            if (!(
+              failure instanceof RangeError ||
+              (failure instanceof Error && failure.name === "AbortError")
+            ))
+              setError(
+                run ? reviewCopy.discussionRejected : reviewCopy.noteFailed,
+              );
           }}
         />
       </div>
@@ -116,7 +316,14 @@ export function ReviewConversation() {
   const loaded = history.data ? session : undefined;
   useRememberReviewSelection(loaded?.project_id, loaded?.id);
 
-  const panel = <ReviewRecords compact />;
+  const linkedRuns = [
+    ...new Set(
+      history.data?.messages.flatMap((entry) =>
+        entry.kind === "turn" ? [entry.run_id] : [],
+      ) ?? [],
+    ),
+  ];
+  const panel = <ReviewRecords compact linkedRuns={linkedRuns} />;
   const header = (
     <div className="flex h-full items-center gap-3 px-3 text-sm font-medium">
       {loaded ? <ProjectBadge tags={{ project: loaded.project_id }} /> : null}

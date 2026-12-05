@@ -12,11 +12,13 @@ export function ReviewComposer({
   submitLabel,
   onSubmit,
   onFailure,
+  onStop,
 }: {
   placeholder: string;
   submitLabel: string;
   onSubmit: (message: string) => Promise<void>;
   onFailure: (error: unknown) => void;
+  onStop?: () => void;
 }) {
   const input = React.useRef<HTMLDivElement>(null);
   const container = React.useRef<HTMLDivElement>(null);
@@ -71,6 +73,7 @@ export function ReviewComposer({
         buttonClassName=""
         placeholder={placeholder}
         textOnlySubmitLabel={submitLabel}
+        onStopTextOnly={pending ? onStop : undefined}
         handleSubmit={() => {
           void submit();
         }}

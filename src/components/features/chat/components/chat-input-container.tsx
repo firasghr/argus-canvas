@@ -11,6 +11,7 @@ import { SlashCommandItem } from "#/hooks/chat/use-slash-command";
 import { ConversationMentionItem } from "#/hooks/chat/use-conversation-mention-picker";
 import { insertTextAtCaret } from "../utils/chat-input.utils";
 import { ChatSendButton } from "../chat-send-button";
+import { ChatStopButton } from "../chat-stop-button";
 
 interface ChatInputContainerProps {
   chatContainerRef: React.RefObject<HTMLDivElement | null>;
@@ -42,6 +43,7 @@ interface ChatInputContainerProps {
   mentionSelectedIndex?: number;
   onMentionSelect?: (item: ConversationMentionItem) => void;
   textOnlySubmitLabel?: string;
+  onStopTextOnly?: () => void;
 }
 
 export function ChatInputContainer({
@@ -74,6 +76,7 @@ export function ChatInputContainer({
   mentionSelectedIndex = 0,
   onMentionSelect,
   textOnlySubmitLabel,
+  onStopTextOnly,
 }: ChatInputContainerProps) {
   const conversationMode = useConversationStore(
     (state) => state.conversationMode,
@@ -127,13 +130,17 @@ export function ChatInputContainer({
 
       {textOnlySubmitLabel ? (
         <div className="flex w-full justify-end">
-          <ChatSendButton
-            ariaLabel={textOnlySubmitLabel}
-            buttonClassName={buttonClassName}
-            handleSubmit={handleSubmit}
-            disabled={disabled || !canSubmit}
-            isPending={isNewConversationPending}
-          />
+          {onStopTextOnly ? (
+            <ChatStopButton handleStop={onStopTextOnly} />
+          ) : (
+            <ChatSendButton
+              ariaLabel={textOnlySubmitLabel}
+              buttonClassName={buttonClassName}
+              handleSubmit={handleSubmit}
+              disabled={disabled || !canSubmit}
+              isPending={isNewConversationPending}
+            />
+          )}
         </div>
       ) : (
         <ChatInputActions

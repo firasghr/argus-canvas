@@ -34,7 +34,7 @@ export const reviewCopy = {
   noteFailed:
     "Could not confirm the note was saved. Reopen the session to check before trying again.",
   reviewOnly:
-    "Review mode supports projects, saved sessions, operator notes, and recorded metadata. Live agents and workspace tools are unavailable.",
+    "Review mode supports projects, saved sessions, operator notes, and recorded metadata. Evidence discussions are available when a local model is configured.",
   unavailable: "This page is unavailable in review mode.",
   records: "Recorded runs",
   recordsHint:
@@ -61,4 +61,24 @@ export const reviewCopy = {
   validatedFindings: "Findings marked validated in storage",
   syntheticEvidence: "Synthetic evidence records",
   reportHint: "Summary derived from stored run metadata and record counts.",
+  discuss: "Discuss evidence",
+  resumeDiscussion: "Resume discussion",
+  ask: "Ask about selected evidence",
+  questionPlaceholder: "Ask about this evidence or a defensive fix…",
+  questionInvalid: "Use up to 2,000 characters per question.",
+  chooseEvidence: "Choose a recorded run",
+  chooseDifferentEvidence: "Choose another run",
+  evidenceQuestion: "Evidence question",
+  writeNote: "Write a note",
+  modelResponse: "Model response",
+  usageUnavailable: "Token counts unavailable",
+  discussionPending: "Generating a response…",
+  discussionCancelled: "Response stopped. The question was saved.",
+  discussionInterrupted: "The service stopped before this response finished.",
+  discussionFailed:
+    "The local model could not finish this response. The question was saved.",
+  discussionRejected:
+    "The question could not start. Check the selected run and try again.",
+  discussionBusy:
+    "Another response is generating or this session has reached its discussion limit.",
 } as const;

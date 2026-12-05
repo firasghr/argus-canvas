@@ -40,7 +40,7 @@ interface ChatMessageProps {
   timestamp?: string;
   /** The message is a reply still being streamed in. */
   isStreaming?: boolean;
-  /** Render recorded operator text without loading Markdown resources. */
+  /** Render untrusted text without loading Markdown resources. */
   plainText?: boolean;
 }
 
@@ -166,15 +166,19 @@ export function ChatMessage({
       ref={pendingMessageContentRef}
       className="min-w-0 text-sm leading-6 whitespace-normal message-word-break"
     >
-      <MarkdownRenderer
-        includeStandard
-        includeHeadings
-        allowHtml
-        components={chatBubbleMarkdownComponents}
-        streaming={isStreaming}
-      >
-        {message}
-      </MarkdownRenderer>
+      {plainText ? (
+        <p className="whitespace-pre-wrap">{message}</p>
+      ) : (
+        <MarkdownRenderer
+          includeStandard
+          includeHeadings
+          allowHtml
+          components={chatBubbleMarkdownComponents}
+          streaming={isStreaming}
+        >
+          {message}
+        </MarkdownRenderer>
+      )}
     </div>
   );
 
