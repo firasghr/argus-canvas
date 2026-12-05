@@ -2,7 +2,13 @@ import { operatorCopy } from "#/api/review/review-operator-copy";
 import React from "react";
 import { useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, MessageSquare, Pencil, Plus } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronRight,
+  MessageSquare,
+  Pencil,
+  Plus,
+} from "lucide-react";
 import { HttpError } from "@openhands/typescript-client";
 import { I18nKey } from "#/i18n/declaration";
 import { NavigationLink } from "#/components/shared/navigation-link";
@@ -37,13 +43,22 @@ import { reviewProjectMeta } from "#/api/review/review-projects";
 import { ReviewOperatorWorkspace } from "#/components/features/review/review-operator-workspace";
 
 import {
-  productView,
   ReviewCatalogView,
   ReviewOperations,
   ReviewOverview,
   ReviewSessionInspector,
-  ReviewViewNavigation,
 } from "#/components/features/review/review-product-workspace";
+import {
+  productView,
+  ReviewViewNavigation,
+  usesReviewWorkspaceLayout,
+} from "#/components/features/review/review-project-navigation";
+import { ReviewWorkspaceLayout } from "#/components/features/review/strix/workspace-layout";
+import {
+  useBreakpoint,
+  SIDEBAR_RAIL_COLLAPSE_MAX_WIDTH,
+} from "#/hooks/use-breakpoint";
+import { useSidebarStore } from "#/stores/sidebar-store";
 import { ReviewCoverage } from "#/components/features/review/review-coverage";
 import { ReviewAssets } from "#/components/features/review/review-assets";
 
@@ -53,6 +68,9 @@ export default function ProjectPage() {
   const { projectId } = useParams();
   const [params] = useSearchParams();
   const view = productView(params.get("view"));
+  const checkpoint = ARGUS_REVIEW && usesReviewWorkspaceLayout(view);
+  const sidebarCollapsed = useSidebarStore((state) => state.collapsed);
+  const mobile = useBreakpoint(SIDEBAR_RAIL_COLLAPSE_MAX_WIDTH);
   const enabled = useProjectsEnabled();
   const { data: project, error } = useProject(projectId);
   const {
@@ -67,6 +85,29 @@ export default function ProjectPage() {
   useRememberReviewSelection(
     ARGUS_REVIEW && !archived ? project?.id : undefined,
   );
+  const editProject = project &&
+    (!ARGUS_REVIEW || reviewProjectMeta(project)) && (
+      <button
+        type="button"
+        data-testid="project-edit"
+        aria-label={t(I18nKey.PROJECTS$EDIT)}
+        title={t(I18nKey.PROJECTS$EDIT)}
+        className="rounded p-1 text-muted hover:text-foreground"
+        onClick={() => setIsEditing(true)}
+      >
+        <Pencil width={14} height={14} aria-hidden />
+      </button>
+    );
+  const createSession = (
+    <BrandButton
+      type="button"
+      variant="primary"
+      startContent={<Plus size={16} />}
+      onClick={() => setIsCreatingSession(true)}
+    >
+      {reviewCopy.newSession}
+    </BrandButton>
+  );
 
   const coordinator = board?.coordinator ?? null;
   const conversations = board?.conversations ?? [];
@@ -79,6 +120,34 @@ export default function ProjectPage() {
   }, [coordinator, conversations]);
   const coordinatorId =
     coordinator?.conversation_id ?? project?.coordinator_conversation_id;
+
+  const sessionBoard = projectId && (
+    <section
+      aria-labelledby="project-board-title"
+      className="flex flex-col gap-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2
+          id="project-board-title"
+          className="text-base font-medium text-foreground"
+        >
+          {ARGUS_REVIEW
+            ? reviewCopy.sessions
+            : t(I18nKey.PROJECTS$CONVERSATIONS)}
+        </h2>
+        {ARGUS_REVIEW && !archived && !checkpoint && createSession}
+      </div>
+      {ARGUS_REVIEW && boardLoading ? (
+        <p className="text-sm text-muted">{t(I18nKey.PROJECTS$LOADING)}</p>
+      ) : ARGUS_REVIEW && boardError ? (
+        <p role="alert" className="text-sm text-danger">
+          {t(I18nKey.PROJECTS$LOAD_FAILED)}
+        </p>
+      ) : (
+        <ProjectBoard projectId={projectId} conversations={conversations} />
+      )}
+    </section>
+  );
 
   let body: React.ReactNode;
   if (!enabled) {
@@ -103,36 +172,37 @@ export default function ProjectPage() {
   } else {
     body = (
       <>
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1
-              data-testid="project-name"
-              className="text-xl font-medium leading-6 text-foreground"
-            >
-              {project.name}
-            </h1>
-            {(!ARGUS_REVIEW || reviewProjectMeta(project)) && (
-              <button
-                type="button"
-                data-testid="project-edit"
-                aria-label={t(I18nKey.PROJECTS$EDIT)}
-                title={t(I18nKey.PROJECTS$EDIT)}
-                className="rounded p-1 text-muted hover:text-foreground"
-                onClick={() => setIsEditing(true)}
+        {!(checkpoint && view === "findings") && (
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1
+                data-testid="project-name"
+                className={cn(
+                  "text-foreground",
+                  checkpoint
+                    ? "text-2xl font-semibold tracking-tight"
+                    : "text-xl font-medium leading-6",
+                )}
               >
-                <Pencil width={14} height={14} aria-hidden />
-              </button>
+                {project.name}
+              </h1>
+              {editProject}
+            </div>
+            {archived && (
+              <p className="text-sm text-muted">
+                {operatorCopy.archivedNotice}
+              </p>
             )}
+            {project.description ? (
+              <p className="max-w-prose whitespace-pre-wrap text-sm text-muted">
+                {project.description}
+              </p>
+            ) : null}
           </div>
-          {archived && (
-            <p className="text-sm text-muted">{operatorCopy.archivedNotice}</p>
-          )}
-          {project.description ? (
-            <p className="max-w-prose whitespace-pre-wrap text-sm text-muted">
-              {project.description}
-            </p>
-          ) : null}
-        </div>
+        )}
+        {checkpoint && view === "findings" && archived && (
+          <p className="text-sm text-muted">{operatorCopy.archivedNotice}</p>
+        )}
 
         {!ARGUS_REVIEW && (
           <section
@@ -184,8 +254,12 @@ export default function ProjectPage() {
 
         {ARGUS_REVIEW && (
           <>
-            <ReviewViewNavigation project={projectId} view={view} />
-            {view === "overview" && <ReviewOverview project={projectId} />}
+            {!checkpoint && (
+              <ReviewViewNavigation project={projectId} view={view} />
+            )}
+            {view === "overview" && (
+              <ReviewOverview project={projectId} sessions={sessionBoard} />
+            )}
             {(view === "findings" || view === "evidence") && (
               <ReviewCatalogView
                 key={`${view}-${params.get("search") ?? ""}`}
@@ -210,47 +284,7 @@ export default function ProjectPage() {
           </>
         )}
 
-        {(!ARGUS_REVIEW || view === "overview" || view === "chat") && (
-          <section
-            aria-labelledby="project-board-title"
-            className="flex flex-col gap-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2
-                id="project-board-title"
-                className="text-base font-medium text-foreground"
-              >
-                {ARGUS_REVIEW
-                  ? reviewCopy.sessions
-                  : t(I18nKey.PROJECTS$CONVERSATIONS)}
-              </h2>
-              {ARGUS_REVIEW && !archived && (
-                <BrandButton
-                  type="button"
-                  variant="primary"
-                  startContent={<Plus size={16} />}
-                  onClick={() => setIsCreatingSession(true)}
-                >
-                  {reviewCopy.newSession}
-                </BrandButton>
-              )}
-            </div>
-            {ARGUS_REVIEW && boardLoading ? (
-              <p className="text-sm text-muted">
-                {t(I18nKey.PROJECTS$LOADING)}
-              </p>
-            ) : ARGUS_REVIEW && boardError ? (
-              <p role="alert" className="text-sm text-danger">
-                {t(I18nKey.PROJECTS$LOAD_FAILED)}
-              </p>
-            ) : (
-              <ProjectBoard
-                projectId={projectId}
-                conversations={conversations}
-              />
-            )}
-          </section>
-        )}
+        {(!ARGUS_REVIEW || view === "chat") && sessionBoard}
 
         {!ARGUS_REVIEW && (
           <ProjectFiles projectId={projectId} titles={titles} />
@@ -291,18 +325,62 @@ export default function ProjectPage() {
     );
   }
 
+  const back = (
+    <NavigationLink
+      to={PROJECTS_PATH}
+      end
+      className="inline-flex w-fit shrink-0 items-center gap-1 text-sm text-muted hover:text-foreground"
+    >
+      <ArrowLeft width={14} height={14} aria-hidden />
+      {t(I18nKey.PROJECTS$ALL_PROJECTS)}
+    </NavigationLink>
+  );
+  if (checkpoint)
+    return (
+      <div data-testid="project-page" className="flex h-full min-w-0">
+        <ReviewWorkspaceLayout
+          toolbar={
+            <>
+              <div className="flex min-w-0 items-center gap-2">
+                {back}
+                {project && (
+                  <>
+                    <ChevronRight
+                      className="size-4 shrink-0 text-muted"
+                      aria-hidden
+                    />
+                    <span
+                      data-testid={
+                        view === "findings" ? "project-name" : undefined
+                      }
+                      className="truncate text-sm font-medium text-contrast"
+                    >
+                      {project.name}
+                    </span>
+                    {view === "findings" && editProject}
+                  </>
+                )}
+              </div>
+              {view === "overview" && project && !archived && (
+                <div className="shrink-0">{createSession}</div>
+              )}
+            </>
+          }
+          navigation={
+            projectId && (mobile || sidebarCollapsed) ? (
+              <ReviewViewNavigation project={projectId} view={view} />
+            ) : undefined
+          }
+        >
+          {body}
+        </ReviewWorkspaceLayout>
+      </div>
+    );
   return (
     <div data-testid="project-page" className="flex h-full">
       <main className={settingsLikeMainScrollClassName}>
         <div className="mx-auto flex w-full min-w-0 max-w-260 flex-col gap-6">
-          <NavigationLink
-            to={PROJECTS_PATH}
-            end
-            className="inline-flex w-fit items-center gap-1 text-sm text-muted hover:text-foreground"
-          >
-            <ArrowLeft width={14} height={14} aria-hidden />
-            {t(I18nKey.PROJECTS$ALL_PROJECTS)}
-          </NavigationLink>
+          {back}
           {body}
         </div>
       </main>

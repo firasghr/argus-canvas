@@ -5,6 +5,9 @@ import { NavigationLink } from "#/components/shared/navigation-link";
 import { useProject } from "#/hooks/query/use-projects";
 import { projectPath } from "#/utils/project-paths";
 import { ProjectConversationList } from "./project-conversation-list";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { ReviewProjectRail } from "#/components/features/review/review-project-navigation";
+import { useSidebarStore } from "#/stores/sidebar-store";
 
 /**
  * The sidebar in a project view: the project's name, which opens its page,
@@ -23,6 +26,7 @@ export function ProjectSidebar({
 }) {
   const { t } = useTranslation("openhands");
   const { data: project } = useProject(projectId);
+  const collapsed = useSidebarStore((state) => state.collapsed);
   const name = project?.name ?? t(I18nKey.PROJECTS$LOADING);
   return (
     <div
@@ -63,6 +67,9 @@ export function ProjectSidebar({
         </h2>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3 pl-1.5 pr-2.5 pt-1 custom-scrollbar-always">
+        {ARGUS_REVIEW && onProjectPage && !collapsed && (
+          <ReviewProjectRail project={projectId} />
+        )}
         <ProjectConversationList
           projectId={projectId}
           conversationId={conversationId}

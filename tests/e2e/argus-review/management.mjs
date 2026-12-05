@@ -45,6 +45,10 @@ if len(sys.argv) > 2:
         ("Billing change record", "Billing operations", "application", "medium"),
         ("Support access documentation", "Support operations", "service", "low"),
         ("Data retention checklist", "Records management", "data", "low"),
+        ("Access review sign-off", "Service assurance", "service", "high"),
+        ("Invoice change evidence", "Billing operations", "application", "medium"),
+        ("Recovery validation receipt", "Continuity review", "data", "medium"),
+        ("Dependency review notes", "Release engineering", "repository", "low"),
     ):
         reference = key.lower().replace(" ", "-")
         request = JobRequest(project_id=reference, idempotency_key="visual-review",

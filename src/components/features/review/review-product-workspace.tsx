@@ -2,26 +2,19 @@ import React from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { reviewApi, reviewRecordPath } from "#/api/review/review-api";
-import {
-  productCopy as copy,
-  severityLevels,
-  recordedStatuses,
-} from "#/api/review/review-product-copy";
+import { productCopy as copy } from "#/api/review/review-product-copy";
 import type {
   AuditKind,
   CatalogKind,
   CatalogQuery,
-  RecordedStatus,
-  Severity,
 } from "#/api/review/review-product-types";
 import { BrandButton } from "#/components/features/settings/brand-button";
-import { NavigationLink } from "#/components/shared/navigation-link";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
 import { ErrorAlert } from "#/components/shared/error-alert";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
 import { projectPath } from "#/utils/project-paths";
 import { reviewConversationPath } from "#/utils/review-paths";
-import { cn, downloadBlob } from "#/utils/utils";
+import { downloadBlob } from "#/utils/utils";
 import { RecordedRun } from "./review-operator-workspace";
 import { ReviewSystemStatus } from "./review-system-status";
 import {
@@ -30,60 +23,12 @@ import {
   ReviewStatus,
   ReviewTable,
 } from "./review-table";
-import { IssueSeverity, IssueSeveritySummary } from "./strix/severity-summary";
+import { IssueSeveritySummary } from "./strix/severity-summary";
 
-const views = [
-  "overview",
-  "chat",
-  "operations",
-  "findings",
-  "assets",
-  "intelligence",
-  "evidence",
-  "reports",
-] as const;
-export type ProjectView = (typeof views)[number];
-export const productView = (value: string | null): ProjectView =>
-  views.find((entry) => entry === value) ?? "overview";
+import { productPath } from "./review-project-navigation";
+import { ReviewFindingsScreen } from "./review-findings-screen";
 
-export function productPath(
-  project: string,
-  view: ProjectView,
-  search?: string,
-) {
-  return `${projectPath(project)}?${new URLSearchParams({ view, ...(search ? { search } : {}) })}`;
-}
-
-export function ReviewViewNavigation({
-  project,
-  view,
-}: {
-  project: string;
-  view: ProjectView;
-}) {
-  return (
-    <nav
-      aria-label={copy.areas}
-      className="flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-md bg-surface-raised p-0.5"
-    >
-      {views.map((entry) => (
-        <NavigationLink
-          key={entry}
-          to={productPath(project, entry)}
-          aria-current={entry === view ? "page" : false}
-          className={cn(
-            "rounded px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent",
-            entry === view
-              ? "bg-interactive-hover font-medium text-contrast"
-              : "text-muted hover:text-contrast",
-          )}
-        >
-          {copy[entry]}
-        </NavigationLink>
-      ))}
-    </nav>
-  );
-}
+export { productPath } from "./review-project-navigation";
 
 export const reviewProductQuery = {
   retry: false,
@@ -176,18 +121,37 @@ export function ReviewCatalogView({
       ),
   });
 
+  const feedback =
+    list.isError ||
+    download.isError ||
+    list.isPending ||
+    list.data?.total === 0 ? (
+      <ProductFeedback
+        error={list.isError || download.isError}
+        loading={list.isPending}
+        empty={list.data?.total === 0}
+      />
+    ) : null;
+  if (kind === "findings") {
+    return (
+      <ReviewFindingsScreen
+        project={project}
+        data={list.data}
+        query={query}
+        draft={draft}
+        onDraft={setDraft}
+        onQuery={setQuery}
+        onExport={() => download.mutate()}
+        exportPending={download.isPending}
+        feedback={feedback}
+      />
+    );
+  }
+
   return (
-    <section aria-label={copy[kind]} className="flex flex-col gap-3 text-sm">
-      <h2 className="text-base font-medium">{copy[kind]}</h2>
-      <p className="text-muted">
-        {kind === "findings" ? copy.findingHelp : copy.evidenceHelp}
-      </p>
-      {kind === "findings" && list.data && (
-        <IssueSeveritySummary
-          findings={list.data.severity_counts}
-          unit={copy.findings}
-        />
-      )}
+    <section aria-label={copy.evidence} className="flex flex-col gap-3 text-sm">
+      <h2 className="text-base font-medium">{copy.evidence}</h2>
+      <p className="text-muted">{copy.evidenceHelp}</p>
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
@@ -205,52 +169,6 @@ export function ReviewCatalogView({
             onChange={(event) => setDraft(event.target.value)}
           />
         </label>
-        {kind === "findings" && (
-          <>
-            <label className="flex flex-col gap-1">
-              {copy.severity}
-              <select
-                aria-label={copy.severity}
-                className={formControlFieldClassName}
-                value={query.severity ?? ""}
-                onChange={(event) =>
-                  setQuery({
-                    ...query,
-                    severity: (event.target.value || undefined) as
-                      Severity | undefined,
-                    offset: 0,
-                  })
-                }
-              >
-                <option value="">{copy.all}</option>
-                {severityLevels.map((severity) => (
-                  <option key={severity}>{severity}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1">
-              {copy.verification}
-              <select
-                aria-label={copy.verification}
-                className={formControlFieldClassName}
-                value={query.status ?? ""}
-                onChange={(event) =>
-                  setQuery({
-                    ...query,
-                    status: (event.target.value || undefined) as
-                      RecordedStatus | undefined,
-                    offset: 0,
-                  })
-                }
-              >
-                <option value="">{copy.all}</option>
-                {recordedStatuses.map((status) => (
-                  <option key={status}>{status}</option>
-                ))}
-              </select>
-            </label>
-          </>
-        )}
         <label className="flex flex-col gap-1">
           {copy.sort}
           <select
@@ -267,9 +185,6 @@ export function ReviewCatalogView({
           >
             <option value="newest">{copy.latest}</option>
             <option value="oldest">{copy.oldest}</option>
-            {kind === "findings" && (
-              <option value="severity">{copy.severity}</option>
-            )}
           </select>
         </label>
         <BrandButton type="submit" variant="secondary">
@@ -284,25 +199,15 @@ export function ReviewCatalogView({
           {copy.exportPage}
         </BrandButton>
       </form>
-      <ProductFeedback
-        error={list.isError || download.isError}
-        loading={list.isPending}
-        empty={list.data?.total === 0}
-      />
+      {feedback}
       {list.data && (
         <>
           <ReviewTable
-            columns={[
-              copy.label,
-              kind === "findings" ? copy.verification : copy.source,
-              copy.date,
-              copy.references,
-            ]}
+            columns={[copy.label, copy.source, copy.date, copy.references]}
           >
             {list.data.items.map((item) => (
               <ReviewRow key={item.id}>
                 <ReviewCell className="min-w-36 align-top">
-                  {item.severity && <IssueSeverity severity={item.severity} />}
                   <p className="mt-1 break-words font-medium text-contrast">
                     {item.source ?? item.run_label}
                   </p>
@@ -314,25 +219,16 @@ export function ReviewCatalogView({
                   )}
                 </ReviewCell>
                 <ReviewCell className="min-w-32 align-top">
-                  {item.recorded_status && (
-                    <ReviewStatus>{item.recorded_status}</ReviewStatus>
-                  )}
                   {item.provenance && (
                     <p className="break-words text-xs">{item.provenance}</p>
                   )}
-                  {(item.synthetic ||
-                    item.supporting_evidence.some(
-                      (entry) => entry.synthetic,
-                    )) && (
+                  {item.synthetic && (
                     <p className="mt-1 text-xs text-muted">{copy.synthetic}</p>
-                  )}
-                  {item.kind === "finding" && (
-                    <p className="mt-1 text-xs text-muted">{`${copy.decisions} ${item.review_decision_count} · ${copy.remediation} ${item.remediation_count}`}</p>
                   )}
                 </ReviewCell>
                 <ReviewCell className="min-w-28 align-top text-xs text-muted">
                   <time dateTime={item.at}>{format(item.at)}</time>
-                  {item.source && item.run_label && (
+                  {item.run_label && (
                     <p className="mt-1 break-words">{item.run_label}</p>
                   )}
                 </ReviewCell>
@@ -361,13 +257,6 @@ export function ReviewCatalogView({
                       >
                         {asset.name}
                       </Link>
-                    ))}
-                    {item.supporting_evidence.map((receipt) => (
-                      <Link
-                        key={receipt.id}
-                        className="underline"
-                        to={productPath(project, "evidence", receipt.id)}
-                      >{`${copy.scopedEvidence} · ${receipt.id.slice(0, 8)}`}</Link>
                     ))}
                     {item.finding_ids.map((id) => (
                       <Link
@@ -545,26 +434,36 @@ export function ReviewAudit({
   );
 }
 
-export function ReviewOverview({ project }: { project: string }) {
+export function ReviewOverview({
+  project,
+  sessions,
+}: {
+  project: string;
+  sessions: React.ReactNode;
+}) {
   const overview = useQuery({
     ...reviewProductQuery,
     queryKey: ["argus-review", "overview", project],
     queryFn: ({ signal }) => reviewApi.overview(project, signal),
   });
   const data = overview.data;
-  const metrics = data
+  const activity = data
     ? ([
-        [copy.activeAssets, data.assets, "assets"],
         [copy.linkedRuns, data.runs, "operations"],
-        [copy.recordedEvidence, data.evidence, "evidence"],
-        [copy.attachments, data.attachments, "evidence"],
         [copy.unresolvedFindings, data.unverified_findings, "findings"],
-        [copy.remediation, data.remediation, "intelligence"],
+        [copy.recordedEvidence, data.evidence, "evidence"],
+        [copy.activeAssets, data.assets, "assets"],
+      ] as const)
+    : [];
+  const intelligence = data
+    ? ([
         [
           copy.coverage,
           `${data.coverage_supported} / ${data.coverage_applicable}`,
           "intelligence",
         ],
+        [copy.remediation, data.remediation, "intelligence"],
+        [copy.attachments, data.attachments, "evidence"],
         [
           copy.remainingAttempts,
           data.accounting.remaining_attempts,
@@ -573,47 +472,103 @@ export function ReviewOverview({ project }: { project: string }) {
       ] as const)
     : [];
   return (
-    <section aria-label={copy.overview} className="flex flex-col gap-3 text-sm">
+    <section
+      aria-label={copy.overview}
+      className="flex min-w-0 flex-col gap-5 text-sm"
+    >
       <ProductFeedback error={overview.isError} loading={overview.isPending} />
       {data && (
-        <>
-          {data.objective && (
-            <p className="whitespace-pre-wrap break-words">{data.objective}</p>
-          )}
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {metrics.map(([name, value, view]) => (
-              <div
-                key={name}
-                className="rounded-lg border border-border bg-surface px-4 py-3"
-              >
-                <dt>
-                  <Link
-                    to={productPath(project, view)}
-                    className="text-xs text-muted hover:text-contrast hover:underline"
-                  >
-                    {name}
-                  </Link>
-                </dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums text-contrast">
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <IssueSeveritySummary
-            findings={data.severity_counts}
-            unit={copy.findings}
-          />
-        </>
+        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {activity.map(([name, value, view]) => (
+            <div
+              key={name}
+              className="rounded-lg border border-border bg-canvas-base px-4 py-3"
+            >
+              <dt>
+                <Link
+                  to={productPath(project, view)}
+                  className="text-xs font-medium text-muted hover:text-contrast hover:underline"
+                >
+                  {name}
+                </Link>
+              </dt>
+              <dd className="mt-2 text-2xl font-semibold tabular-nums text-contrast">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
       )}
-      <details className="rounded-lg border border-control p-3">
-        <summary className="cursor-pointer">{copy.components}</summary>
-        <ReviewSystemStatus />
-      </details>
-      <details className="rounded-lg border border-control p-3">
-        <summary className="cursor-pointer">{copy.notifications}</summary>
-        <ReviewAudit project={project} category="notifications" compact />
-      </details>
+      {/* The viewer overview keeps the assessment summary in the main reading
+          column and supporting status in secondary panels. */}
+      <div className="grid min-w-0 gap-4 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+          {data?.objective && (
+            <div className="rounded-lg border border-border bg-canvas-base p-4">
+              <h2 className="text-base font-semibold text-contrast">
+                {copy.objective}
+              </h2>
+              <p className="mt-2 whitespace-pre-wrap break-words text-muted">
+                {data.objective}
+              </p>
+            </div>
+          )}
+          {data && (
+            <IssueSeveritySummary
+              findings={data.severity_counts}
+              unit={copy.findings}
+            />
+          )}
+          <div className="rounded-lg border border-border bg-canvas-base p-4">
+            {sessions}
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-3">
+          {data && (
+            <div className="rounded-lg border border-border bg-canvas-base px-4 py-3">
+              <h2 className="text-sm font-semibold text-contrast">
+                {copy.intelligence}
+              </h2>
+              <dl className="mt-2 divide-y divide-border">
+                {intelligence.map(([name, value, view]) => (
+                  <div
+                    key={name}
+                    className="flex items-baseline justify-between gap-3 py-2 text-xs"
+                  >
+                    <dt>
+                      <Link
+                        to={productPath(project, view)}
+                        className="text-muted hover:text-contrast hover:underline"
+                      >
+                        {name}
+                      </Link>
+                    </dt>
+                    <dd className="font-semibold tabular-nums text-contrast">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+          <details className="rounded-lg border border-border bg-canvas-base px-4 py-3">
+            <summary className="cursor-pointer font-medium text-contrast">
+              {copy.components}
+            </summary>
+            <div className="mt-3">
+              <ReviewSystemStatus />
+            </div>
+          </details>
+          <details className="rounded-lg border border-border bg-canvas-base px-4 py-3">
+            <summary className="cursor-pointer font-medium text-contrast">
+              {copy.notifications}
+            </summary>
+            <div className="mt-3">
+              <ReviewAudit project={project} category="notifications" compact />
+            </div>
+          </details>
+        </div>
+      </div>
     </section>
   );
 }

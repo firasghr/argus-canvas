@@ -19,6 +19,9 @@ async function view(page, name) {
     .getByRole("navigation", { name: "Project review views" })
     .getByRole("link", { name, exact: true })
     .click();
+  await expect(page).toHaveURL(
+    new RegExp(`[?&]view=${name.toLowerCase()}(?:[&#]|$)`),
+  );
 }
 
 async function capture(locator, output, mode, name) {
@@ -114,11 +117,9 @@ export async function exerciseProduct(page, { output, mode, model }) {
   const findings = page.getByRole("region", { name: "Findings", exact: true });
   await expect(findings).toContainText("Synthetic evidence");
   await capture(page, output, mode, "workspace");
-  await findings
-    .getByLabel("Severity", { exact: true })
-    .selectOption("critical");
+  await findings.getByRole("radio", { name: "Critical", exact: true }).click();
   await expect(findings).toContainText("No matching records.");
-  await findings.getByLabel("Severity", { exact: true }).selectOption("info");
+  await findings.getByRole("radio", { name: "Info", exact: true }).click();
   await expect(
     findings.getByRole("link", { name: "Synthetic service owner record" }),
   ).toBeVisible();
@@ -140,6 +141,7 @@ export async function exerciseProduct(page, { output, mode, model }) {
 
   await openProject(page, projectName);
   await view(page, "Intelligence");
+  await expect(page.getByRole("region", { name: coverageName })).toBeVisible();
   await addLocalText(page, "controlled-before.txt");
   await addLocalText(page, "controlled-after.txt");
   await observe(
