@@ -11,6 +11,7 @@ import { reviewCopy } from "#/api/review/review-copy";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { SettingsDropdownInput } from "#/components/features/settings/settings-dropdown-input";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
+import { ReviewCell, ReviewRow, ReviewTable } from "./review-table";
 
 const disabledModel = "__disabled__";
 const displayNumber = (value: number) => (Number.isNaN(value) ? "" : value);
@@ -18,28 +19,30 @@ export const reviewAccountingKey = (project: string) =>
   ["argus-review", "accounting", project] as const;
 
 export function ModelUsageRows({ usage }: Pick<ReviewModelSettings, "usage">) {
+  if (!usage.length)
+    return <p className="text-sm text-muted">{reviewCopy.noUsage}</p>;
   return (
-    <>
-      {!usage.length && (
-        <p className="text-sm text-muted">{reviewCopy.noUsage}</p>
-      )}
+    <ReviewTable
+      columns={[
+        productCopy.model,
+        reviewCopy.inputTokens,
+        reviewCopy.outputTokens,
+        reviewCopy.usagePartial,
+      ]}
+    >
       {usage.map((item) => (
-        <div
-          key={item.model}
-          className="rounded-lg border border-control p-3 text-sm"
-        >
-          <strong>{item.model}</strong>
-          <dl className="mt-2 grid grid-cols-2 gap-1">
-            <dt>{reviewCopy.inputTokens}</dt>
-            <dd>{item.input_tokens ?? reviewCopy.usageUnavailable}</dd>
-            <dt>{reviewCopy.outputTokens}</dt>
-            <dd>{item.output_tokens ?? reviewCopy.usageUnavailable}</dd>
-            <dt>{reviewCopy.usagePartial}</dt>
-            <dd>{`${item.incomplete_counts} / ${item.turns}`}</dd>
-          </dl>
-        </div>
+        <ReviewRow key={item.model}>
+          <ReviewCell className="font-medium">{item.model}</ReviewCell>
+          <ReviewCell className="tabular-nums">
+            {item.input_tokens ?? reviewCopy.usageUnavailable}
+          </ReviewCell>
+          <ReviewCell className="tabular-nums">
+            {item.output_tokens ?? reviewCopy.usageUnavailable}
+          </ReviewCell>
+          <ReviewCell className="tabular-nums">{`${item.incomplete_counts} / ${item.turns}`}</ReviewCell>
+        </ReviewRow>
       ))}
-    </>
+    </ReviewTable>
   );
 }
 

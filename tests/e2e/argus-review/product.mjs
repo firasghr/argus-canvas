@@ -29,6 +29,31 @@ async function capture(locator, output, mode, name) {
     });
 }
 
+async function captureSection(page, section, output, mode, name) {
+  if (!output) return;
+  await section.evaluate((element) =>
+    element.scrollIntoView({ block: "start" }),
+  );
+  await capture(page, output, mode, name);
+}
+
+async function setTheme(page, name, key) {
+  const theme = page.getByTestId("color-theme-input");
+  await theme.scrollIntoViewIfNeeded();
+  await theme.press("ArrowDown");
+  const option = page.getByRole("option", { name, exact: true });
+  await expect(option).toBeVisible();
+  const target = await option.getAttribute("id");
+  const count = await page.getByRole("option").count();
+  for (let index = 0; index < count; index += 1) {
+    if ((await theme.getAttribute("aria-activedescendant")) === target) break;
+    await theme.press("ArrowDown");
+  }
+  await expect(theme).toHaveAttribute("aria-activedescendant", target);
+  await theme.press("Enter");
+  await expect(page.locator(`[data-color-theme=${key}]`).first()).toBeVisible();
+}
+
 async function addLocalText(page, filename) {
   const section = page.getByRole("region", { name: "Local text attachments" });
   await section.getByLabel("Choose a local text file").setInputFiles({
@@ -67,6 +92,10 @@ async function observe(page, state, filename, annotation, age) {
 
 export async function exerciseProduct(page, { output, mode, model }) {
   await openProject(page, projectName);
+  await expect(page.getByRole("region", { name: "Overview" })).toContainText(
+    "Evidence coverage",
+  );
+  await capture(page, output, mode, "overview-full");
   await view(page, "Assets");
   const assets = page.getByRole("region", { name: "Authorized assets" });
   await assets.getByRole("button", { name: "Add authorized asset" }).click();
@@ -82,11 +111,15 @@ export async function exerciseProduct(page, { output, mode, model }) {
   const choice = run.getByRole("option", { name: /synthetic-management-run/ });
   await expect(choice).toHaveCount(1);
   await run.selectOption({ label: await choice.innerText() });
+  await capture(page, output, mode, "asset-editor");
   await editor.getByRole("button", { name: "Save asset" }).click();
   await expect(assets).toContainText("Defensive review team");
+  await capture(page, output, mode, "assets-full");
 
   await view(page, "Findings");
   const findings = page.getByRole("region", { name: "Findings", exact: true });
+  await expect(findings).toContainText("Synthetic evidence");
+  await capture(page, output, mode, "workspace");
   await findings
     .getByLabel("Severity", { exact: true })
     .selectOption("critical");
@@ -97,7 +130,6 @@ export async function exerciseProduct(page, { output, mode, model }) {
   ).toBeVisible();
   await expect(findings).toContainText("Synthetic evidence");
   await capture(findings, output, mode, "findings");
-  await capture(page, output, mode, "workspace");
   await findings
     .getByRole("link", { name: /Open associated evidence/ })
     .click();
@@ -105,10 +137,12 @@ export async function exerciseProduct(page, { output, mode, model }) {
   await expect(
     evidence.getByRole("link", { name: /View associated finding/ }),
   ).toBeVisible();
+  await capture(page, output, mode, "evidence-full");
   await evidence.getByRole("link", { name: "Open originating report" }).click();
   await expect(
     page.getByRole("region", { name: "Recorded review report" }),
   ).toContainText("Recorded integrity checks passed");
+  await capture(page, output, mode, "report-full");
 
   await openProject(page, projectName);
   await view(page, "Intelligence");
@@ -157,12 +191,14 @@ export async function exerciseProduct(page, { output, mode, model }) {
     .click();
   await expect(compare).toContainText("Evidence-supported outcome");
   await capture(compare, output, mode, "coverage");
+  await capture(page, output, mode, "comparison-full");
 
   await view(page, "Operations");
   const ops = page.getByRole("region", { name: "Operations", exact: true });
   await ops.getByLabel("State", { exact: true }).selectOption("completed");
   await ops.getByRole("button", { name: "synthetic-management-run" }).click();
   await expect(ops).toContainText("Recorded tasks");
+  await capture(page, output, mode, "operations-full");
   await view(page, "Chat");
   const inspector = page.getByRole("region", { name: "Session inspector" });
   await inspector
@@ -170,6 +206,7 @@ export async function exerciseProduct(page, { output, mode, model }) {
     .filter({ hasText: "Budgeted review discussion" })
     .click();
   await expect(inspector).toContainText("Turns with source attribution");
+  await capture(page, output, mode, "sessions-full");
 
   await openProject(page, "Persistent intelligence fixture");
   await page.getByRole("link", { name: /synthetic-graph-history/ }).click();
@@ -188,6 +225,7 @@ export async function exerciseProduct(page, { output, mode, model }) {
   await graph.getByRole("button", { name: "Pan left", exact: true }).click();
   await graph.getByRole("button", { name: "Fit graph", exact: true }).click();
   await capture(graph, output, mode, "graph");
+  await capture(page, output, mode, "graph-full");
   await graph.getByLabel("Inspect graph node").focus();
   await expect(graph.getByLabel("Inspect graph node")).toBeFocused();
   if (mode === "browser") {
@@ -219,6 +257,8 @@ export async function exerciseProduct(page, { output, mode, model }) {
     .selectOption("strix");
   await expect(diagnostics).toContainText("strix recovery");
   await capture(approvals, output, mode, "audit");
+  await captureSection(page, approvals, output, mode, "audit-full");
+  await captureSection(page, diagnostics, output, mode, "diagnostics-full");
   if (model) {
     await page
       .locator("summary")
@@ -235,6 +275,58 @@ export async function exerciseProduct(page, { output, mode, model }) {
     await expect(
       selected.locator("..").getByText("Active", { exact: true }),
     ).toBeVisible();
+    await captureSection(
+      page,
+      page.locator("#review-models"),
+      output,
+      mode,
+      "models-full",
+    );
+  }
+  if (output) {
+    await setTheme(page, "Light+", "light-plus");
+    await openProject(page, projectName);
+    await view(page, "Findings");
+    await expect(
+      page.getByRole("region", { name: "Findings", exact: true }),
+    ).toContainText("Synthetic evidence");
+    const active = page
+      .getByRole("navigation", { name: "Project review views" })
+      .locator("a[aria-current=page]");
+    await expect(active).toHaveText("Findings");
+    await active.focus();
+    await expect(active).toBeFocused();
+    await capture(page, output, mode, "findings-light");
+    if (mode === "browser") {
+      const viewport = page.viewportSize();
+      await page.setViewportSize({ width: 390, height: 820 });
+      await expect(active).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        )
+        .toBe(true);
+      await capture(page, output, mode, "findings-mobile");
+      await page.setViewportSize(viewport);
+    }
+    await page.getByTestId("review-settings-link").click();
+    await setTheme(page, "ARGUS-Neutral", "openhands-neutral");
+    await captureSection(
+      page,
+      page.locator("#review-components"),
+      output,
+      mode,
+      "status-full",
+    );
+    await captureSection(
+      page,
+      page.locator("#review-capabilities"),
+      output,
+      mode,
+      "components-full",
+    );
   }
 }
 

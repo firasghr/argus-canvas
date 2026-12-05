@@ -6,6 +6,13 @@ import type { ProfileInput } from "#/api/review/review-product-types";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
 import {
+  settingsListContainerClassName,
+  settingsListDividerClassName,
+  settingsListRowClassName,
+} from "#/utils/settings-list-classes";
+import { cn } from "#/utils/utils";
+import { BrandBadge } from "#/components/shared/badge";
+import {
   ReviewAudit,
   ProductFeedback,
   reviewProductQuery,
@@ -22,11 +29,15 @@ export function ReviewSettingsNavigation() {
   ] as const;
   return (
     <nav
-      className="flex flex-wrap gap-3 text-sm"
+      className="flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-md bg-surface-raised p-0.5 text-sm"
       aria-label={copy.settingsSections}
     >
       {sections.map((section) => (
-        <a key={section} className="underline" href={`#review-${section}`}>
+        <a
+          key={section}
+          className="rounded px-3 py-1.5 text-muted transition-colors hover:bg-interactive-hover-low hover:text-contrast focus-visible:outline-2 focus-visible:outline-accent"
+          href={`#review-${section}`}
+        >
           {copy[section]}
         </a>
       ))}
@@ -186,13 +197,21 @@ export function ReviewNamedProfiles() {
               {copy.createProfile}
             </BrandButton>
           </form>
-          <ul className="divide-y divide-border">
+          <ul
+            className={cn(
+              settingsListContainerClassName,
+              settingsListDividerClassName,
+            )}
+          >
             {profiles.data?.profiles.map((profile) => (
               <li
                 key={profile.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2"
+                className={cn(
+                  settingsListRowClassName,
+                  "h-auto flex-wrap justify-between gap-2 py-2",
+                )}
               >
-                <span>{`${profile.name} · ${profile.model} · ${profile.available ? copy.available : profile.available === false ? copy.unavailable : copy.unknown}`}</span>
+                <span className="min-w-0 flex-1 break-words font-medium text-contrast">{`${profile.name} · ${profile.model} · ${profile.available ? copy.available : profile.available === false ? copy.unavailable : copy.unknown}`}</span>
                 <div className="flex flex-wrap gap-2">
                   <BrandButton
                     type="button"
@@ -210,7 +229,9 @@ export function ReviewNamedProfiles() {
                     {copy.edit}
                   </BrandButton>
                   {profile.id === profiles.data?.active_profile_id ? (
-                    <span>{copy.active}</span>
+                    <BrandBadge className="self-center px-2.5 py-1 text-xs">
+                      {copy.active}
+                    </BrandBadge>
                   ) : (
                     <BrandButton
                       type="button"

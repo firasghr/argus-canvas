@@ -1,4 +1,5 @@
 import React from "react";
+import { CoverageOutcome } from "./strix/coverage-outcome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { reviewApi } from "#/api/review/review-api";
@@ -6,7 +7,6 @@ import {
   productCopy as copy,
   assessmentLabels,
   comparisonStates,
-  coverageStates,
 } from "#/api/review/review-product-copy";
 import type {
   Assessment,
@@ -371,11 +371,9 @@ export function ReviewCoverage({
       {data && (
         <>
           <p>{`v${data.version} · ${copy.supportedControls} ${data.supported_controls} · ${copy.applicableControls} ${data.applicable_controls} · ${copy.totalControls} ${data.total_controls}`}</p>
-          <ul className="divide-y divide-border">
+          <ul className="divide-y divide-border rounded-lg border border-border bg-base-secondary">
             {data.controls.map((item) => (
-              <li key={item.id} className="py-2">
-                <strong>{item.label}</strong>
-                <p>{`${coverageStates[item.state]} · ${item.reason.replaceAll("_", " ")}`}</p>
+              <CoverageOutcome key={item.id} control={item}>
                 {item.observation_ids.length > 0 && (
                   <details className="my-1">
                     <summary className="cursor-pointer">{copy.source}</summary>
@@ -386,7 +384,7 @@ export function ReviewCoverage({
                     </ul>
                   </details>
                 )}
-              </li>
+              </CoverageOutcome>
             ))}
           </ul>
           {!archived && <ObservationForm project={project} data={data} />}

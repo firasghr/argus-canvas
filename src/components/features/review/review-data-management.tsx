@@ -5,6 +5,13 @@ import { managementCopy as copy } from "#/api/review/review-management-copy";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { ConfirmationModal } from "#/components/shared/modals/confirmation-modal";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
+import {
+  settingsListContainerClassName,
+  settingsListDividerClassName,
+  settingsListRowClassName,
+} from "#/utils/settings-list-classes";
+import { cn } from "#/utils/utils";
+import { ErrorAlert } from "#/components/shared/error-alert";
 
 type Confirmation =
   { kind: "recover"; id: string } | { kind: "prune"; ids: string[] };
@@ -51,9 +58,7 @@ export function ReviewDataManagement() {
       <h2 className="text-base font-medium">{copy.data}</h2>
       <p className="text-sm text-muted">{copy.backupHelp}</p>
       {(inventory.isError || backup.isError || policy.isError) && (
-        <p role="alert" className="text-sm text-danger">
-          {copy.failed}
-        </p>
+        <ErrorAlert>{copy.failed}</ErrorAlert>
       )}
       {managed && (
         <>
@@ -109,11 +114,20 @@ export function ReviewDataManagement() {
             <p className="text-sm text-muted">{copy.noBackups}</p>
           )}
           {managed.snapshots.length > 0 && (
-            <ul className="divide-y divide-border rounded-lg border border-control px-3 text-sm">
+            <ul
+              className={cn(
+                settingsListContainerClassName,
+                settingsListDividerClassName,
+                "text-sm",
+              )}
+            >
               {managed.snapshots.map((item) => (
                 <li
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2"
+                  className={cn(
+                    settingsListRowClassName,
+                    "h-auto flex-wrap justify-between gap-2 py-2",
+                  )}
                 >
                   <span>{`${new Date(item.created_at).toLocaleString()} · ${item.id.slice(0, 8)} · ${item.size_bytes.toLocaleString()} B`}</span>
                   <BrandButton

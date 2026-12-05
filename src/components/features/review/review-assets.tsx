@@ -13,6 +13,12 @@ import { BrandButton } from "#/components/features/settings/brand-button";
 import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
 import { ModalBody } from "#/components/shared/modals/modal-body";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
+import {
+  ReviewCell,
+  ReviewRow,
+  ReviewStatus,
+  ReviewTable,
+} from "./review-table";
 
 function AssetEditor({
   project,
@@ -197,11 +203,13 @@ export function ReviewAssets({
   const [editor, setEditor] = React.useState<ReviewAsset | "new">();
   return (
     <section
-      className="flex flex-col gap-2 rounded-lg border border-control bg-base-secondary p-4"
+      className="flex min-w-0 flex-col gap-3"
       aria-label={operatorCopy.authorizedAssets}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">{operatorCopy.authorizedAssets}</h3>
+        <h3 className="text-base font-semibold text-contrast">
+          {operatorCopy.authorizedAssets}
+        </h3>
         {!archived && (
           <BrandButton
             type="button"
@@ -224,55 +232,66 @@ export function ReviewAssets({
       ) : !data.data.length ? (
         <p className="text-sm text-muted">{operatorCopy.noAssets}</p>
       ) : (
-        <ul className="divide-y divide-border text-sm">
+        <ReviewTable
+          columns={[
+            operatorCopy.assetName,
+            productCopy.assetCategory,
+            operatorCopy.authorizationReferenceLabel,
+            productCopy.references,
+            operatorCopy.updated,
+          ]}
+        >
           {data.data.map((asset) => (
-            <li
-              className="flex flex-wrap items-start justify-between gap-2 py-3"
-              key={asset.id}
-              id={`asset-${asset.id}`}
-            >
-              <dl className="min-w-0">
-                <dt>
+            <ReviewRow key={asset.id} id={`asset-${asset.id}`}>
+              <ReviewCell className="min-w-36">
+                <div className="flex flex-wrap items-center gap-2">
                   <strong>{asset.name}</strong>
-                  {asset.retired_at && operatorCopy.retiredSuffix}
-                </dt>
-                <dd className="break-all">{asset.reference}</dd>
-                <dd className="text-muted">
-                  {[assetCategories[asset.category], asset.owner]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </dd>
-                {asset.linked_run_id && (
-                  <dd>
-                    <Link
-                      className="underline"
-                      to={reviewRecordPath(asset.linked_run_id, project)}
-                    >
-                      {productCopy.evidenceSource}
-                    </Link>
-                  </dd>
+                  {asset.retired_at && (
+                    <ReviewStatus>{operatorCopy.retiredSuffix}</ReviewStatus>
+                  )}
+                </div>
+                <p className="break-all font-mono text-xs text-muted">
+                  {asset.reference}
+                </p>
+              </ReviewCell>
+              <ReviewCell className="min-w-24">
+                <ReviewStatus>{assetCategories[asset.category]}</ReviewStatus>
+                {asset.owner && (
+                  <p className="mt-1 break-words text-xs text-muted">
+                    {asset.owner}
+                  </p>
                 )}
-                <dd className="break-all text-muted">
-                  {operatorCopy.authorizationReferenceLabel}{" "}
-                  {asset.authorization_reference}
-                </dd>
-                <dd className="text-xs text-muted">
-                  {operatorCopy.updated}{" "}
+              </ReviewCell>
+              <ReviewCell className="min-w-32 break-words text-xs">
+                {asset.authorization_reference}
+              </ReviewCell>
+              <ReviewCell className="min-w-28">
+                {asset.linked_run_id && (
+                  <Link
+                    className="underline"
+                    to={reviewRecordPath(asset.linked_run_id, project)}
+                  >
+                    {productCopy.evidenceSource}
+                  </Link>
+                )}
+              </ReviewCell>
+              <ReviewCell className="min-w-28 text-xs text-muted">
+                <time dateTime={asset.updated_at}>
                   {new Date(asset.updated_at).toLocaleString()}
-                </dd>
-              </dl>
-              {!archived && (
-                <BrandButton
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setEditor(asset)}
-                >
-                  {operatorCopy.editAsset}
-                </BrandButton>
-              )}
-            </li>
+                </time>
+                {!archived && (
+                  <BrandButton
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setEditor(asset)}
+                  >
+                    {operatorCopy.editAsset}
+                  </BrandButton>
+                )}
+              </ReviewCell>
+            </ReviewRow>
           ))}
-        </ul>
+        </ReviewTable>
       )}
       {!archived && editor && (
         <AssetEditor

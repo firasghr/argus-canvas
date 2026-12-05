@@ -15,15 +15,22 @@ import type {
   Severity,
 } from "#/api/review/review-product-types";
 import { BrandButton } from "#/components/features/settings/brand-button";
-import {
-  formControlFieldClassName,
-  formControlButtonClassName,
-} from "#/utils/form-control-classes";
+import { NavigationLink } from "#/components/shared/navigation-link";
+import { LoadingSpinner } from "#/components/shared/loading-spinner";
+import { ErrorAlert } from "#/components/shared/error-alert";
+import { formControlFieldClassName } from "#/utils/form-control-classes";
 import { projectPath } from "#/utils/project-paths";
 import { reviewConversationPath } from "#/utils/review-paths";
 import { cn, downloadBlob } from "#/utils/utils";
 import { RecordedRun } from "./review-operator-workspace";
 import { ReviewSystemStatus } from "./review-system-status";
+import {
+  ReviewCell,
+  ReviewRow,
+  ReviewStatus,
+  ReviewTable,
+} from "./review-table";
+import { IssueSeverity, IssueSeveritySummary } from "./strix/severity-summary";
 
 const views = [
   "overview",
@@ -55,19 +62,24 @@ export function ReviewViewNavigation({
   view: ProjectView;
 }) {
   return (
-    <nav aria-label={copy.areas} className="flex flex-wrap gap-2">
+    <nav
+      aria-label={copy.areas}
+      className="flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-md bg-surface-raised p-0.5"
+    >
       {views.map((entry) => (
-        <Link
+        <NavigationLink
           key={entry}
           to={productPath(project, entry)}
-          aria-current={entry === view ? "page" : undefined}
+          aria-current={entry === view ? "page" : false}
           className={cn(
-            formControlButtonClassName,
-            entry === view && "bg-base-secondary font-medium text-foreground",
+            "rounded px-3 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-accent",
+            entry === view
+              ? "bg-interactive-hover font-medium text-contrast"
+              : "text-muted hover:text-contrast",
           )}
         >
           {copy[entry]}
-        </Link>
+        </NavigationLink>
       ))}
     </nav>
   );
@@ -90,17 +102,13 @@ export function ProductFeedback({
   loading: boolean;
   empty?: boolean;
 }) {
-  if (error)
-    return (
-      <p className="text-sm text-danger" role="alert">
-        {copy.requestFailed}
-      </p>
-    );
+  if (error) return <ErrorAlert>{copy.requestFailed}</ErrorAlert>;
   if (loading)
     return (
-      <p className="text-sm text-muted" role="status">
+      <div className="flex items-center gap-2 text-sm text-muted" role="status">
+        <LoadingSpinner size="small" />
         {copy.loading}
-      </p>
+      </div>
     );
   if (empty) return <p className="text-sm text-muted">{copy.noRecords}</p>;
   return null;
@@ -175,14 +183,10 @@ export function ReviewCatalogView({
         {kind === "findings" ? copy.findingHelp : copy.evidenceHelp}
       </p>
       {kind === "findings" && list.data && (
-        <dl className="flex flex-wrap gap-3 rounded-lg border border-control px-3 py-2">
-          {severityLevels.map((severity) => (
-            <div key={severity} className="flex gap-2">
-              <dt className="capitalize">{severity}</dt>
-              <dd>{list.data?.severity_counts[severity] ?? 0}</dd>
-            </div>
-          ))}
-        </dl>
+        <IssueSeveritySummary
+          findings={list.data.severity_counts}
+          unit={copy.findings}
+        />
       )}
       <form
         className="flex flex-wrap items-end gap-2"
@@ -287,82 +291,97 @@ export function ReviewCatalogView({
       />
       {list.data && (
         <>
-          <p className="text-muted">{`${list.data.items.length} / ${list.data.total}`}</p>
-          <ul className="divide-y divide-border rounded-lg border border-control px-3">
+          <ReviewTable
+            columns={[
+              copy.label,
+              kind === "findings" ? copy.verification : copy.source,
+              copy.date,
+              copy.references,
+            ]}
+          >
             {list.data.items.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-col gap-1 break-words py-3"
-              >
-                <strong>
-                  {item.source ?? `${item.severity} · ${item.id}`}
-                </strong>
-                <span className="text-muted">
-                  {[
-                    `#${item.id.slice(0, 8)}`,
-                    item.recorded_status,
-                    item.run_label,
-                    format(item.at),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-                {item.provenance && (
-                  <span>{`${copy.source} · ${item.provenance}`}</span>
-                )}
-                {item.kind === "finding" && (
-                  <span className="text-muted">{`${copy.decisions} ${item.review_decision_count} · ${copy.remediation} ${item.remediation_count}`}</span>
-                )}
-                {item.sha256 && (
-                  <code className="break-all">{`SHA-256 · ${item.sha256}`}</code>
-                )}
-                {(item.synthetic ||
-                  item.supporting_evidence.some(
-                    (entry) => entry.synthetic,
-                  )) && <span className="text-muted">{copy.synthetic}</span>}
-                <div className="flex flex-wrap gap-3">
-                  {item.run_id ? (
-                    <Link
-                      to={reviewRecordPath(item.run_id, project, "report")}
-                      className="underline"
-                    >
-                      {copy.reportLink}
-                    </Link>
-                  ) : (
-                    <Link
-                      to={`${projectPath(project)}#knowledge-attachment-${item.id}`}
-                      className="underline"
-                    >
-                      {copy.evidenceSource}
-                    </Link>
+              <ReviewRow key={item.id}>
+                <ReviewCell className="min-w-36 align-top">
+                  {item.severity && <IssueSeverity severity={item.severity} />}
+                  <p className="mt-1 break-words font-medium text-contrast">
+                    {item.source ?? item.run_label}
+                  </p>
+                  <code className="break-all text-xs text-muted">
+                    {item.id}
+                  </code>
+                  {item.sha256 && (
+                    <p className="max-w-56 break-all font-mono text-xs text-muted">{`SHA-256 · ${item.sha256}`}</p>
                   )}
-                  {item.assets.map((asset) => (
-                    <Link
-                      key={asset.id}
-                      className="underline"
-                      to={`${productPath(project, "assets")}#asset-${asset.id}`}
-                    >
-                      {asset.name}
-                    </Link>
-                  ))}
-                  {item.supporting_evidence.map((receipt) => (
-                    <Link
-                      key={receipt.id}
-                      className="underline"
-                      to={productPath(project, "evidence", receipt.id)}
-                    >{`${copy.scopedEvidence} · ${receipt.id.slice(0, 8)}`}</Link>
-                  ))}
-                  {item.finding_ids.map((id) => (
-                    <Link
-                      key={id}
-                      className="underline"
-                      to={productPath(project, "findings", id)}
-                    >{`${copy.relatedFinding} · ${id.slice(0, 8)}`}</Link>
-                  ))}
-                </div>
-              </li>
+                </ReviewCell>
+                <ReviewCell className="min-w-32 align-top">
+                  {item.recorded_status && (
+                    <ReviewStatus>{item.recorded_status}</ReviewStatus>
+                  )}
+                  {item.provenance && (
+                    <p className="break-words text-xs">{item.provenance}</p>
+                  )}
+                  {(item.synthetic ||
+                    item.supporting_evidence.some(
+                      (entry) => entry.synthetic,
+                    )) && (
+                    <p className="mt-1 text-xs text-muted">{copy.synthetic}</p>
+                  )}
+                  {item.kind === "finding" && (
+                    <p className="mt-1 text-xs text-muted">{`${copy.decisions} ${item.review_decision_count} · ${copy.remediation} ${item.remediation_count}`}</p>
+                  )}
+                </ReviewCell>
+                <ReviewCell className="min-w-28 align-top text-xs text-muted">
+                  <time dateTime={item.at}>{format(item.at)}</time>
+                  {item.source && item.run_label && (
+                    <p className="mt-1 break-words">{item.run_label}</p>
+                  )}
+                </ReviewCell>
+                <ReviewCell className="min-w-40 align-top">
+                  <div className="flex flex-col gap-1.5 text-xs">
+                    {item.run_id ? (
+                      <Link
+                        to={reviewRecordPath(item.run_id, project, "report")}
+                        className="underline"
+                      >
+                        {copy.reportLink}
+                      </Link>
+                    ) : (
+                      <Link
+                        to={`${projectPath(project)}#knowledge-attachment-${item.id}`}
+                        className="underline"
+                      >
+                        {copy.evidenceSource}
+                      </Link>
+                    )}
+                    {item.assets.map((asset) => (
+                      <Link
+                        key={asset.id}
+                        className="underline"
+                        to={`${productPath(project, "assets")}#asset-${asset.id}`}
+                      >
+                        {asset.name}
+                      </Link>
+                    ))}
+                    {item.supporting_evidence.map((receipt) => (
+                      <Link
+                        key={receipt.id}
+                        className="underline"
+                        to={productPath(project, "evidence", receipt.id)}
+                      >{`${copy.scopedEvidence} · ${receipt.id.slice(0, 8)}`}</Link>
+                    ))}
+                    {item.finding_ids.map((id) => (
+                      <Link
+                        key={id}
+                        className="underline"
+                        to={productPath(project, "findings", id)}
+                      >{`${copy.relatedFinding} · ${id.slice(0, 8)}`}</Link>
+                    ))}
+                  </div>
+                </ReviewCell>
+              </ReviewRow>
             ))}
-          </ul>
+          </ReviewTable>
+          <p className="text-xs tabular-nums text-muted">{`${list.data.items.length} / ${list.data.total}`}</p>
           <ProductPager
             offset={query.offset}
             next={list.data.next_offset !== null}
@@ -466,27 +485,53 @@ export function ReviewAudit({
         error={events.isError}
         empty={events.data?.length === 0}
       />
-      {events.data && (
-        <ul className="divide-y divide-border rounded-lg border border-control px-3">
+      {events.data && events.data.length > 0 && (
+        <ReviewTable
+          columns={[
+            copy.label,
+            copy.component,
+            copy.state,
+            copy.date,
+            copy.references,
+          ]}
+        >
           {events.data.slice(0, compact ? 5 : 20).map((event) => (
-            <li
-              className="flex flex-wrap justify-between gap-2 py-2"
-              key={event.id}
-            >
-              <span>{`${label(event.kind)} · ${event.component} · ${event.category}`}</span>
-              <span className="text-muted">{`${format(event.at)} · ${label(event.source)}`}</span>
-              {event.run_id && (
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => setRun(event.run_id ?? "")}
+            <ReviewRow key={event.id}>
+              <ReviewCell className="min-w-28 font-medium">
+                {label(event.kind)}
+              </ReviewCell>
+              <ReviewCell>{event.component}</ReviewCell>
+              <ReviewCell>
+                <ReviewStatus
+                  tone={
+                    event.category === "error"
+                      ? "danger"
+                      : event.category === "recovery"
+                        ? "info"
+                        : undefined
+                  }
                 >
-                  {event.run_id.slice(0, 8)}
-                </button>
-              )}
-            </li>
+                  {event.category}
+                </ReviewStatus>
+              </ReviewCell>
+              <ReviewCell className="min-w-28 text-xs text-muted">
+                <time dateTime={event.at}>{format(event.at)}</time>
+                <p>{label(event.source)}</p>
+              </ReviewCell>
+              <ReviewCell>
+                {event.run_id && (
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => setRun(event.run_id ?? "")}
+                  >
+                    {event.run_id.slice(0, 8)}
+                  </button>
+                )}
+              </ReviewCell>
+            </ReviewRow>
           ))}
-        </ul>
+        </ReviewTable>
       )}
       {!compact && (
         <ProductPager
@@ -535,26 +580,30 @@ export function ReviewOverview({ project }: { project: string }) {
           {data.objective && (
             <p className="whitespace-pre-wrap break-words">{data.objective}</p>
           )}
-          <dl className="grid grid-cols-2 gap-3 rounded-lg border border-control bg-base-secondary p-4 sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {metrics.map(([name, value, view]) => (
-              <div key={name}>
+              <div
+                key={name}
+                className="rounded-lg border border-border bg-surface px-4 py-3"
+              >
                 <dt>
-                  <Link to={productPath(project, view)} className="underline">
+                  <Link
+                    to={productPath(project, view)}
+                    className="text-xs text-muted hover:text-contrast hover:underline"
+                  >
                     {name}
                   </Link>
                 </dt>
-                <dd className="font-medium">{value}</dd>
+                <dd className="mt-1 text-xl font-semibold tabular-nums text-contrast">
+                  {value}
+                </dd>
               </div>
             ))}
           </dl>
-          <p className="text-muted">
-            {severityLevels
-              .map(
-                (severity) =>
-                  `${severity} ${data.severity_counts[severity] ?? 0}`,
-              )
-              .join(" · ")}
-          </p>
+          <IssueSeveritySummary
+            findings={data.severity_counts}
+            unit={copy.findings}
+          />
         </>
       )}
       <details className="rounded-lg border border-control p-3">
@@ -648,45 +697,50 @@ export function ReviewOperations({
         error={list.isError}
         empty={list.data?.length === 0}
       />
-      {list.data && (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr>
-                <th className="p-2">{copy.label}</th>
-                <th className="p-2">{copy.state}</th>
-                <th className="p-2">{copy.date}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.slice(0, 20).map((row) => (
-                <tr className="border-t border-border" key={row.id}>
-                  <td className="p-2">
-                    {reports ? (
-                      <Link
-                        className="underline"
-                        to={reviewRecordPath(row.id, project, "report")}
-                      >
-                        {row.project_id}
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        className="underline"
-                        onClick={() => setRun(row.id)}
-                      >
-                        {row.project_id}
-                      </button>
-                    )}
-                    <p className="text-xs text-muted">{`${label(row.action)} · ${row.id.slice(0, 8)}`}</p>
-                  </td>
-                  <td className="p-2">{label(row.state)}</td>
-                  <td className="p-2">{format(row.updated_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {list.data && list.data.length > 0 && (
+        <ReviewTable columns={[copy.label, copy.state, copy.date]}>
+          {list.data.slice(0, 20).map((row) => (
+            <ReviewRow key={row.id}>
+              <ReviewCell className="min-w-32 font-medium">
+                {reports ? (
+                  <Link
+                    className="underline"
+                    to={reviewRecordPath(row.id, project, "report")}
+                  >
+                    {row.project_id}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => setRun(row.id)}
+                  >
+                    {row.project_id}
+                  </button>
+                )}
+                <p className="text-xs text-muted">{`${label(row.action)} · ${row.id.slice(0, 8)}`}</p>
+              </ReviewCell>
+              <ReviewCell>
+                <ReviewStatus
+                  tone={
+                    row.state === "failed"
+                      ? "danger"
+                      : row.state === "completed"
+                        ? "success"
+                        : row.state === "awaiting_approval"
+                          ? "warning"
+                          : undefined
+                  }
+                >
+                  {label(row.state)}
+                </ReviewStatus>
+              </ReviewCell>
+              <ReviewCell className="min-w-28 text-xs text-muted">
+                <time dateTime={row.updated_at}>{format(row.updated_at)}</time>
+              </ReviewCell>
+            </ReviewRow>
+          ))}
+        </ReviewTable>
       )}
       <ProductPager
         offset={offset}

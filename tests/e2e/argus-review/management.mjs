@@ -7,13 +7,15 @@ import { exerciseProduct, verifyProductRecovery } from "./product.mjs";
 
 const fixture = `
 import sys
+from hashlib import sha256
 from pathlib import Path
 from argus.controller import Controller
 from argus.fixture import FIXTURE_NAME, SENTINEL
-from argus.models import Evidence, Finding, JobRequest, Scope
+from argus.models import AgentTask, Evidence, Finding, JobRequest, Run, Scope, State
 from argus.policy import ScopePolicy
 from argus.review_history import ReviewHistory
 from argus.review_knowledge import ReviewKnowledge
+from argus.review_workspace import AssetEdit, ReviewWorkspace
 from argus.storage import Store
 
 db = Path(sys.argv[1])
@@ -36,6 +38,31 @@ store.add_record(Finding(run_id=run.id, title="Controlled synthetic finding",
     description="Synthetic defensive reporting fixture", severity="info", evidence_ids=(evidence.id,)))
 knowledge.link(project, run.id, session)
 knowledge.append(project, "remediation", "Record AM-330 as pending independent review.", run.id)
+
+if len(sys.argv) > 2:
+    inventory = ReviewWorkspace(store)
+    for key, owner, category, severity in (
+        ("Billing change record", "Billing operations", "application", "medium"),
+        ("Support access documentation", "Support operations", "service", "low"),
+        ("Data retention checklist", "Records management", "data", "low"),
+    ):
+        reference = key.lower().replace(" ", "-")
+        request = JobRequest(project_id=reference, idempotency_key="visual-review",
+            workspace=workspace, scope=Scope(workspace_roots=(workspace,)))
+        recorded = Run(request=request, state=State.COMPLETED)
+        store.create(recorded, AgentTask(run_id=recorded.id, adapter="synthetic",
+            objective="Record a controlled document review", state=recorded.state))
+        receipt = Evidence(run_id=recorded.id, kind="normalized_observation", source=key,
+            sha256=sha256(f"Controlled review fixture: {key}".encode()).hexdigest(),
+            summary="Synthetic governance evidence for screenshot verification.")
+        store.add_record(receipt)
+        store.add_record(Finding(run_id=recorded.id, title=key,
+            description="Synthetic follow-up for documentation review.", severity=severity,
+            evidence_ids=(receipt.id,)))
+        knowledge.link(project, recorded.id)
+        inventory.save_asset(project, None, AssetEdit(name=key, owner=owner,
+            reference=f"fixture:{reference}", authorization_reference="Synthetic operator scope",
+            category=category, revision=0, linked_run_id=recorded.id))
 `;
 
 const project = "Synthetic management review";
@@ -44,10 +71,16 @@ const afterSnapshot =
   "This operator note was saved after creating the recovery snapshot.";
 
 export function seedManagement(engine, database) {
-  execFileSync(resolve(engine, ".venv/bin/python"), ["-c", fixture, database], {
-    cwd: engine,
-    env: { ...process.env, PYTHONPATH: "src:." },
-  });
+  const visual =
+    process.env.ARGUS_RICH_VISUAL_FIXTURE === "1" ? ["visual"] : [];
+  execFileSync(
+    resolve(engine, ".venv/bin/python"),
+    ["-c", fixture, database, ...visual],
+    {
+      cwd: engine,
+      env: { ...process.env, PYTHONPATH: "src:." },
+    },
+  );
 }
 
 async function openProject(page, name = project) {
@@ -178,6 +211,7 @@ export async function exerciseManagement(
     );
   }
   await capture(budget, output, mode, "accounting");
+  if (output) await capture(page, output, mode, "accounting-full");
 
   const report = await openReport(page);
   await report.getByLabel("Review decision note").fill(decision);
@@ -209,6 +243,12 @@ export async function exerciseManagement(
   await expect(copy).toBeVisible();
   const recovery = await copy.innerText();
   await capture(data, output, mode, "recovery");
+  if (output) {
+    await data.evaluate((element) =>
+      element.scrollIntoView({ block: "start" }),
+    );
+    await capture(page, output, mode, "recovery-full");
+  }
   await data.getByLabel("Keep latest backups").fill("1");
   await data.getByRole("button", { name: "Save backup retention" }).click();
   await data.getByRole("button", { name: /Remove older backups/ }).click();

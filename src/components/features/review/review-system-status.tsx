@@ -3,6 +3,12 @@ import { operatorCopy } from "#/api/review/review-operator-copy";
 import { useQuery } from "@tanstack/react-query";
 import { reviewApi } from "#/api/review/review-api";
 import { BrandButton } from "#/components/features/settings/brand-button";
+import { ReviewStatus } from "./review-table";
+import {
+  settingsListContainerClassName,
+  settingsListDividerClassName,
+} from "#/utils/settings-list-classes";
+import { cn } from "#/utils/utils";
 
 const titles = {
   engine: "Engine",
@@ -69,7 +75,13 @@ export function ReviewSystemStatus() {
             {modes[status.data.mode]} {operatorCopy.checked}{" "}
             {new Date(status.data.checked_at).toLocaleString()}
           </p>
-          <ul className="divide-y divide-border rounded-lg border border-control bg-base-secondary px-4 text-sm">
+          <ul
+            className={cn(
+              settingsListContainerClassName,
+              settingsListDividerClassName,
+              "px-3 text-sm",
+            )}
+          >
             {status.data.components.map((item) => (
               <li key={item.component} className="flex flex-col gap-1 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -77,7 +89,17 @@ export function ReviewSystemStatus() {
                     {titles[item.component]}
                     {item.version ? ` · ${item.version}` : ""}
                   </strong>
-                  <span>
+                  <ReviewStatus
+                    tone={
+                      item.available === true
+                        ? item.component === "cairn"
+                          ? "info"
+                          : "success"
+                        : item.available === false
+                          ? "warning"
+                          : undefined
+                    }
+                  >
                     {item.available === true
                       ? item.component === "cairn"
                         ? operatorCopy.ledgerReadable
@@ -87,7 +109,7 @@ export function ReviewSystemStatus() {
                         : item.configured
                           ? operatorCopy.availabilityUnknown
                           : operatorCopy.unconfigured}
-                  </span>
+                  </ReviewStatus>
                 </div>
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
                   <span>

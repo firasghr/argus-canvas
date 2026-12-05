@@ -71,31 +71,45 @@ export function ReviewAppSettings() {
 
   return (
     <div data-testid="app-settings-screen" className="flex flex-col gap-6">
-      <LanguageInput
-        name="review-language"
-        defaultKey={i18n.resolvedLanguage ?? "en"}
-        onChange={(label) => {
-          const language = AvailableLanguages.find(
-            (item) => item.label === label,
-          );
-          if (language) void i18n.changeLanguage(language.value);
-        }}
-      />
-      <ThemeInput />
       <ReviewSettingsNavigation />
-      <div id="review-models" className="flex flex-col gap-3">
+      <div className="grid gap-3 rounded-lg border border-border bg-surface p-4 sm:grid-cols-2">
+        <LanguageInput
+          name="review-language"
+          defaultKey={i18n.resolvedLanguage ?? "en"}
+          onChange={(label) => {
+            const language = AvailableLanguages.find(
+              (item) => item.label === label,
+            );
+            if (language) void i18n.changeLanguage(language.value);
+          }}
+        />
+        <ThemeInput />
+      </div>
+      <div
+        id="review-models"
+        className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
+      >
         <LocalModelPicker />
         <ReviewModelUsage />
         <ReviewNamedProfiles />
       </div>
-      <div id="review-components">
+      <div
+        id="review-components"
+        className="rounded-lg border border-border bg-surface p-4"
+      >
         <ReviewSystemStatus />
       </div>
-      <div id="review-capabilities">
+      <div
+        id="review-capabilities"
+        className="rounded-lg border border-border bg-surface p-4"
+      >
         <ReviewCapabilities />
       </div>
       <ReviewSettingsAudit />
-      <div id="review-storage">
+      <div
+        id="review-storage"
+        className="rounded-lg border border-border bg-surface p-4"
+      >
         <ReviewDataManagement />
       </div>
       <p className="text-sm text-muted">{reviewCopy.reviewOnly}</p>

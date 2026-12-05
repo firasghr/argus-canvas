@@ -45,6 +45,7 @@ const project = "Desktop synthetic review";
 const note = "Operator confirmed the synthetic desktop persistence check.";
 const objective = "Record the outcome of the local fixture review.";
 let app;
+let keepFixture = false;
 
 async function findWindow(predicate) {
   for (let index = 0; index < 140; index += 1) {
@@ -282,6 +283,25 @@ try {
     },
   });
   await exerciseOperatorWorkspace(page, { mode: "desktop", output: shots });
+  if (shots) {
+    const original = await app.evaluate(({ BrowserWindow }) => {
+      const window =
+        BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+      const size = window.getSize();
+      window.setSize(850, 730);
+      return size;
+    });
+    await expect
+      .poll(() => page.evaluate(() => window.innerWidth))
+      .toBeLessThan(900);
+    await expect(page.getByTestId("root-layout")).toBeVisible();
+    await capture(page, "ui-resized");
+    await app.evaluate(({ BrowserWindow }, [width, height]) => {
+      const window =
+        BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+      window.setSize(width, height);
+    }, original);
+  }
   owned = reviewPid();
   await app.close();
   await processGone(owned);
@@ -344,7 +364,12 @@ try {
   console.log(
     "Packaged ARM64 ARGUS passed review auth, budgets, reports, private recovery, model-disabled operation, retry, and process cleanup.",
   );
+  if (process.env.ARGUS_KEEP_SYNTHETIC_DESKTOP_STATE === "1") {
+    await writeFile(configFile, JSON.stringify(configuration), { mode: 0o600 });
+    keepFixture = true;
+    console.log(`Synthetic desktop review data: ${state}`);
+  }
 } finally {
   await app?.close().catch(() => {});
-  await rm(state, { recursive: true, force: true });
+  if (!keepFixture) await rm(state, { recursive: true, force: true });
 }

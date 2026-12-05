@@ -21,6 +21,7 @@ import { projectPath } from "#/utils/project-paths";
 import { productCopy } from "#/api/review/review-product-copy";
 import { ReviewCairnGraph } from "./review-cairn-graph";
 import { ReviewRunReport } from "./review-run-report";
+import { ReviewCell, ReviewRow, ReviewTable } from "./review-table";
 
 const tabs = [
   { id: "evidence", label: reviewCopy.evidence, icon: Fingerprint },
@@ -92,36 +93,42 @@ function RecordedEvidence({ records }: { records: RunRecords }) {
   if (!records.evidence.length)
     return <p className="text-sm text-muted">{reviewCopy.noEvidence}</p>;
   return (
-    <ul className="flex flex-col gap-2">
+    <ReviewTable
+      columns={[productCopy.label, productCopy.source, productCopy.date]}
+    >
       {records.evidence.map((item, index) => (
-        <li
-          key={`${item.sha256}-${index}`}
-          className="flex flex-col gap-1 rounded-lg border border-control bg-base-secondary p-3 text-sm"
-        >
-          <strong>
+        <ReviewRow key={`${item.sha256}-${index}`}>
+          <ReviewCell className="min-w-36">
+            <strong>
+              {item.synthetic &&
+              records.verified_synthetic_digests?.includes(item.sha256)
+                ? reviewCopy.verifiedSynthetic
+                : item.synthetic
+                  ? reviewCopy.synthetic
+                  : reviewCopy.recordedEvidence}
+            </strong>
             {item.synthetic &&
-            records.verified_synthetic_digests?.includes(item.sha256)
-              ? reviewCopy.verifiedSynthetic
-              : item.synthetic
-                ? reviewCopy.synthetic
-                : reviewCopy.recordedEvidence}
-          </strong>
-          {item.synthetic &&
-            records.verified_synthetic_digests?.includes(item.sha256) && (
-              <span className="text-xs text-muted">
-                {reviewCopy.verifiedSyntheticDetail}
-              </span>
-            )}
-          <span className="break-words text-xs text-muted">
-            {item.kind} · {item.source} ·{" "}
-            {new Date(item.collected_at).toLocaleString()}
-          </span>
-          <code className="break-all text-xs text-muted">
-            {evidenceDigestAlgorithm} {item.sha256}
-          </code>
-        </li>
+              records.verified_synthetic_digests?.includes(item.sha256) && (
+                <p className="text-xs text-muted">
+                  {reviewCopy.verifiedSyntheticDetail}
+                </p>
+              )}
+            <p className="text-xs text-muted">{item.kind}</p>
+          </ReviewCell>
+          <ReviewCell className="min-w-40">
+            <p className="break-words text-xs">{item.source}</p>
+            <code className="block break-all text-xs text-muted">
+              {evidenceDigestAlgorithm} {item.sha256}
+            </code>
+          </ReviewCell>
+          <ReviewCell className="min-w-28 text-xs text-muted">
+            <time dateTime={item.collected_at}>
+              {new Date(item.collected_at).toLocaleString()}
+            </time>
+          </ReviewCell>
+        </ReviewRow>
       ))}
-    </ul>
+    </ReviewTable>
   );
 }
 

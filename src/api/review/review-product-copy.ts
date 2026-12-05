@@ -55,6 +55,7 @@ export const productCopy = {
   reportHelp:
     "Open the report for a linked run to inspect its replay, evidence, remediation and decisions.",
   label: "Record",
+  references: "References",
   state: "State",
   date: "Recorded at",
   task: "Recorded run and tasks",
