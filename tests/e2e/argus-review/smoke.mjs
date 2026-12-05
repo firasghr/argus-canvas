@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
@@ -16,7 +16,9 @@ const engine = resolve(
 );
 const python = resolve(engine, ".venv/bin/python");
 const dist = resolve(canvas, "dist-argus");
-const state = await mkdtemp(resolve(tmpdir(), "argus-review-e2e-"));
+const state = await realpath(
+  await mkdtemp(resolve(tmpdir(), "argus-review-e2e-")),
+);
 const database = resolve(state, "argus.sqlite3");
 const evidence = process.env.ARGUS_SCREENSHOTS_DIR;
 const model = process.env.ARGUS_REVIEW_OLLAMA_MODEL;
@@ -27,6 +29,8 @@ delete env.ARGUS_REVIEW_TOKEN;
 const fixture = `
 import sys
 from pathlib import Path
+from argus.cairn import project_snapshot
+from argus.cairn.ledger import GraphLedger
 from argus.controller import Controller
 from argus.fixture import FIXTURE_NAME, SENTINEL
 from argus.models import JobRequest, Scope
@@ -47,6 +51,16 @@ controller = Controller(store, ScopePolicy((workspace,)))
 run = controller.create(JobRequest(project_id="synthetic-fixture-run", idempotency_key="ui-smoke", workspace=workspace, scope=Scope(workspace_roots=(workspace,))))
 controller.queue(run.id)
 controller.execute(run.id)
+ledger_dir = db.parent / "ledger"
+ledger_dir.mkdir(mode=0o700)
+(db.parent / "cairn").mkdir(mode=0o700)
+cairn_id = "proj_001"
+wire = {
+    "project": {"id": cairn_id, "title": "Synthetic review fixture", "status": "active", "bootstrap_enabled": False, "created_at": "2026-01-01T00:00:00Z", "reason": None},
+    "facts": [{"id": "origin", "description": "Synthetic raw observation not visible"}, {"id": "goal", "description": "Record a defensive check"}],
+    "intents": [], "hints": [],
+}
+GraphLedger(ledger_dir / "graph.sqlite3").record(project_snapshot(wire, project_id=cairn_id, argus_run_id=run.id))
 `;
 
 const reservations = [createServer(), createServer()];
@@ -96,6 +110,12 @@ async function startService(
       String(port),
       "--port",
       String(controlPort),
+      "--cairn-socket",
+      resolve(state, "cairn/review.sock"),
+      "--cairn-token-file",
+      resolve(state, "cairn/access.token"),
+      "--cairn-ledger",
+      resolve(state, "ledger/graph.sqlite3"),
     ],
     {
       cwd: engine,
@@ -365,7 +385,7 @@ try {
   await expect(page).toHaveURL(`${base}/records`);
   await page.getByRole("button", { name: /synthetic-fixture-run/ }).click();
   await expect(
-    page.getByText("Synthetic record", { exact: true }),
+    page.getByText("Verified synthetic fixture", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/SHA-256 [0-9a-f]{64}/)).toBeVisible();
   await expect(
@@ -408,6 +428,94 @@ try {
   await saveScreenshot(page, "mobile");
   await page.getByTestId("sidebar-mobile-drawer-close").click();
   await page.setViewportSize({ width: 1440, height: 1000 });
+
+  const objective = "Record how the synthetic digest was confirmed.";
+  const projectNote = "Operator reviewed the fixture provenance.";
+  const remediation =
+    "Compare the expected digest again after the defensive change.";
+  const report =
+    "Draft: the synthetic fixture was verified. Cairn observations remain unverified.";
+  await page.getByTestId("project-sidebar-name").first().click();
+  const knowledge = page.getByRole("region", { name: "Project knowledge" });
+  await knowledge.getByLabel("Project objective").fill(objective);
+  await knowledge.getByRole("button", { name: "Save objective" }).click();
+  const references = knowledge.getByRole("region", {
+    name: "Evidence references",
+  });
+  await references
+    .getByRole("button", { name: "Link from recorded runs" })
+    .click();
+  const chooser = references.getByRole("combobox", {
+    name: "Choose a recorded run",
+  });
+  const fixtureOption = chooser.getByRole("option", {
+    name: /synthetic-fixture-run/,
+  });
+  await expect(fixtureOption).toHaveCount(1);
+  const linkedRun = await fixtureOption.getAttribute("value");
+  await chooser.selectOption(linkedRun);
+  await references.getByLabel("Link to a review session").selectOption(session);
+  await references
+    .getByRole("button", { name: "Link record", exact: true })
+    .click();
+  await expect(
+    references.getByRole("link", { name: "Evidence discussion" }),
+  ).toBeVisible();
+  const journal = knowledge.getByRole("region", { name: "Project journal" });
+  await journal.getByLabel("Project note", { exact: true }).fill(projectNote);
+  await journal.getByRole("button", { name: "Add to journal" }).click();
+  await expect(journal.getByText(projectNote)).toBeVisible();
+  await journal
+    .getByRole("combobox", { name: "Project journal" })
+    .selectOption("remediation");
+  await journal.getByLabel("Remediation summary").fill(remediation);
+  await journal.getByLabel("Related evidence").selectOption(linkedRun);
+  await journal.getByRole("button", { name: "Add to journal" }).click();
+  await expect(journal.getByText(remediation)).toBeVisible();
+  await knowledge.getByLabel("Report draft", { exact: true }).fill(report);
+  await knowledge.getByRole("button", { name: "Save report draft" }).click();
+  await expect(
+    knowledge.getByRole("button", { name: "Save report draft" }),
+  ).toBeDisabled();
+  if (evidence) {
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ ...viewport, height: 1500 });
+    await knowledge.screenshot({
+      path: resolve(evidence, "argus-project-knowledge.png"),
+      animations: "disabled",
+    });
+    await page.setViewportSize(viewport);
+  }
+  await references.getByRole("link", { name: /synthetic-fixture-run/ }).click();
+  const cairn = page.getByRole("region", { name: "Cairn fact provenance" });
+  await expect(
+    cairn.getByText("Recorded observation · Unverified"),
+  ).toBeVisible();
+  await expect(cairn.getByText(/origin · SHA-256 [0-9a-f]{64}/)).toBeVisible();
+  await expect(
+    cairn.getByText("Synthetic raw observation not visible"),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Verified synthetic fixture", { exact: true }),
+  ).toBeVisible();
+  await saveScreenshot(page, "project-record-provenance");
+  await page.goBack();
+  await references.getByRole("link", { name: "Evidence discussion" }).click();
+  await expect(page).toHaveURL(deepLink);
+  const evidencePanel = page.getByRole("heading", { name: "Session evidence" });
+  if (!(await evidencePanel.isVisible()))
+    await page.getByTestId("right-panel-toggle").click();
+  await expect(
+    page.getByRole("link", { name: linkedRun, exact: true }),
+  ).toBeVisible();
+  await page.getByTestId("right-panel-toggle").click();
+  const isolated = await fetch(
+    `${base}/review-api/projects/${second}/knowledge/records/${linkedRun}`,
+    {
+      headers: { Authorization: `Bearer ${reviewKeys[0]}` },
+    },
+  );
+  assert.equal(isolated.status, 404);
 
   const discussionTurns = page.getByTestId("review-discussion-turn");
   if (model) {
@@ -548,8 +656,60 @@ try {
     );
   }
 
+  await page.getByTestId("project-sidebar-name").first().click();
+  await expect(knowledge.getByLabel("Project objective")).toHaveValue(
+    objective,
+  );
+  await expect(
+    knowledge.getByRole("textbox", { name: "Report draft", exact: true }),
+  ).toHaveValue(report);
+  await expect(knowledge.getByText(remediation)).toBeVisible();
+  await expect(
+    references.getByRole("link", { name: "Evidence discussion" }),
+  ).toBeVisible();
+  const downloadPromise = page.waitForEvent("download");
+  await knowledge
+    .getByRole("button", { name: "Export project history" })
+    .click();
+  const download = await downloadPromise;
+  const exported = JSON.parse(await readFile(await download.path(), "utf8"));
+  assert.equal(exported.version, 2);
+  assert.equal(exported.project.id, first);
+  assert.equal(exported.documents.objective.body, objective);
+  assert.equal(exported.documents.report.body, report);
+  assert.equal(exported.evidence_references[0].run_id, linkedRun);
+  assert.match(
+    exported.evidence_references[0].receipts[0].sha256,
+    /^[a-f0-9]{64}$/,
+  );
+  assert.deepEqual(
+    exported.sessions.map((item) => item.id),
+    [session],
+  );
+  assert.equal(exported.sessions[0].messages[0].message, note);
+  if (model)
+    assert.ok(
+      exported.sessions[0].messages.some(
+        (item) =>
+          item.kind === "turn" && item.status === "complete" && item.answer,
+      ),
+    );
+
   await page.getByTestId("review-settings-link").click();
   await expect(page.getByTestId("app-settings-screen")).toBeVisible();
+  if (model) {
+    await expect(page.getByLabel("Evidence discussion model")).toHaveValue(
+      /Configured model unavailable/,
+    );
+    await expect(
+      page.getByRole("region", { name: "Recorded model usage" }),
+    ).toContainText(model);
+    await saveScreenshot(page, "project-model-usage");
+  } else {
+    await expect(page.getByLabel("Evidence discussion model")).toHaveValue(
+      "Model disabled",
+    );
+  }
   await saveScreenshot(page, "settings");
   await page.getByTestId("color-theme-input").click();
   await page.getByRole("option", { name: "ARGUS-Neutral" }).click();

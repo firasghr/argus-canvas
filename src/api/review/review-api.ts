@@ -16,6 +16,7 @@ export interface ReviewSession {
   id: string;
   title: string;
   discussion_enabled?: boolean;
+  linked_run_ids?: string[];
   messages: ReviewMessage[];
 }
 
@@ -70,6 +71,20 @@ export interface RunEvidence {
 export interface RunRecords {
   run: RunSummary;
   evidence: RunEvidence[];
+  verified_synthetic_digests: string[];
+  cairn?:
+    | { status: "not_configured" | "no_observation" | "unavailable" }
+    | {
+        status: "recorded";
+        receipt: {
+          sequence: number;
+          project_id: string;
+          digest: string;
+          recorded_at: string;
+          fact_count: number;
+        };
+        facts: { cairn_id: string; description_sha256: string }[];
+      };
   report_metadata: {
     evidence_count: number;
     synthetic_evidence_count: number;
@@ -83,6 +98,42 @@ export interface RunActivity {
   kind: string;
   actor: string;
   at: string;
+}
+
+export type KnowledgeDocumentKind = "objective" | "report";
+export interface KnowledgeDocument {
+  body: string;
+  revision: number;
+  updated_at: string;
+}
+export type KnowledgeEntryKind = "note" | "remediation";
+export interface ReviewKnowledge {
+  project: ReviewProject;
+  documents: Partial<Record<KnowledgeDocumentKind, KnowledgeDocument>>;
+  entries: {
+    sequence: number;
+    kind: KnowledgeEntryKind;
+    body: string;
+    run_id: string | null;
+    created_at: string;
+  }[];
+  records: {
+    run: RunSummary;
+    linked_at: string;
+    sessions: { id: string; title: string; linked_at: string }[];
+  }[];
+}
+
+export interface ReviewModelSettings {
+  model: string | null;
+  availability: "available" | "unavailable" | "disabled";
+  usage: {
+    model: string;
+    turns: number;
+    input_tokens: number | null;
+    output_tokens: number | null;
+    incomplete_counts: number;
+  }[];
 }
 
 export class ReviewApiError extends Error {
@@ -160,6 +211,11 @@ const projectPath = (projectId: string) =>
   `/projects/${encodeURIComponent(projectId)}`;
 const sessionPath = (projectId: string, sessionId: string) =>
   `${projectPath(projectId)}/sessions/${encodeURIComponent(sessionId)}`;
+const knowledgePath = (projectId: string) =>
+  `${projectPath(projectId)}/knowledge`;
+
+export const reviewRecordPath = (runId: string, projectId?: string) =>
+  `/records?${new URLSearchParams({ run: runId, ...(projectId ? { project: projectId } : {}) })}`;
 
 async function discuss(
   projectId: string,
@@ -223,6 +279,36 @@ export const reviewApi = {
       { signal },
     ),
   discuss,
+  knowledge: (project: string, signal?: AbortSignal) =>
+    request<ReviewKnowledge>(knowledgePath(project), { signal }),
+  saveDocument: (
+    project: string,
+    kind: KnowledgeDocumentKind,
+    body: string,
+    revision: number,
+  ) =>
+    request<{ revision: number }>(
+      `${knowledgePath(project)}/documents/${kind}`,
+      { body: { body, revision } },
+    ),
+  addKnowledgeEntry: (
+    project: string,
+    kind: KnowledgeEntryKind,
+    body: string,
+    runId?: string,
+  ) =>
+    request(`${knowledgePath(project)}/entries`, {
+      body: { kind, body, run_id: runId },
+    }),
+  linkRecord: (project: string, run: string, session?: string) =>
+    request(`${knowledgePath(project)}/records`, {
+      body: { run_id: run, session_id: session },
+    }),
+  async exportKnowledge(project: string) {
+    return (await responseFor(`${knowledgePath(project)}/export`)).blob();
+  },
+  modelSettings: (signal?: AbortSignal) =>
+    request<ReviewModelSettings>("/model", { signal }),
   appendNote: (projectId: string, sessionId: string, message: string) =>
     request(`${sessionPath(projectId, sessionId)}/notes`, {
       body: { message },
@@ -231,8 +317,11 @@ export const reviewApi = {
     request("/selection", { body: selection }),
   records: (offset: number, signal?: AbortSignal) =>
     request<RunSummary[]>(`/records?offset=${offset}`, { signal }),
-  record: (runId: string, signal?: AbortSignal) =>
-    request<RunRecords>(`/records/${encodeURIComponent(runId)}`, { signal }),
+  record: (runId: string, signal?: AbortSignal, project?: string) =>
+    request<RunRecords>(
+      `${project ? knowledgePath(project) : ""}/records/${encodeURIComponent(runId)}`,
+      { signal },
+    ),
   activity: (runId: string, after: number, signal?: AbortSignal) =>
     request<RunActivity[]>(
       `/records/${encodeURIComponent(runId)}/activity?after=${after}`,
