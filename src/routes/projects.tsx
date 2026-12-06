@@ -1,3 +1,4 @@
+import { operatorCopy } from "#/api/review/review-operator-copy";
 import React from "react";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -16,16 +17,37 @@ import type { Project } from "#/api/projects-service/projects-service.api";
 import { useNavigation } from "#/context/navigation-context";
 import { settingsLikeMainScrollClassName } from "#/utils/settings-like-page-layout-classes";
 import { projectPath } from "#/utils/project-paths";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { reviewCopy } from "#/api/review/review-copy";
+import { useQuery } from "@tanstack/react-query";
+import { reviewApi } from "#/api/review/review-api";
+import { EditProjectModal } from "#/components/features/projects/edit-project-modal";
+import { ReviewActionsMenu } from "#/components/features/review/review-actions-menu";
+import {
+  displaySuccessToast,
+  displayErrorToast,
+} from "#/utils/custom-toast-handlers";
+import { downloadBlob } from "#/utils/utils";
+import { asProject } from "#/api/review/review-projects";
 
 /** One project in the list, with how many of its conversations need the user. */
-function ProjectRow({ project }: { project: Project }) {
+function ProjectRow({
+  project,
+  archived = false,
+}: {
+  project: Project;
+  archived?: boolean;
+}) {
   const { t } = useTranslation("openhands");
   const needsYou = useProjectNeedsYouCount(project.id);
-  return (
+  const { navigate } = useNavigation();
+  const [edit, setEdit] = React.useState<"edit" | "archive">();
+  const [exporting, setExporting] = React.useState(false);
+  const row = (
     <NavigationLink
       to={projectPath(project.id)}
       data-testid="project-row"
-      className="flex flex-col gap-1 rounded-lg border border-control bg-base-secondary px-4 py-3 hover:bg-contrast/5"
+      className="flex min-w-0 flex-1 flex-col gap-1 rounded-lg border border-control bg-base-secondary px-4 py-3 hover:bg-contrast/5"
     >
       <span className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-sm font-medium text-foreground">
@@ -47,6 +69,97 @@ function ProjectRow({ project }: { project: Project }) {
       ) : null}
     </NavigationLink>
   );
+  if (!ARGUS_REVIEW) return row;
+  const path = projectPath(project.id);
+  return (
+    <div className="flex items-center gap-2">
+      {row}
+      <ReviewActionsMenu
+        label={`Actions for ${project.name}`}
+        actions={[
+          { label: "Open project", run: () => navigate(path) },
+          ...(!archived
+            ? [
+                {
+                  label: "Edit project name and summary",
+                  run: () => setEdit("edit"),
+                },
+                {
+                  label: "Edit project goal",
+                  run: () => navigate(`${path}#knowledge-objective-objective`),
+                },
+              ]
+            : []),
+          {
+            label: archived
+              ? operatorCopy.restoreProject
+              : operatorCopy.archiveProject,
+            run: () => setEdit("archive"),
+          },
+          {
+            label: reviewCopy.exportProject,
+            disabled: exporting,
+            run: () => {
+              setExporting(true);
+              void reviewApi
+                .exportKnowledge(project.id)
+                .then((blob) => {
+                  downloadBlob(blob, `argus-project-${project.id}.json`);
+                  displaySuccessToast(reviewCopy.exportReady);
+                })
+                .catch(() => displayErrorToast(reviewCopy.exportFailed))
+                .finally(() => setExporting(false));
+            },
+          },
+        ]}
+      />
+      {edit && (
+        <EditProjectModal
+          project={project}
+          confirmArchive={edit === "archive"}
+          onClose={() => setEdit(undefined)}
+          onDeleted={() => setEdit(undefined)}
+        />
+      )}
+    </div>
+  );
+}
+
+function ArchivedProjects() {
+  const archive = useQuery({
+    queryKey: ["argus-review", "archived-projects"],
+    queryFn: ({ signal }) => reviewApi.projects(true, signal),
+    retry: false,
+    meta: { disableToast: true },
+  });
+  if (archive.isError)
+    return (
+      <p role="alert" className="text-sm text-danger">
+        {operatorCopy.archiveLoadFailed}
+      </p>
+    );
+  if (!archive.data)
+    return (
+      <p role="status" className="text-sm text-muted">
+        {operatorCopy.archiveLoading}
+      </p>
+    );
+  if (!archive.data.length)
+    return (
+      <p className="text-sm text-muted">{operatorCopy.noArchivedProjects}</p>
+    );
+  return (
+    <ul
+      className="flex flex-col gap-2"
+      aria-label={operatorCopy.archivedProjects}
+    >
+      {[...archive.data].reverse().map((item) => (
+        <li key={item.id}>
+          <ProjectRow project={asProject(item)} archived />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** /projects: the active backend's projects, and New project. */
@@ -56,6 +169,7 @@ export default function ProjectsPage() {
   const { data: projects, isLoading, isError } = useProjects();
   const { navigate } = useNavigation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const showingArchive = ARGUS_REVIEW && searchParams.get("archived") === "1";
   // The sidebar's "+" opens this page with ?new=1.
   const isCreating = enabled && searchParams.get("new") === "1";
   const setIsCreating = (open: boolean) =>
@@ -72,6 +186,8 @@ export default function ProjectsPage() {
   let body: React.ReactNode;
   if (!enabled) {
     body = <ProjectsOffNotice />;
+  } else if (showingArchive) {
+    body = <ArchivedProjects />;
   } else if (isLoading) {
     body = <p className="text-sm text-muted">{t(I18nKey.PROJECTS$LOADING)}</p>;
   } else if (isError) {
@@ -81,7 +197,7 @@ export default function ProjectsPage() {
   } else if (!projects?.length) {
     body = (
       <p data-testid="projects-empty" className="text-sm text-muted">
-        {t(I18nKey.PROJECTS$EMPTY)}
+        {ARGUS_REVIEW ? reviewCopy.firstUseNext : t(I18nKey.PROJECTS$EMPTY)}
       </p>
     );
   } else {
@@ -106,7 +222,9 @@ export default function ProjectsPage() {
                 {t(I18nKey.PROJECTS$TITLE)}
               </h1>
               <p className="max-w-2xl text-sm text-muted">
-                {t(I18nKey.PROJECTS$DESCRIPTION)}
+                {ARGUS_REVIEW
+                  ? reviewCopy.projectDescription
+                  : t(I18nKey.PROJECTS$DESCRIPTION)}
               </p>
             </div>
             {enabled ? (
@@ -121,6 +239,26 @@ export default function ProjectsPage() {
               </BrandButton>
             ) : null}
           </div>
+          {ARGUS_REVIEW && (
+            <div>
+              <BrandButton
+                type="button"
+                variant="secondary"
+                onClick={() =>
+                  setSearchParams((params) => {
+                    const next = new URLSearchParams(params);
+                    if (showingArchive) next.delete("archived");
+                    else next.set("archived", "1");
+                    return next;
+                  })
+                }
+              >
+                {showingArchive
+                  ? operatorCopy.activeProjects
+                  : operatorCopy.archivedProjects}
+              </BrandButton>
+            </div>
+          )}
           {body}
         </div>
       </main>

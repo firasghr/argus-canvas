@@ -13,6 +13,8 @@ import {
 import "./tailwind.css";
 import "./index.css";
 import React from "react";
+import { APP_PRODUCT_NAME, ARGUS_REVIEW } from "#/utils/review-mode";
+import { ReviewConnection } from "#/components/features/review/review-connection";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
 import {
@@ -318,20 +320,29 @@ export const links: LinksFunction = () => [
   {
     rel: "icon",
     type: "image/svg+xml",
-    href: buildAgentCanvasPath("/favicon.svg"),
+    href: buildAgentCanvasPath(ARGUS_REVIEW ? "/argus.svg" : "/favicon.svg"),
   },
   {
     rel: "manifest",
-    href: buildAgentCanvasPath("/site.webmanifest"),
+    href: buildAgentCanvasPath(
+      ARGUS_REVIEW ? "/argus.webmanifest" : "/site.webmanifest",
+    ),
   },
 ];
 
 export const meta: MetaFunction = () => [
-  { title: "OpenHands" },
-  { name: "description", content: "Let's Start Building!" },
+  { title: APP_PRODUCT_NAME },
+  {
+    name: "description",
+    content: ARGUS_REVIEW ? "Local review workspace" : "Let's Start Building!",
+  },
 ];
 
 export default function App() {
+  return ARGUS_REVIEW ? <ReviewConnection /> : <OpenHandsApp />;
+}
+
+function OpenHandsApp() {
   // Flag-based gate: in public mode (VITE_AUTH_REQUIRED=true) with no
   // session key yet, show the auth screen immediately — no network
   // round-trip needed.

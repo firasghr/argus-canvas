@@ -10,6 +10,9 @@ import { AgentServerClient } from "@openhands/typescript-client/clients";
 
 import { getAgentServerClientOptions } from "../agent-server-client-options";
 import { artifactMediaType } from "#/utils/project-artifact-kind";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { reviewApi } from "#/api/review/review-api";
+import { asProject } from "#/api/review/review-projects";
 
 export interface ProjectSummary {
   id: string;
@@ -123,6 +126,7 @@ export const projectIdKey = (id: string) => id.replace(/-/g, "").toLowerCase();
 
 class ProjectsService {
   static async listProjects(): Promise<Project[]> {
+    if (ARGUS_REVIEW) return (await reviewApi.projects()).map(asProject);
     const response = await client().request<{ projects?: Project[] }>({
       method: "GET",
       path: "/api/projects",
@@ -134,6 +138,9 @@ class ProjectsService {
   }
 
   static async getProject(projectId: string): Promise<Project> {
+    if (ARGUS_REVIEW) {
+      return asProject(await reviewApi.project(projectId));
+    }
     return client().request<Project>({
       method: "GET",
       path: projectPath(projectId),
@@ -141,6 +148,9 @@ class ProjectsService {
   }
 
   static async createProject(input: CreateProjectInput): Promise<Project> {
+    if (ARGUS_REVIEW) {
+      return asProject(await reviewApi.createProject(input.name));
+    }
     return client().request<Project>({
       method: "POST",
       path: "/api/projects",

@@ -65,6 +65,10 @@ export type CommandMenuItemId =
   | "app-settings"
   | "secrets-settings"
   | "experimental-settings"
+  | "review-projects"
+  | "review-records"
+  | `review-project-${string}`
+  | `review-session-${string}`
   | "toggle-sidebar";
 
 export interface CommandMenuItemDefinition {

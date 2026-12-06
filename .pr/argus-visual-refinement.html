@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARGUS visual refinement</title>
+<style>
+  body{margin:0;padding:24px;background:#f5f6f8;color:#20242c;font:15px/1.55 system-ui,sans-serif}
+  main{max-width:2380px;margin:auto}h1{font-size:28px;margin:0}h2{font-size:18px;margin:30px 0 8px}
+  p{margin:6px 0 18px;max-width:80ch;color:#505969}a{color:#15498c}a:focus-visible{outline:2px solid #15498c;outline-offset:4px}
+  .pair,.responsive{display:grid;gap:16px;align-items:start}.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .responsive{grid-template-columns:repeat(3,minmax(0,390px))}figure{margin:0;min-width:0}
+  figcaption{margin-bottom:6px;font-weight:600}img{display:block;box-sizing:border-box;width:100%;height:auto;border:1px solid #d1d7e0;border-radius:8px}
+  @media(max-width:800px){.pair{grid-template-columns:1fr}.responsive{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),390px))}}
+</style>
+</head>
+<body><main>
+<h1>ARGUS visual refinement</h1>
+<p>Overview and Findings from the packaged Apple Silicon app. Both desktop images in the first row use a 1600 × 1000 logical viewport. Select an image to see it at full size.</p>
+<div class="pair" id="comparison">
+<figure><figcaption>Owner reference · Findings</figcaption><a href="https://raw.githubusercontent.com/BaaRai/ARTEX/8f2fd634be17e58995043159813642654e3c22c5/screenshots/findings.png"><img src="https://raw.githubusercontent.com/BaaRai/ARTEX/8f2fd634be17e58995043159813642654e3c22c5/screenshots/findings.png" width="1600" height="1000" alt="ARTEX Findings reference supplied by the owner"></a></figure>
+<figure><figcaption>ARGUS Findings · Light+</figcaption><a href="../docs/verification/argus-native-review/visual-refinement/findings.png"><img src="../docs/verification/argus-native-review/visual-refinement/findings.png" width="1600" height="1000" alt="ARGUS Findings with a compact filter bar and recorded evidence links"></a></figure>
+</div>
+<h2>Project Overview</h2>
+<div class="pair">
+<figure><figcaption>Light+</figcaption><a href="../docs/verification/argus-native-review/visual-refinement/workspace.png"><img src="../docs/verification/argus-native-review/visual-refinement/workspace.png" alt="Overview showing project objective, recent activity, coverage and status"></a></figure>
+<figure><figcaption>OpenHands Neutral</figcaption><a href="../docs/verification/argus-native-review/visual-refinement/workspace-dark.png"><img src="../docs/verification/argus-native-review/visual-refinement/workspace-dark.png" alt="The same project Overview in OpenHands Neutral"></a></figure>
+</div>
+<h2>Selected finding</h2>
+<div class="pair">
+<figure><figcaption>Light+</figcaption><a href="../docs/verification/argus-native-review/visual-refinement/finding-details.png"><img src="../docs/verification/argus-native-review/visual-refinement/finding-details.png" alt="Light findings table and selected record reading panel side by side"></a></figure>
+<figure><figcaption>OpenHands Neutral</figcaption><a href="../docs/verification/argus-native-review/visual-refinement/finding-details-dark.png"><img src="../docs/verification/argus-native-review/visual-refinement/finding-details-dark.png" alt="Dark findings table and selected record reading panel side by side"></a></figure>
+</div>
+<h2>Findings in OpenHands Neutral</h2>
+<div class="pair"><figure><a href="../docs/verification/argus-native-review/visual-refinement/findings-dark.png"><img src="../docs/verification/argus-native-review/visual-refinement/findings-dark.png" alt="OpenHands Neutral Findings showing the full table"></a></figure></div>
+<h2>Responsive · 390 × 844</h2>
+<div class="responsive">
+<figure><figcaption>Overview</figcaption><a href="../docs/verification/argus-native-review/visual-refinement/workspace-responsive.png"><img src="../docs/verification/argus-native-review/visual-refinement/workspace-responsive.png" alt="Narrow Overview with horizontal project navigation and stacked metrics"></a></figure>
+<figure><figcaption>Findings</figcaption><a href="../docs/verification/argus-native-review/visual-refinement/findings-responsive.png"><img src="../docs/verification/argus-native-review/visual-refinement/findings-responsive.png" alt="Narrow Findings with wrapped filters and a compact table"></a></figure>
+<figure><figcaption>Reading panel</figcaption><a href="../docs/verification/argus-native-review/visual-refinement/finding-details-responsive.png"><img src="../docs/verification/argus-native-review/visual-refinement/finding-details-responsive.png" alt="Narrow Findings with a bottom reading panel and the recorded report link"></a></figure>
+</div>
+<h2>Implementation</h2>
+<p>The project frame retains the native OpenHands navigation and session controls. A compact sidebar, a 52-pixel toolbar and one surface treatment now run through both checkpoint screens. The selected record opens beside the list on desktop and below the available reading area on narrow screens. The existing review API provides the same records and actions.</p>
+<p><a href="../docs/verification/argus-native-review/FINAL_VISUAL_REFINEMENT.md">Source mapping and verification</a> · <a href="https://github.com/firasghr/argus-canvas/blob/428cc1062956ae76cbc1c363bf789295be87a9e2/docs/verification/argus-native-review/project-screen-checkpoint/findings.png">Previous checkpoint</a></p>
+</main></body></html>

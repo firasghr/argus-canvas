@@ -6,10 +6,14 @@ import { SUGGESTIONS } from "#/utils/suggestions";
 import { useConversationStore } from "#/stores/conversation-store";
 
 interface ChatSuggestionsProps {
-  onSuggestionsClick: (value: string) => void;
+  onSuggestionsClick?: (value: string) => void;
+  title?: string;
 }
 
-export function ChatSuggestions({ onSuggestionsClick }: ChatSuggestionsProps) {
+export function ChatSuggestions({
+  onSuggestionsClick,
+  title,
+}: ChatSuggestionsProps) {
   const { t } = useTranslation("openhands");
   const { shouldHideSuggestions } = useConversationStore();
 
@@ -28,20 +32,22 @@ export function ChatSuggestions({ onSuggestionsClick }: ChatSuggestionsProps) {
             a session group above it stays usable. */}
           <div className="flex flex-col items-center p-4 rounded-xl w-full">
             <span className="pb-6 text-title font-medium leading-5 text-contrast">
-              {t(I18nKey.LANDING$TITLE)}
+              {title ?? t(I18nKey.LANDING$TITLE)}
             </span>
           </div>
-          <div className="pointer-events-auto">
-            <Suggestions
-              suggestions={Object.entries(SUGGESTIONS.repo)
-                .slice(0, 4)
-                .map(([label, value]) => ({
-                  label,
-                  value,
-                }))}
-              onSuggestionClick={onSuggestionsClick}
-            />
-          </div>
+          {onSuggestionsClick && (
+            <div className="pointer-events-auto">
+              <Suggestions
+                suggestions={Object.entries(SUGGESTIONS.repo)
+                  .slice(0, 4)
+                  .map(([label, value]) => ({
+                    label,
+                    value,
+                  }))}
+                onSuggestionClick={onSuggestionsClick}
+              />
+            </div>
+          )}
         </motion.div>
       )}
     </AnimatePresence>

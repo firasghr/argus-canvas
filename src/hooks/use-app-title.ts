@@ -7,9 +7,19 @@ import {
   useCanvasExtensionsRuntime,
 } from "#/components/features/canvas-extensions/canvas-extensions-runtime";
 
-const APP_TITLE = "OpenHands";
+import {
+  APP_PRODUCT_NAME as APP_TITLE,
+  ARGUS_REVIEW,
+} from "#/utils/review-mode";
+import { useReviewSession } from "#/hooks/query/use-review";
 
-export const useAppTitle = () => {
+const useReviewTitle = () => {
+  const { conversationId } = useParams<{ conversationId: string }>();
+  const { session } = useReviewSession(conversationId);
+  return session ? `${session.title} | ${APP_TITLE}` : APP_TITLE;
+};
+
+const useOpenHandsTitle = () => {
   const appRoute = useMatch("/extensions/:extensionName/*");
   const { pages } = useCanvasExtensionsRuntime();
   const appPage = selectCanvasExtensionPage(
@@ -41,3 +51,5 @@ export const useAppTitle = () => {
 
   return emoji ? `${emoji} ${baseTitle}` : baseTitle;
 };
+
+export const useAppTitle = ARGUS_REVIEW ? useReviewTitle : useOpenHandsTitle;

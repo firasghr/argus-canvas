@@ -5,6 +5,33 @@ import { ProjectSidebar } from "#/components/features/projects/project-sidebar/p
 import { useProjectView } from "#/hooks/query/use-conversation-project";
 import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 import { MarsSessionPanel } from "./mars-session-panel";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { useReviewSessions } from "#/hooks/query/use-review";
+import { asProjectConversation } from "#/api/review/review-projects";
+import { ReviewConversationList } from "#/components/features/projects/project-sidebar/project-conversation-list";
+import { useTranslation } from "react-i18next";
+import { I18nKey } from "#/i18n/declaration";
+import { ReviewProjectRail } from "#/components/features/review/review-project-navigation";
+
+function ReviewHistoryList() {
+  const { t } = useTranslation("openhands");
+  const { data, isError } = useReviewSessions();
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-border px-2.5 pb-3 pt-3 custom-scrollbar-always">
+      {isError ? (
+        <p className="text-sm text-danger">{t(I18nKey.PROJECTS$LOAD_FAILED)}</p>
+      ) : !data ? (
+        <p className="text-sm text-muted">{t(I18nKey.PROJECTS$LOADING)}</p>
+      ) : (
+        <ReviewConversationList
+          conversations={data
+            .filter((session) => !session.archived_at)
+            .map(asProjectConversation)}
+        />
+      )}
+    </div>
+  );
+}
 
 interface SidebarConversationListProps {
   /**
@@ -37,7 +64,9 @@ export function SidebarConversationList({
   const { conversationId } = useOptionalConversationId();
 
   if (collapsed) {
-    return null;
+    return ARGUS_REVIEW && projectView ? (
+      <ReviewProjectRail project={projectView.projectId} collapsed />
+    ) : null;
   }
 
   // A Managed Agents session's unit of work is the session, so its agent's
@@ -64,7 +93,9 @@ export function SidebarConversationList({
           the aside; clipping would inset the border. Scroll stays on the inner
           list. */}
       <div className="flex min-h-0 w-full flex-1 flex-col">
-        {showMarsSessions ? (
+        {ARGUS_REVIEW ? (
+          <ReviewHistoryList />
+        ) : showMarsSessions ? (
           <MarsSessionPanel backend={backend} />
         ) : (
           <ConversationPanel />

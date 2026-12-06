@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARGUS review workspace usability</title>
+<style>
+  body { margin: 0; background: #fbfbf8; color: #272b30; font: 16px/1.55 system-ui, sans-serif; }
+  main { max-width: 960px; margin: auto; padding: 36px 22px 80px; }
+  header { padding-bottom: 14px; border-bottom: 1px solid #dcded9; }
+  h1 { font-size: 2em; line-height: 1.15; margin: 8px 0; }
+  h2 { font-size: 1.25em; margin: 0 0 12px; }
+  nav { margin: 20px 0 30px; display: flex; flex-wrap: wrap; gap: 12px 20px; }
+  a { color: #215394; }
+  section { margin-top: 28px; padding-top: 24px; border-top: 1px solid #dcded9; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pair div { padding: 14px; background: white; border: 1px solid #dcded9; border-radius: 6px; }
+  .pair div:nth-child(2) { border-color: #8da9c8; background: #eff6fc; }
+  .pair p { margin: 4px 0 8px; }
+  img { display: block; width: 100%; border: 1px solid #dcded9; border-radius: 6px; }
+  @media (max-width: 620px) { .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>ARGUS review workspace usability</h1>
+<p>Move between findings, evidence and reports without losing your place. Start a chat with a clear choice between saving a note and asking the local model.</p>
+</header>
+<nav aria-label="Review sections">
+<a href="#navigation">Navigation</a>
+<a href="#chat">Conversations</a>
+<a href="#projects">Projects</a>
+<a href="#verification">Walkthrough and checks</a>
+</nav>
+<section id="navigation">
+<h2>Findings and reports keep the review context</h2>
+<div class="pair">
+<div><strong>Previous flow</strong><p>Opening a record left list filters and selected rows behind.</p><a href="https://github.com/firasghr/argus-canvas/blob/37e81a552b627328b2f2a859b60d91e215fd9e38/src/components/features/review/review-product-workspace.tsx#L101"><code>ReviewCatalogView</code></a></div>
+<div><strong>Sprint flow</strong><p>List view and selection travel in the URL. Back returns to the source entry and restores its scroll position.</p><a href="https://github.com/firasghr/argus-canvas/blob/2f93c00917558df846a8115fdc20c9e5e383568e/src/components/features/review/review-history-navigation.tsx#L125"><code>useReviewContextReturn</code></a></div>
+</div>
+</section>
+<section id="chat">
+<h2>The composer explains what it will send</h2>
+<div class="pair">
+<div><strong>Previous flow</strong><p>Selecting evidence also changed how the next message would be submitted.</p><a href="https://github.com/firasghr/argus-canvas/blob/37e81a552b627328b2f2a859b60d91e215fd9e38/src/components/features/review/review-conversation.tsx#L132"><code>ReviewChat</code></a></div>
+<div><strong>Sprint flow</strong><p>The conversation separates saved notes from messages for the local model and shows readiness and allowance beside the composer.</p><a href="https://github.com/firasghr/argus-canvas/blob/2f93c00917558df846a8115fdc20c9e5e383568e/src/components/features/review/review-conversation.tsx#L142"><code>ReviewChat</code></a></div>
+</div>
+</section>
+<section id="projects">
+<h2>Project actions are visible in the list</h2>
+<div class="pair">
+<div><strong>Previous flow</strong><p>Opening a project was how users reached most project actions.</p><a href="https://github.com/firasghr/argus-canvas/blob/37e81a552b627328b2f2a859b60d91e215fd9e38/src/routes/projects.tsx#L27"><code>ProjectRow</code></a></div>
+<div><strong>Sprint flow</strong><p>The project row offers edit, archive, restore and export. Edit dialogs confirm dismissal when the form has unsaved changes.</p><a href="https://github.com/firasghr/argus-canvas/blob/2f93c00917558df846a8115fdc20c9e5e383568e/src/routes/projects.tsx#L34"><code>ProjectRow</code></a></div>
+</div>
+</section>
+<section id="verification">
+<h2>Walkthrough and checks</h2>
+<p>The Apple Silicon walkthrough uses synthetic projects and records. The checklist covers the exercised journeys, startup commands and actions that still need an Engine contract.</p>
+<p><a href="../docs/verification/argus-native-review/usability-sprint/ARGUS-UX-walkthrough.mp4">Watch the walkthrough</a> · <a href="../docs/verification/argus-native-review/UX_USABILITY_SPRINT.md">Read the verification checklist</a> · <a href="../docs/verification/argus-native-review/usability-sprint/first-use.png">See first use</a> · <a href="../docs/verification/argus-native-review/usability-sprint/usability-mobile-chat.png">See narrow chat</a></p>
+<div class="pair">
+<a href="../docs/verification/argus-native-review/usability-sprint/light-chat.png"><img src="../docs/verification/argus-native-review/usability-sprint/light-chat.png" alt="ARGUS chat in Light+ showing note and AI message choices"></a>
+<a href="../docs/verification/argus-native-review/usability-sprint/dark-findings.png"><img src="../docs/verification/argus-native-review/usability-sprint/dark-findings.png" alt="ARGUS Findings in the OpenHands Neutral dark theme"></a>
+</div>
+</section>
+</main></body></html>

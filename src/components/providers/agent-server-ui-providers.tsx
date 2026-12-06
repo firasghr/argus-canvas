@@ -18,6 +18,7 @@ import { ActiveBackendProvider } from "#/contexts/active-backend-context";
 import { CloudOrganizationBoundary } from "#/components/features/backends/cloud-organization-boundary";
 import { useHydrateFreeModels } from "#/hooks/query/use-free-models";
 import type { TelemetryConfig } from "#/services/telemetry";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
 import { TelemetryProvider } from "./telemetry-provider";
 import {
   AgentServerUIRoot,
@@ -111,7 +112,7 @@ export function AgentServerUIProviders({
       : false;
   const content = (
     <TelemetryProvider config={posthogConfig}>
-      <FreeModelsHydrator />
+      {ARGUS_REVIEW ? null : <FreeModelsHydrator />}
       {resolveCloudOrganization ? (
         <CloudOrganizationBoundary>{children}</CloudOrganizationBoundary>
       ) : (
@@ -138,7 +139,7 @@ export function AgentServerUIProviders({
     <I18nextProvider i18n={resolvedI18n} defaultNS={OPENHANDS_I18N_NAMESPACE}>
       <QueryClientProvider client={resolvedQueryClient}>
         <ActiveBackendProvider>
-          <PendingTaskAttachmentDelivery />
+          {ARGUS_REVIEW ? null : <PendingTaskAttachmentDelivery />}
           {wrappedContent}
         </ActiveBackendProvider>
       </QueryClientProvider>
