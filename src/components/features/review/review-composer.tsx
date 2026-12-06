@@ -13,6 +13,9 @@ export function ReviewComposer({
   onSubmit,
   onFailure,
   onStop,
+  suggestion,
+  toolbar,
+  context,
   submissionDisabled = false,
 }: {
   placeholder: string;
@@ -20,6 +23,9 @@ export function ReviewComposer({
   onSubmit: (message: string) => Promise<void>;
   onFailure: (error: unknown) => void;
   onStop?: () => void;
+  suggestion?: { text: string };
+  toolbar?: React.ReactNode;
+  context?: React.ReactNode;
   submissionDisabled?: boolean;
 }) {
   const input = React.useRef<HTMLDivElement>(null);
@@ -30,10 +36,25 @@ export function ReviewComposer({
   const { canResize, handleGripMouseDown, handleGripTouchStart, smartResize } =
     useGripResize(input, null);
 
-  const update = () => {
+  const update = React.useCallback(() => {
     setHasText(Boolean(input.current?.innerText.trim()));
     smartResize();
-  };
+  }, [smartResize]);
+
+  const appliedSuggestion = React.useRef(suggestion);
+  React.useEffect(() => {
+    const element = input.current;
+    if (!element || !suggestion || appliedSuggestion.current === suggestion)
+      return;
+    appliedSuggestion.current = suggestion;
+    if (saving.current) return;
+    const draft = element.innerText.trimEnd();
+    element.textContent = draft
+      ? `${draft}\n\n${suggestion.text}`
+      : suggestion.text;
+    focusContentEditableAtEnd(element);
+    update();
+  }, [suggestion, update]);
 
   const submit = async () => {
     const element = input.current;
@@ -75,6 +96,8 @@ export function ReviewComposer({
         buttonClassName=""
         placeholder={placeholder}
         textOnlySubmitLabel={submitLabel}
+        textOnlyToolbar={toolbar}
+        textOnlyContext={context}
         onStopTextOnly={pending ? onStop : undefined}
         handleSubmit={() => {
           void submit();

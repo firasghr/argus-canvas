@@ -20,6 +20,15 @@ export const intelligenceCopy = {
   sourcePickerHelp:
     "Choose up to four sources. Only the text shown here is shared with the local model for this question.",
   sourceLabel: "Selected project sources",
+  reference: "reference",
+  references: "references",
+  providedSources: "Provided to ARGUS",
+  selectedSources: "Selected for this question",
+  modelMention: "Mentioned in the answer",
+  unmatchedReferences: (numbers: string) =>
+    `Answer mentions ${numbers} without a matching reference.`,
+  technicalDetails: "Technical details",
+  digestLabel: "SHA-256",
   clearSources: "Clear selected sources",
   question: "Question about selected project sources",
   sources: "Sources used for this answer",

@@ -130,6 +130,8 @@ interface MarkdownRendererProps {
    * blocks, anchor targets, etc.).
    */
   allowHtml?: boolean;
+  /** Format untrusted review text without live links, images or diagrams. */
+  inert?: boolean;
   /**
    * The content is still being appended to (a streamed reply). Finished
    * blocks are then parsed once and only the tail is re-parsed per update,
@@ -160,6 +162,12 @@ const urlTransform = (url: string) =>
 // Conversation mentions open in place whichever link renderer is in use.
 const standardLink = withConversationMentions(anchor);
 const plainLink = withConversationMentions();
+const inertComponents: Components = {
+  a: ({ children }) => <span>{children}</span>,
+  img: ({ alt }) => (alt ? <span>{alt}</span> : null),
+  code: (props) =>
+    React.createElement(code, { ...props, allowDiagrams: false }),
+};
 
 function MarkdownBlockComponent({
   source,
@@ -253,6 +261,7 @@ function MarkdownRendererComponent({
   includeStandard = false,
   includeHeadings = false,
   allowHtml = true,
+  inert = false,
   streaming = false,
 }: MarkdownRendererProps) {
   // Build the components object with defaults and optional additions.
@@ -285,15 +294,16 @@ function MarkdownRendererComponent({
       ...(customComponents?.a && {
         a: withConversationMentions(customComponents.a),
       }),
+      ...(inert && inertComponents),
     }),
-    [customComponents, includeStandard, includeHeadings],
+    [customComponents, includeStandard, includeHeadings, inert],
   );
 
   const { blocks, clock } = useStreamedMarkdownBlocks(
     content ?? children ?? "",
     streaming,
   );
-  const rehypePlugins = allowHtml ? htmlRehypePlugins : undefined;
+  const rehypePlugins = allowHtml && !inert ? htmlRehypePlugins : undefined;
 
   // Blocks render as siblings in one wrapper, joined by the newline the
   // parser puts between top-level blocks, so the DOM (and `first:` / `last:`

@@ -43,6 +43,8 @@ interface ChatInputContainerProps {
   mentionSelectedIndex?: number;
   onMentionSelect?: (item: ConversationMentionItem) => void;
   textOnlySubmitLabel?: string;
+  textOnlyToolbar?: React.ReactNode;
+  textOnlyContext?: React.ReactNode;
   onStopTextOnly?: () => void;
 }
 
@@ -76,6 +78,8 @@ export function ChatInputContainer({
   mentionSelectedIndex = 0,
   onMentionSelect,
   textOnlySubmitLabel,
+  textOnlyToolbar,
+  textOnlyContext,
   onStopTextOnly,
 }: ChatInputContainerProps) {
   const conversationMode = useConversationStore(
@@ -97,6 +101,7 @@ export function ChatInputContainer({
       {isDragOver && <DragOver />}
 
       {textOnlySubmitLabel ? null : <UploadedFiles />}
+      {textOnlyContext}
 
       {/* Wrapper so the slash menu anchors just above the input row,
           not above the entire (possibly resized) container */}
@@ -129,18 +134,21 @@ export function ChatInputContainer({
       </div>
 
       {textOnlySubmitLabel ? (
-        <div className="flex w-full justify-end">
-          {onStopTextOnly ? (
-            <ChatStopButton handleStop={onStopTextOnly} />
-          ) : (
-            <ChatSendButton
-              ariaLabel={textOnlySubmitLabel}
-              buttonClassName={buttonClassName}
-              handleSubmit={handleSubmit}
-              disabled={disabled || !canSubmit}
-              isPending={isNewConversationPending}
-            />
-          )}
+        <div className="flex w-full items-center gap-2">
+          {textOnlyToolbar}
+          <div className="ml-auto shrink-0">
+            {onStopTextOnly ? (
+              <ChatStopButton handleStop={onStopTextOnly} />
+            ) : (
+              <ChatSendButton
+                ariaLabel={textOnlySubmitLabel}
+                buttonClassName={buttonClassName}
+                handleSubmit={handleSubmit}
+                disabled={disabled || !canSubmit}
+                isPending={isNewConversationPending}
+              />
+            )}
+          </div>
         </div>
       ) : (
         <ChatInputActions

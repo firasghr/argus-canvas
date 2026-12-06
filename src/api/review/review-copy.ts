@@ -90,6 +90,18 @@ export const reviewCopy = {
   noteSave: "Add a note",
   noteSaved: "Note saved.",
   chatMode: "Message type",
+  chatWelcome: "What would you like to review?",
+  chatWelcomeHelp:
+    "Select evidence or project notes and ask ARGUS to explain them, suggest defensive fixes, or help draft a summary.",
+  latestMessage: "Go to latest message",
+  currentContext: "Selected context",
+  chatPrompt: "Ask ARGUS...",
+  responseDetails: "Details",
+  modelSelectionFailed:
+    "Could not select the model. Open settings and try again.",
+  noSelectedContext: "Choose the sources you want ARGUS to use.",
+  contextPanel: "Conversation context",
+  projectSources: "Project knowledge and attachments",
   chooseContext: "Choose evidence or project knowledge to ask ARGUS about.",
   modelChecking: "Checking the local AI model…",
   modelHelp: "Open AI model settings",

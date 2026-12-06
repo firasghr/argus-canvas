@@ -1,3 +1,4 @@
+import { chooseChatMode, openChatContext } from "./chat-controls.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
@@ -173,12 +174,53 @@ try {
   await page.getByLabel("Project goal").fill(objective);
   await page.getByRole("button", { name: "Save project goal" }).click();
   await expect(page.getByText("Saved to project knowledge.")).toBeVisible();
-  await page.getByRole("button", { name: "New chat" }).click();
+  await page
+    .getByRole("navigation", { name: "Project sections" })
+    .getByRole("link", { name: "Chat", exact: true })
+    .click();
+  const projectWelcome = page.getByTestId("review-chat-welcome");
+  await expect(projectWelcome).toContainText(project);
+  await projectWelcome.getByRole("button", { name: "New chat" }).click();
   const modal = page.getByRole("dialog", { name: "New chat" });
   await modal
     .getByRole("textbox", { name: "Conversation title" })
     .fill("Desktop persistence");
   await modal.getByRole("button", { name: "New chat" }).click();
+  await expect(projectWelcome).toBeVisible();
+  if (shots) {
+    await expect(
+      page.getByText("Project created.", { exact: true }),
+    ).toBeHidden({
+      timeout: 10_000,
+    });
+    await capture(page, "chat-welcome");
+  }
+  await projectWelcome.getByRole("button", { name: "Verify a fix" }).click();
+  await expect(page.getByTestId("chat-input")).toContainText(
+    "What records should I collect",
+  );
+  await expect(
+    page.getByRole("button", { name: "Ask ARGUS", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("link", { name: "Open AI model settings" }),
+  ).toBeVisible();
+  await openChatContext(page);
+  await page.getByLabel("Choose a local text file").setInputFiles({
+    name: "review-handoff.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "Synthetic review handoff. Confirm when the change was checked.",
+    ),
+  });
+  await expect(
+    page.getByRole("list", { name: "Selected context" }),
+  ).toContainText("review-handoff.txt");
+  await page.getByRole("button", { name: "Remove review-handoff.txt" }).click();
+  await expect(
+    page.getByRole("list", { name: "Selected context" }),
+  ).toHaveCount(0);
+  await chooseChatMode(page, "Add a note");
   await page.getByTestId("chat-input").fill(note);
   await page.getByTestId("chat-input").press("Enter");
   await expect(page.getByTestId("user-message")).toHaveText(note);
@@ -285,13 +327,24 @@ try {
   });
   await exerciseOperatorWorkspace(page, { mode: "desktop", output: shots });
   if (shots) {
+    const emulatedViewport = page.viewportSize();
     const original = await app.evaluate(({ BrowserWindow }) => {
       const window =
         BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
-      const size = window.getSize();
-      window.setSize(850, 730);
-      return size;
+      return window.getSize();
     });
+    const size = await app.evaluate(({ BrowserWindow }) => {
+      const window =
+        BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+      window.setSize(850, 730);
+      return window.getContentSize();
+    });
+    assert.ok(size[0] < 900, "the native window should resize below 900px");
+    // A screenshot run can use CDP viewport emulation for the phone layout.
+    // Match that override to the real window size before inspecting its layout.
+    if (emulatedViewport) {
+      await page.setViewportSize({ width: size[0], height: size[1] });
+    }
     await expect
       .poll(() => page.evaluate(() => window.innerWidth))
       .toBeLessThan(900);
@@ -302,6 +355,7 @@ try {
         BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
       window.setSize(width, height);
     }, original);
+    if (emulatedViewport) await page.setViewportSize(emulatedViewport);
   }
   owned = reviewPid();
   await app.close();

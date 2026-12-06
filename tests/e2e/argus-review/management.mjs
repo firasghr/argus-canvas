@@ -1,3 +1,4 @@
+import { chooseChatMode, openChatContext } from "./chat-controls.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
@@ -183,6 +184,7 @@ export async function exerciseManagement(
 
   if (model) {
     await openDiscussion(page);
+    await openChatContext(page);
     await page
       .getByRole("button", { name: "Choose project sources", exact: true })
       .click();
@@ -208,6 +210,8 @@ export async function exerciseManagement(
       page.getByRole("button", { name: "Ask ARGUS", exact: true }),
     ).toBeDisabled();
     await expect(turn).toHaveCount(1);
+    if (output && mode === "desktop")
+      await page.screenshot({ path: join(output, "desktop-chat-budget.png") });
     await openProject(page);
     await expect(budget).toContainText("160 / 160");
     await expect(budget).toContainText("1 / 1");
@@ -261,6 +265,7 @@ export async function exerciseManagement(
   await expect(restoreButtons).toHaveCount(1);
   await openProject(page);
   await openDiscussion(page);
+  await chooseChatMode(page, "Add a note");
   await write(page, afterSnapshot);
   await expect(page.getByTestId("user-message").last()).toHaveText(
     afterSnapshot,
@@ -279,7 +284,11 @@ export async function verifyManagementRecovery(page, { model }) {
   if (model) {
     const turn = page.getByTestId("review-discussion-turn");
     await expect(turn).toHaveAttribute("data-discussion-status", "complete");
-    await turn.locator("summary").click();
+    await turn
+      .getByTestId("review-references")
+      .locator("summary")
+      .first()
+      .click();
     await expect(turn).toContainText("Review case AM-330");
   }
   await expect(page.getByText(afterSnapshot)).toHaveCount(0);

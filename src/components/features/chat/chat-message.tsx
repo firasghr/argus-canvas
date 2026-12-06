@@ -42,6 +42,7 @@ interface ChatMessageProps {
   isStreaming?: boolean;
   /** Render untrusted text without loading Markdown resources. */
   plainText?: boolean;
+  inertMarkdown?: boolean;
 }
 
 export function ChatMessage({
@@ -59,6 +60,7 @@ export function ChatMessage({
   timestamp,
   isStreaming = false,
   plainText = false,
+  inertMarkdown = false,
 }: React.PropsWithChildren<ChatMessageProps>) {
   const { t } = useTranslation("openhands");
   const [isHovering, setIsHovering] = React.useState(false);
@@ -173,6 +175,7 @@ export function ChatMessage({
           includeStandard
           includeHeadings
           allowHtml
+          inert={inertMarkdown}
           components={chatBubbleMarkdownComponents}
           streaming={isStreaming}
         >

@@ -14,7 +14,6 @@ import {
 import { I18nKey } from "#/i18n/declaration";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
 import { reviewConversationPath } from "#/utils/review-paths";
-import { displaySuccessToast } from "#/utils/custom-toast-handlers";
 import { ReviewEditDialog } from "./review-edit-dialog";
 import { forgetReviewConversation } from "./review-selection";
 import { knowledgeSearchKey } from "./review-knowledge-search";
@@ -43,6 +42,7 @@ export function ReviewSessionManagement({
   revision,
   title,
   onClose,
+  onSaved,
 }: {
   action: SessionAction;
   project: string;
@@ -50,6 +50,7 @@ export function ReviewSessionManagement({
   revision: number;
   title: string;
   onClose: () => void;
+  onSaved: (message: string) => void;
 }) {
   const { t } = useTranslation("openhands");
   const client = useQueryClient();
@@ -86,7 +87,7 @@ export function ReviewSessionManagement({
           queryKey: ["argus-review", "session-inspector", project],
         }),
       ]);
-      displaySuccessToast(labels[action].success);
+      onSaved(labels[action].success);
       onClose();
     },
   });
@@ -167,8 +168,8 @@ export function ArchivedReviewConversations({ project }: { project: string }) {
   );
   if (!archived?.length) return null;
   return (
-    <details className="rounded-lg border border-control px-4 py-3 text-sm">
-      <summary className="cursor-pointer">
+    <details className="mt-2 px-2 py-2 text-sm">
+      <summary className="cursor-pointer text-xs text-muted hover:text-contrast">
         {reviewCopy.archivedConversations}
       </summary>
       <ul className="mt-2 space-y-2">
@@ -176,7 +177,7 @@ export function ArchivedReviewConversations({ project }: { project: string }) {
           <li key={id}>
             <NavigationLink
               to={reviewConversationPath(id)}
-              className="text-accent underline"
+              className="block truncate rounded px-2 py-1 text-contrast hover:bg-interactive-hover"
             >
               {title}
             </NavigationLink>

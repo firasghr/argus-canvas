@@ -1,3 +1,4 @@
+import { chooseChatMode } from "./chat-controls.mjs";
 import { expect } from "@playwright/test";
 
 export async function exerciseConversationLifecycle(page) {
@@ -15,6 +16,8 @@ export async function exerciseConversationLifecycle(page) {
   const create = page.getByRole("dialog", { name: "New chat" });
   await create.getByLabel("Conversation title").fill(original);
   await create.getByRole("button", { name: "New chat" }).click();
+  await expect(page.getByTestId("review-chat-welcome")).toBeVisible();
+  await chooseChatMode(page, "Add a note");
   const composer = page.getByTestId("chat-input");
   await composer.fill(note);
   await composer.press("Enter");

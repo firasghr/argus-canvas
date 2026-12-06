@@ -1,3 +1,4 @@
+import { chooseChatMode } from "./chat-controls.mjs";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -107,20 +108,15 @@ try {
       const nav = rail.getByRole("link", { name: section, exact: true });
       if (section !== "Overview") await nav.click();
       await expect(nav).toHaveAttribute("aria-current", "page");
-      if (section !== "Overview")
+      if (section !== "Overview" && section !== "Chat")
         await expect(
           frame.getByRole("heading", { name: section, exact: true }).first(),
         ).toBeVisible();
       if (section === "Chat") {
-        await capture(`${suffix}-session-list`);
-        await frame
-          .getByRole("link", {
-            name: "Budgeted review discussion",
-            exact: true,
-          })
-          .click();
+        await expect(page).toHaveTitle("Budgeted review discussion | ARGUS");
         await expect(page.getByTestId("chat-input")).toBeVisible();
         if (recording) {
+          await chooseChatMode(page, "Add a note");
           await page.getByTestId("chat-input").fill(note);
           await page.getByTestId("chat-input").press("Enter");
         }
@@ -286,6 +282,7 @@ try {
     .fill("Synthetic usability conversation");
   await modal.getByRole("button", { name: "New chat" }).click();
   const composer = page.getByTestId("chat-input");
+  await chooseChatMode(page, "Add a note");
   await composer.fill("Synthetic UX history note.");
   await composer.press("Enter");
   await expect(page.getByText("Note saved.", { exact: true })).toBeVisible();
@@ -303,7 +300,7 @@ try {
   await expect(
     frame.getByRole("button", { name: "Conversation actions", exact: true }),
   ).toBeFocused();
-  await frame.getByRole("radio", { name: "Ask ARGUS", exact: true }).click();
+  await chooseChatMode(page, "Ask ARGUS");
   await expect(
     frame.getByText("No local AI model is ready.", { exact: false }),
   ).toBeVisible();
@@ -338,12 +335,7 @@ try {
     .getByRole("link", { name: "Synthetic UX walkthrough", exact: true })
     .click();
   await openSection("Chat");
-  await frame
-    .getByRole("link", {
-      name: "Synthetic usability conversation",
-      exact: true,
-    })
-    .click();
+  await expect(page).toHaveTitle("Synthetic usability conversation | ARGUS");
   await expect(page.getByTestId("user-message")).toHaveText(
     "Synthetic UX history note.",
   );

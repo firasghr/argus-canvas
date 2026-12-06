@@ -7,7 +7,27 @@ import { BrandButton } from "#/components/features/settings/brand-button";
 import { knowledgeSearchKey } from "./review-knowledge-search";
 
 const MAX_BYTES = 12_000;
-const extensions = ".txt,.md,.csv,.json,.log";
+export const reviewTextExtensions = ".txt,.md,.csv,.json,.log";
+
+export async function attachReviewTextFile(project: string, selected: File) {
+  if (
+    !selected.size ||
+    selected.size > MAX_BYTES ||
+    !/\.(txt|md|csv|json|log)$/i.test(selected.name)
+  ) {
+    throw new RangeError(copy.attachmentInvalid);
+  }
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", {
+      fatal: true,
+      ignoreBOM: true,
+    }).decode(await selected.arrayBuffer());
+  } catch {
+    throw new RangeError(copy.attachmentInvalid);
+  }
+  return reviewApi.attach(project, selected.name, text);
+}
 
 function AttachmentText({ project, id }: { project: string; id: string }) {
   const document = useQuery({
@@ -74,25 +94,7 @@ export function ReviewAttachments({
   });
   const add = useMutation({
     meta: { disableToast: true },
-    mutationFn: async (selected: File) => {
-      if (
-        !selected.size ||
-        selected.size > MAX_BYTES ||
-        !/\.(txt|md|csv|json|log)$/i.test(selected.name)
-      ) {
-        throw new RangeError(copy.attachmentInvalid);
-      }
-      let text: string;
-      try {
-        text = new TextDecoder("utf-8", {
-          fatal: true,
-          ignoreBOM: true,
-        }).decode(await selected.arrayBuffer());
-      } catch {
-        throw new RangeError(copy.attachmentInvalid);
-      }
-      return reviewApi.attach(project, selected.name, text);
-    },
+    mutationFn: (selected: File) => attachReviewTextFile(project, selected),
     onSuccess: async () => {
       if (input.current) input.current.value = "";
       setFile(undefined);
@@ -121,7 +123,7 @@ export function ReviewAttachments({
             ref={input}
             aria-label={copy.attachmentLabel}
             type="file"
-            accept={extensions}
+            accept={reviewTextExtensions}
             disabled={add.isPending}
             onChange={(event) => {
               add.reset();

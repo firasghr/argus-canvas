@@ -10,6 +10,7 @@ import { reviewCopy } from "#/api/review/review-copy";
 import { reviewProjectMeta } from "#/api/review/review-projects";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { NewReviewSessionModal } from "#/components/features/review/new-review-session-modal";
+import { ArchivedReviewConversations } from "#/components/features/review/review-session-management";
 import { ARGUS_REVIEW } from "#/utils/review-mode";
 import {
   ReviewProjectRail,
@@ -120,6 +121,7 @@ export function ProjectSidebar({
           projectId={projectId}
           conversationId={conversationId}
         />
+        {ARGUS_REVIEW && <ArchivedReviewConversations project={projectId} />}
       </div>
     </div>
   );

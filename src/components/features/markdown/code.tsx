@@ -20,9 +20,10 @@ import { SyntaxHighlighter } from "./syntax-highlighter";
 function Code({
   children,
   className,
+  allowDiagrams = true,
 }: React.ClassAttributes<HTMLElement> &
   React.HTMLAttributes<HTMLElement> &
-  ExtraProps) {
+  ExtraProps & { allowDiagrams?: boolean }) {
   const colorTheme = useColorTheme();
   const match = /language-(\w+)/.exec(className || ""); // get the language
   const codeString = String(children).replace(/\n$/, "");
@@ -65,7 +66,7 @@ function Code({
     </CopyableContentWrapper>
   );
 
-  if (match[1] === "mermaid") {
+  if (allowDiagrams && match[1] === "mermaid") {
     return <MermaidDiagram source={codeString} fallback={highlighted} />;
   }
 

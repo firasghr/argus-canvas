@@ -127,13 +127,13 @@ export ARGUS_REVIEW_OLLAMA_MODEL=gemma3:1b
 export ARGUS_REVIEW_OLLAMA_PORT=11484
 ```
 
-Open a review session. Choose **Discuss evidence**, explicitly select a linked
-project run with evidence, then ask about the receipt or a defensive remediation. The
-existing conversation composer streams the reply and offers **Stop**. Completed
-replies and provider-reported token counts are saved with the question. Failed,
-stopped, and interrupted questions are preserved with their status. Use
-**Resume discussion** for the most recent discussed run or **Write a note** for
-an operator note. Review notes are excluded from model context.
+Open **Chat** in a project. Use the paperclip beside **Ask ARGUS...** to attach
+a text file, choose a saved source, or select linked evidence. The composer
+streams the reply and offers **Stop**. The question, reply status and any token
+counts reported by the provider are saved in the conversation. The paperclip
+menu also offers **Resume discussion** when a previously discussed run is
+available. Choose **Add a note** from the model menu to save a note outside the
+model conversation.
 
 ## Use the project knowledge workspace
 
@@ -164,12 +164,13 @@ results distinguish operator notes, imported text and model-generated
 suggestions. **Local text attachments** accepts small UTF-8 plain-text files
 and renders their contents as text, including Markdown and JSON.
 
-In a conversation select **Choose project context** and check up to four
-saved excerpts. Ask using the original composer. Expand **Context provided
-for this response** to see the numbered source references and exact excerpts
-that were supplied. A source edited after selection must be selected again.
-The project export includes attachments and attribution. Application Settings
-shows **Approved review capabilities** as an inspection-only list.
+In a conversation, open the paperclip menu, choose **Choose project sources**,
+and select up to four saved excerpts. Expand the reply's **reference** summary
+to see the exact excerpts supplied to the model and any references the answer
+mentions. **Details** shows the model and recorded token counts. Select a source
+again if it changed after selection. The project export includes attachments
+and attribution. Application Settings shows **Approved review capabilities** as
+an inspection-only list.
 
 The [Phase 04 verification report](verification/argus-native-review/M4_PHASE_04.md)
 contains the pinned local startup commands and browser and desktop evidence.

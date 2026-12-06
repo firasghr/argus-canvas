@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { expect } from "@playwright/test";
+import { openChatContext } from "./chat-controls.mjs";
 
 const fixture = `
 import sys
@@ -99,6 +100,7 @@ async function search(page, query) {
 }
 
 async function ask(page, question) {
+  await openChatContext(page);
   await page
     .getByRole("button", { name: "Choose project sources", exact: true })
     .click();
@@ -109,6 +111,144 @@ async function ask(page, question) {
   await page.getByTestId("chat-input").fill(question);
   await page.getByTestId("chat-input").press("Enter");
   return page.getByTestId("review-discussion-turn").last();
+}
+
+async function verifyPopulatedChat(page, output) {
+  const turns = page.getByTestId("review-discussion-turn");
+  const editor = page.getByTestId("chat-input");
+  const first = turns.first();
+  await expect(first.getByRole("table")).toContainText("AT-104");
+  const modelButton = page.getByRole("button", { name: "Model and notes" });
+  await modelButton.click();
+  const modelMenu = page.getByTestId("review-model-menu");
+  await expect(
+    modelMenu.getByRole("button", { name: /gemma3:1b/ }),
+  ).toBeVisible();
+  if (output)
+    await page.screenshot({
+      path: join(output, "desktop-chat-model-menu.png"),
+    });
+  const alternate = modelMenu.getByRole("button", {
+    name: "qwen2.5:0.5b",
+    exact: true,
+  });
+  const switchModel = await alternate.isVisible();
+  if (switchModel) {
+    await alternate.click();
+    await expect(modelButton).toHaveText("qwen2.5:0.5b");
+  } else {
+    await page.keyboard.press("Escape");
+  }
+  await editor.fill(
+    "What exact ticket ID is recorded in the selected attachment?",
+  );
+  await editor.press("Shift+Enter");
+  await editor.pressSequentially("Reply with the ticket ID only.");
+  await expect(editor).toContainText("Reply with the ticket ID only.");
+  await editor.press("Enter");
+  await expect(turns).toHaveCount(2, { timeout: 100_000 });
+  await expect(turns.last()).toHaveAttribute(
+    "data-discussion-status",
+    "complete",
+    {
+      timeout: 100_000,
+    },
+  );
+  await expect(turns.last().getByTestId("markdown-renderer")).toContainText(
+    /AT-104/i,
+  );
+  if (switchModel) {
+    await expect(
+      turns.last().getByTestId("review-response-details"),
+    ).toContainText("qwen2.5:0.5b");
+    await modelButton.click();
+    await modelMenu
+      .getByRole("button", { name: "gemma3:1b", exact: true })
+      .click();
+    await expect(modelButton).toHaveText("gemma3:1b");
+  }
+  await expect(
+    page.getByRole("list", { name: "Selected context" }),
+  ).toContainText(attachment);
+  await page.getByTestId("right-panel-toggle").click();
+  await expect(
+    page.getByRole("heading", { name: "Conversation context" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Project knowledge and attachments" }),
+  ).toBeVisible();
+  await page
+    .locator("summary")
+    .filter({ hasText: /^Search project knowledge$/ })
+    .click();
+  const searchResults = await search(page, attachment);
+  await expect(
+    searchResults.getByRole("link", { name: /Unverified text attachment/ }),
+  ).toBeVisible();
+  if (output)
+    await page.screenshot({ path: join(output, "desktop-chat-context.png") });
+  await page.getByTestId("right-panel-toggle").click();
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 1480, height: 950 });
+  const originalTheme = await page.evaluate(() =>
+    localStorage.getItem("openhands-color-theme"),
+  );
+  for (const [theme, appearance] of [
+    ["light-plus", "light"],
+    ["openhands-neutral", "dark"],
+  ]) {
+    await page.evaluate(
+      (value) => localStorage.setItem("openhands-color-theme", value),
+      theme,
+    );
+    await page.reload();
+    await expect(
+      page.locator(`[data-color-theme=${theme}]`).first(),
+    ).toBeVisible();
+    await expect(turns).toHaveCount(2);
+    await expect(turns.last().getByTestId("agent-message")).toBeVisible();
+    if (output)
+      await page.screenshot({
+        path: join(output, `desktop-chat-ai-${appearance}.png`),
+      });
+  }
+  await page.setViewportSize({ width: 410, height: 840 });
+  await expect(editor).toBeVisible();
+  const scroll = page.getByTestId("chat-scroll-container");
+  const distanceFromLatest = () =>
+    scroll.evaluate(
+      ({ scrollHeight, clientHeight, scrollTop }) =>
+        scrollHeight - clientHeight - scrollTop,
+    );
+  await expect.poll(distanceFromLatest).toBeLessThanOrEqual(20);
+  await scroll.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await page.getByRole("button", { name: "Go to latest message" }).click();
+  await expect.poll(distanceFromLatest).toBeLessThanOrEqual(20);
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth === innerWidth),
+    )
+    .toBe(true);
+  if (output)
+    await page.screenshot({ path: join(output, "desktop-chat-ai-narrow.png") });
+  await page.setViewportSize(viewport ?? { width: 1480, height: 950 });
+  await page.evaluate((value) => {
+    if (value === null) localStorage.removeItem("openhands-color-theme");
+    else localStorage.setItem("openhands-color-theme", value);
+  }, originalTheme);
+  await page.reload();
+  const cancelled = await ask(
+    page,
+    "Give a detailed defensive verification checklist for this synthetic review record.",
+  );
+  await expect(cancelled.getByText("Generating a response…")).toBeVisible();
+  await page.getByTestId("stop-button").click();
+  await expect(cancelled).toHaveAttribute(
+    "data-discussion-status",
+    "cancelled",
+  );
 }
 
 export async function exerciseIntelligence(page, { mode, output, model }) {
@@ -172,9 +312,14 @@ export async function exerciseIntelligence(page, { mode, output, model }) {
 
   if (model) {
     await openSession(page);
+    await expect(
+      page.getByRole("textbox", { name: "Ask ARGUS..." }),
+    ).toBeVisible();
     const turn = await ask(
       page,
-      "What ticket ID and defensive record are supplied by the selected attachment? Cite the source.",
+      mode === "desktop"
+        ? "Use a Markdown table with two columns, Record and Value. Quote the ticket ID and the defensive record named in the selected attachment. Cite the source without adding details."
+        : "What ticket ID and defensive record are supplied by the selected attachment? Cite the source.",
     );
     await expect(turn).toHaveAttribute("data-discussion-status", "complete", {
       timeout: 100_000,
@@ -182,13 +327,18 @@ export async function exerciseIntelligence(page, { mode, output, model }) {
     await expect(turn.getByTestId("agent-message")).toContainText(
       /AT-104|validation note/i,
     );
-    await turn.locator("summary").click();
+    await turn
+      .getByTestId("review-references")
+      .locator("summary")
+      .first()
+      .click();
     await expect(turn).toContainText(body);
     await expect(turn).not.toContainText("cross-project private marker");
     if (output) {
-      await turn.locator("pre").scrollIntoViewIfNeeded();
+      await turn.getByText(body, { exact: true }).scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(output, `${mode}-attribution.png`) });
     }
+    if (mode === "desktop") await verifyPopulatedChat(page, output);
   }
 
   await openProject(page, "Other intelligence fixture");
@@ -224,7 +374,9 @@ export async function verifyIntelligenceAfterRestart(
     await openSession(page);
     const complete = page.getByTestId("review-discussion-turn").first();
     await complete
-      .getByText("Sources used for this answer", { exact: true })
+      .getByTestId("review-references")
+      .locator("summary")
+      .first()
       .click();
     await expect(complete).toContainText(body);
     if (offline) {

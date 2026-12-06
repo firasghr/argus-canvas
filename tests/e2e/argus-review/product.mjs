@@ -22,7 +22,11 @@ async function view(page, name) {
     .getByRole("link", { name, exact: true })
     .click();
   await expect(page).toHaveURL(
-    new RegExp(`[?&]view=${viewSlugs[name] ?? name.toLowerCase()}(?:[&#]|$)`),
+    name === "Chat"
+      ? /\/conversations\/[^/?#]+$/
+      : new RegExp(
+          `[?&]view=${viewSlugs[name] ?? name.toLowerCase()}(?:[&#]|$)`,
+        ),
   );
 }
 
@@ -210,6 +214,11 @@ export async function exerciseProduct(page, { output, mode, model }) {
   await expect(ops).toContainText("Recorded tasks");
   await capture(page, output, mode, "operations-full");
   await view(page, "Chat");
+  await page.getByTestId("right-panel-toggle").click();
+  await page
+    .locator("summary")
+    .filter({ hasText: /^Conversations$/ })
+    .click();
   const inspector = page.getByRole("region", { name: "Conversation details" });
   await inspector
     .locator("summary")

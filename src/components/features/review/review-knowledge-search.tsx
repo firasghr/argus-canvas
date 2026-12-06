@@ -16,7 +16,8 @@ import { formControlFieldClassName } from "#/utils/form-control-classes";
 import { projectPath } from "#/utils/project-paths";
 import { reviewRecordPath } from "#/api/review/review-api";
 
-const MAX_SOURCES = 4;
+export const MAX_REVIEW_SOURCES = 4;
+export type SelectedReviewSource = ProjectSource & { label: string };
 export const knowledgeSearchKey = (project: string) =>
   ["argus-review", "knowledge-search", project] as const;
 
@@ -52,8 +53,8 @@ export function ReviewKnowledgeSearch({
 }: {
   project: string;
   context?: {
-    selected: ProjectSource[];
-    onChange: (sources: ProjectSource[]) => void;
+    selected: SelectedReviewSource[];
+    onChange: (sources: SelectedReviewSource[]) => void;
   };
 }) {
   const [draft, setDraft] = React.useState("");
@@ -138,7 +139,8 @@ export function ReviewKnowledgeSearch({
                         type="checkbox"
                         checked={Boolean(selected)}
                         disabled={
-                          !selected && context.selected.length >= MAX_SOURCES
+                          !selected &&
+                          context.selected.length >= MAX_REVIEW_SOURCES
                         }
                         onChange={() =>
                           context.onChange(
@@ -152,6 +154,7 @@ export function ReviewKnowledgeSearch({
                                     kind: item.kind as ProjectSource["kind"],
                                     id: item.id,
                                     version: item.version,
+                                    label: sourceLabel(item),
                                   },
                                 ],
                           )
@@ -203,39 +206,78 @@ export function ReviewDiscussionSources({
   project,
   sources,
   complete,
+  answer,
 }: {
   project: string;
   sources: DiscussionSource[] | null | undefined;
   complete: boolean;
+  answer?: string | null;
 }) {
-  if (!sources)
-    return <p className="text-xs text-muted">{copy.legacySources}</p>;
+  if (!sources?.length) return null;
+  // A bracketed number is model-written text. It does not establish that a
+  // source is accurate or that the passage actually supports the statement.
+  const prose = (answer ?? "")
+    .replace(
+      /^[ \t]*(?:```|~~~)[^\n]*\n[\s\S]*?^[ \t]*(?:```|~~~)[^\n]*$/gm,
+      "",
+    )
+    .replace(/`[^`\n]+`/g, "");
+  const written = Array.from(
+    new Set(
+      Array.from(prose.matchAll(/\[(\d+)\](?!\()/g), (match) =>
+        Number(match[1]),
+      ),
+    ),
+  );
+  const supplied = new Set(sources.map((source) => source.number));
+  const unknown = written.filter((number) => !supplied.has(number));
   return (
-    <details className="mt-2 rounded-lg border border-control px-3 py-2 text-xs text-muted">
-      <summary className="cursor-pointer text-foreground">
-        {complete ? copy.sources : copy.attemptedSources}
+    <details className="min-w-0 max-w-full" data-testid="review-references">
+      <summary className="cursor-pointer hover:text-contrast">
+        {sources.length}{" "}
+        {sources.length === 1 ? copy.reference : copy.references}
       </summary>
-      <ol className="mt-2 flex flex-col gap-2">
-        {sources.map((source) => (
-          <li key={source.number} className="break-words">
-            <Link className="underline" to={sourcePath(project, source)}>
-              {`[${source.number}] ${sourceLabel(source)}`}
-            </Link>
-            {source.truncated && <span> · {copy.excerpt}</span>}
-            <div
-              className="break-all"
-              title={source.version ? copy.earlierRevision : undefined}
-            >
-              {`SHA-256 · ${source.excerpt_sha256}`}
-            </div>
-            {source.excerpt && (
-              <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words">
-                {source.excerpt}
-              </pre>
+      <div className="mt-2 space-y-2 rounded-lg bg-surface-raised p-3 text-muted">
+        <p className="font-medium text-contrast">
+          {complete ? copy.providedSources : copy.selectedSources}
+        </p>
+        {unknown.length > 0 && (
+          <p>
+            {copy.unmatchedReferences(
+              unknown.map((number) => `[${number}]`).join(", "),
             )}
-          </li>
-        ))}
-      </ol>
+          </p>
+        )}
+        <ol className="space-y-3">
+          {sources.map((source) => (
+            <li key={source.number} className="break-words">
+              <Link
+                className="text-contrast underline"
+                to={sourcePath(project, source)}
+              >
+                {`[${source.number}] ${sourceLabel(source)}`}
+              </Link>
+              {written.includes(source.number) && (
+                <span>{` · ${copy.modelMention}`}</span>
+              )}
+              {source.truncated && <span> · {copy.excerpt}</span>}
+              {source.excerpt && (
+                <p className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap">
+                  {source.excerpt}
+                </p>
+              )}
+              <details className="mt-1">
+                <summary className="cursor-pointer">
+                  {copy.technicalDetails}
+                </summary>
+                <code className="block break-all">
+                  {copy.digestLabel} · {source.excerpt_sha256}
+                </code>
+              </details>
+            </li>
+          ))}
+        </ol>
+      </div>
     </details>
   );
 }

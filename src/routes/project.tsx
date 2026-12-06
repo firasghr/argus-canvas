@@ -1,7 +1,12 @@
 import styles from "../components/features/review/review-workspace.module.css";
 import { operatorCopy } from "#/api/review/review-operator-copy";
 import React from "react";
-import { useParams, useSearchParams } from "react-router";
+import {
+  Navigate,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from "react-router";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, MessageSquare, Pencil, Plus } from "lucide-react";
 import { HttpError } from "@openhands/typescript-client";
@@ -43,7 +48,6 @@ import {
   ReviewCatalogView,
   ReviewOperations,
   ReviewOverview,
-  ReviewSessionInspector,
 } from "#/components/features/review/review-product-workspace";
 import {
   productView,
@@ -53,14 +57,15 @@ import {
 import { ReviewWorkspaceLayout } from "#/components/features/review/strix/workspace-layout";
 import { ReviewCoverage } from "#/components/features/review/review-coverage";
 import { ReviewAssets } from "#/components/features/review/review-assets";
-import { ArchivedReviewConversations } from "#/components/features/review/review-session-management";
-import { ReviewWorkspaceHeading } from "#/components/features/review/review-workspace-controls";
+import { ReviewChatWelcome } from "#/components/features/review/review-chat-welcome";
+import { reviewConversationPath } from "#/utils/review-paths";
 
 /** /projects/:projectId: the coordinator, the board, the files and the memory. */
 export default function ProjectPage() {
   const { t } = useTranslation("openhands");
   const { projectId } = useParams();
   const [params] = useSearchParams();
+  const location = useLocation();
   const view = productView(params.get("view"));
   const enabled = useProjectsEnabled();
   const { data: project, error } = useProject(projectId);
@@ -104,6 +109,7 @@ export default function ProjectPage() {
 
   const coordinator = board?.coordinator ?? null;
   const conversations = board?.conversations ?? [];
+  const latestConversation = conversations[0];
   const titles = React.useMemo(() => {
     const map = new Map<string, string>();
     for (const c of [...(coordinator ? [coordinator] : []), ...conversations]) {
@@ -275,14 +281,32 @@ export default function ProjectPage() {
                 reports={view === "reports"}
               />
             )}
-            {view === "chat" && (
-              <>
-                <ReviewWorkspaceHeading title={productCopy.chat} />
-                {sessionBoard}
-                <ArchivedReviewConversations project={projectId} />
-                <ReviewSessionInspector key={projectId} project={projectId} />
-              </>
-            )}
+            {view === "chat" &&
+              (latestConversation ? (
+                <Navigate
+                  to={reviewConversationPath(
+                    latestConversation.conversation_id,
+                  )}
+                  state={location.state}
+                  replace
+                />
+              ) : boardLoading ? (
+                <p role="status" className="text-sm text-muted">
+                  {t(I18nKey.PROJECTS$LOADING)}
+                </p>
+              ) : boardError ? (
+                <p role="alert" className="text-sm text-danger">
+                  {t(I18nKey.PROJECTS$LOAD_FAILED)}
+                </p>
+              ) : (
+                <ReviewChatWelcome
+                  project={project.name}
+                  archived={archived}
+                  onStart={
+                    archived ? undefined : () => setIsCreatingSession(true)
+                  }
+                />
+              ))}
             {view === "assets" && (
               <ReviewAssets
                 key={projectId}
@@ -363,7 +387,7 @@ export default function ProjectPage() {
               actions={
                 <>
                   {view !== "overview" && editProject}
-                  {project && !archived && createSession}
+                  {project && !archived && view !== "chat" && createSession}
                 </>
               }
             />

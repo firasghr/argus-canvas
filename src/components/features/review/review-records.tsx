@@ -483,11 +483,13 @@ export function ReviewRecords({
   framed = false,
   linkedRuns = [],
   project,
+  context,
 }: {
   compact?: boolean;
   framed?: boolean;
   linkedRuns?: string[];
   project?: string;
+  context?: React.ReactNode;
 }) {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -518,6 +520,7 @@ export function ReviewRecords({
       >
         {compact ? (
           <>
+            {context}
             <h2 className="text-base font-medium">
               {reviewCopy.sessionEvidence}
             </h2>

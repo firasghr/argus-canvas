@@ -1,3 +1,4 @@
+import { chooseChatMode, openChatContext } from "./chat-controls.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -337,7 +338,8 @@ try {
 
   const first = await createProject(page, "Review walkthrough");
   const session = await createSession(page, "Evidence discussion");
-  await expect(page.getByTestId("chat-suggestions")).toBeVisible();
+  await chooseChatMode(page, "Add a note");
+  await expect(page.getByTestId("review-chat-welcome")).toBeVisible();
   await saveScreenshot(page, "conversation-empty");
   const note = "Operator reviewed the sample receipt.";
   await page.getByTestId("chat-input").fill(note);
@@ -547,6 +549,7 @@ try {
 
   const discussionTurns = page.getByTestId("review-discussion-turn");
   if (model) {
+    await openChatContext(page);
     await page
       .getByRole("button", { name: "Choose evidence", exact: true })
       .click();
@@ -643,6 +646,7 @@ try {
     await expect(discussionTurns.last()).toContainText(
       "Response stopped. The question was saved.",
     );
+    await openChatContext(page);
     await page.getByRole("button", { name: "Resume discussion" }).click();
     await ask(
       page,
@@ -679,6 +683,7 @@ try {
       await startService(reviewKeys[1], String(offline.address().port));
       await page.goto(deepLink);
       await signIn(page, reviewKeys[1]);
+      await openChatContext(page);
       await page.getByRole("button", { name: "Resume discussion" }).click();
       const question =
         "Which defensive validation record should be stored with this synthetic receipt?";
