@@ -39,7 +39,10 @@ export function asProjectBoard(
     project_id: projectId,
     coordinator: null,
     conversations: sessions
-      .filter((session) => session.project_id === projectId)
+      .filter(
+        (session) =>
+          session.project_id === projectId && !session.session_archived_at,
+      )
       .map(asProjectConversation),
   };
 }

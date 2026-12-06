@@ -23,6 +23,11 @@ function savedConversations() {
   return lastConversations;
 }
 
+export function forgetReviewConversation(project: string, session: string) {
+  const remembered = savedConversations();
+  if (remembered.get(project) === session) remembered.delete(project);
+}
+
 export function hydrateReviewSelection({
   project_id: project,
   session_id: session,

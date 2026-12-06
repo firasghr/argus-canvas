@@ -53,6 +53,7 @@ import {
 import { ReviewWorkspaceLayout } from "#/components/features/review/strix/workspace-layout";
 import { ReviewCoverage } from "#/components/features/review/review-coverage";
 import { ReviewAssets } from "#/components/features/review/review-assets";
+import { ArchivedReviewConversations } from "#/components/features/review/review-session-management";
 import { ReviewWorkspaceHeading } from "#/components/features/review/review-workspace-controls";
 
 /** /projects/:projectId: the coordinator, the board, the files and the memory. */
@@ -278,6 +279,7 @@ export default function ProjectPage() {
               <>
                 <ReviewWorkspaceHeading title={productCopy.chat} />
                 {sessionBoard}
+                <ArchivedReviewConversations project={projectId} />
                 <ReviewSessionInspector key={projectId} project={projectId} />
               </>
             )}

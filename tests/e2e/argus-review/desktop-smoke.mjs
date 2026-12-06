@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { _electron as electron, expect } from "@playwright/test";
+import { exerciseConversationLifecycle } from "./conversation-lifecycle.mjs";
 import { fileURLToPath } from "node:url";
 import {
   checkOperatorHealth,
@@ -357,6 +358,7 @@ try {
   );
   page = await launch(recovered);
   await verifyManagementRecovery(page, { model: modelPort });
+  await exerciseConversationLifecycle(page);
   owned = reviewPid();
   await app.close();
   await processGone(owned);

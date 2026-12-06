@@ -8,6 +8,10 @@ import { copyToClipboard } from "#/utils/copy-to-clipboard";
 import { SegmentedToggle } from "#/components/features/files-tab/segmented-toggle";
 import { useCloseOnEscape } from "#/hooks/use-close-on-escape";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
+import {
+  ReviewSessionManagement,
+  type SessionAction,
+} from "./review-session-management";
 import { ReviewActionsMenu } from "./review-actions-menu";
 import { ReviewContextLink } from "./review-history-navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -366,7 +370,9 @@ function ReviewChat({
       </div>
       {history.archived_at || session.archived_at ? (
         <p className="p-4 text-center text-sm text-muted">
-          {operatorCopy.archivedConversation}
+          {history.session_archived_at && !history.project_archived_at
+            ? reviewCopy.archivedSessionReadOnly
+            : operatorCopy.archivedConversation}
         </p>
       ) : (
         <div className={CHAT_COMPOSER_CLASS_NAME}>
@@ -582,6 +588,10 @@ function ReviewChat({
 export function ReviewConversation() {
   const { conversationId } = useConversationId();
   const navigate = useNavigate();
+  const [management, setManagement] = React.useState<{
+    id: string;
+    action: SessionAction;
+  }>();
   const [searching, setSearching] = React.useState(false);
   const isMobilePanel = useConversationPanelRoute(conversationId);
   const { session, history, isLoading, isError, isNotFound } =
@@ -605,6 +615,30 @@ export function ReviewConversation() {
     <ReviewActionsMenu
       label={reviewCopy.conversationActions}
       actions={[
+        ...(session &&
+        history.data.revision !== undefined &&
+        !history.data.project_archived_at
+          ? history.data.session_archived_at
+            ? [
+                {
+                  label: reviewCopy.restoreConversation,
+                  run: () =>
+                    setManagement({ id: session.id, action: "restore" }),
+                },
+              ]
+            : [
+                {
+                  label: reviewCopy.renameConversation,
+                  run: () =>
+                    setManagement({ id: session.id, action: "rename" }),
+                },
+                {
+                  label: reviewCopy.archiveConversation,
+                  run: () =>
+                    setManagement({ id: session.id, action: "archive" }),
+                },
+              ]
+          : []),
         { label: reviewCopy.findInConversation, run: () => setSearching(true) },
         {
           label: reviewCopy.copyConversation,
@@ -704,6 +738,18 @@ export function ReviewConversation() {
       }
     >
       <ConversationMain review={{ chat, panel: loaded ? panel : null }} />
+      {management?.id === session.id &&
+        history.data?.revision !== undefined && (
+          <ReviewSessionManagement
+            key={session.id}
+            action={management.action}
+            project={session.project_id}
+            session={session.id}
+            revision={history.data.revision}
+            title={history.data.title}
+            onClose={() => setManagement(undefined)}
+          />
+        )}
     </ReviewWorkspaceLayout>
   );
 }

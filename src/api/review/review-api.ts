@@ -30,12 +30,16 @@ export interface ReviewSessionSummary {
   created_at: string;
   updated_at: string;
   archived_at: string | null;
+  session_archived_at?: string | null;
 }
 
 export interface ReviewSession {
   id: string;
   title: string;
   archived_at?: string | null;
+  revision?: number;
+  session_archived_at?: string | null;
+  project_archived_at?: string | null;
   discussion_enabled?: boolean;
   linked_run_ids?: string[];
   messages: ReviewMessage[];
@@ -555,6 +559,24 @@ export const reviewApi = {
       `${sessionPath(projectId, sessionId)}?timeline=true`,
       { signal },
     ),
+  renameSession: (
+    projectId: string,
+    sessionId: string,
+    name: string,
+    revision: number,
+  ) =>
+    request(`${sessionPath(projectId, sessionId)}/rename`, {
+      body: { name, revision },
+    }),
+  archiveSession: (
+    projectId: string,
+    sessionId: string,
+    archived: boolean,
+    revision: number,
+  ) =>
+    request(`${sessionPath(projectId, sessionId)}/archive`, {
+      body: { archived, revision },
+    }),
   discuss,
   knowledge: (project: string, signal?: AbortSignal) =>
     request<ReviewKnowledge>(knowledgePath(project), { signal }),

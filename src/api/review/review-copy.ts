@@ -12,6 +12,21 @@ export const reviewCopy = {
   openProject: "Open project",
   editProjectGoal: "Edit project goal",
   projectExported: "Project export started.",
+  renameConversation: "Rename conversation",
+  archiveConversation: "Archive conversation",
+  restoreConversation: "Restore conversation",
+  archivedConversations: "Archived conversations",
+  archivedSessionReadOnly:
+    "This conversation is archived. Restore it to continue.",
+  archiveConversationHelp:
+    "The conversation will move to Archived conversations. Its messages and linked evidence will stay available.",
+  restoreConversationHelp: "The conversation will return to the active list.",
+  conversationRenamed: "Conversation renamed.",
+  conversationArchived: "Conversation archived.",
+  conversationRestored: "Conversation restored.",
+  conversationConflict:
+    "The conversation changed or a response is in progress. Close this dialog and reopen the conversation before trying again.",
+  conversationChangeFailed: "Could not update the conversation. Try again.",
   conversationActions: "Conversation actions",
   openConversation: "Open conversation",
   searchConversation: "Find in conversation",

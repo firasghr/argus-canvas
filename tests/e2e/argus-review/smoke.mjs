@@ -9,6 +9,7 @@ import { resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { chromium, expect } from "@playwright/test";
+import { exerciseConversationLifecycle } from "./conversation-lifecycle.mjs";
 import {
   checkOperatorHealth,
   exerciseOperatorWorkspace,
@@ -831,6 +832,7 @@ try {
   await page.goto(base);
   await signIn(page, reviewKeys[1]);
   await verifyManagementRecovery(page, { model });
+  await exerciseConversationLifecycle(page);
   assert.deepEqual(unexpected, []);
   console.log(
     "ARGUS browser smoke passed with Chromium, one SQLite owner, and separate review and Engine listeners.",
