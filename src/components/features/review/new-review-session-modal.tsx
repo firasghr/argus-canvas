@@ -1,8 +1,7 @@
 import React from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
-import { ModalBody } from "#/components/shared/modals/modal-body";
+import { ReviewEditDialog } from "./review-edit-dialog";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { I18nKey } from "#/i18n/declaration";
 import { useProjects } from "#/hooks/query/use-projects";
@@ -45,17 +44,14 @@ export function NewReviewSessionModal({
   });
 
   return (
-    <ModalBackdrop
-      onClose={() => {
-        if (!pending.current) onClose();
-      }}
-      aria-label={reviewCopy.newSession}
+    <ReviewEditDialog
+      title={reviewCopy.newSession}
+      testId="new-review-session-modal"
+      busy={create.isPending}
+      dirty={Boolean(title.trim() && title !== initialTitle)}
+      onClose={onClose}
     >
-      <ModalBody
-        width="md"
-        testID="new-review-session-modal"
-        className="items-stretch"
-      >
+      {(requestClose) => (
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {
@@ -65,9 +61,6 @@ export function NewReviewSessionModal({
             create.mutate();
           }}
         >
-          <h2 className="text-lg font-medium text-foreground">
-            {reviewCopy.newSession}
-          </h2>
           {projectId ? null : (
             <label className="flex flex-col gap-1.5 text-sm text-foreground">
               {reviewCopy.chooseProject}
@@ -104,7 +97,7 @@ export function NewReviewSessionModal({
             <BrandButton
               type="button"
               variant="secondary"
-              onClick={onClose}
+              onClick={requestClose}
               isDisabled={create.isPending}
             >
               {t(I18nKey.BUTTON$CANCEL)}
@@ -119,7 +112,7 @@ export function NewReviewSessionModal({
             </BrandButton>
           </div>
         </form>
-      </ModalBody>
-    </ModalBackdrop>
+      )}
+    </ReviewEditDialog>
   );
 }

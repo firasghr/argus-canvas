@@ -88,7 +88,7 @@ export async function openArchivedFixture(page) {
   await expect(page.getByTestId("project-name")).toHaveText(savedName);
   await expect(
     page.getByText(
-      "Archived project. Saved history and exports are available.",
+      "This project is archived. You can still open and export its history.",
     ),
   ).toBeVisible();
 }
@@ -107,18 +107,18 @@ export async function exerciseOperatorWorkspace(page, { mode, output }) {
     .locator("summary")
     .filter({ hasText: /^Operator workspace$/ })
     .click();
-  const assets = page.getByRole("region", { name: "Authorized assets" });
-  await assets.getByRole("button", { name: "Add authorized asset" }).click();
-  const asset = page.getByRole("dialog", { name: "Add authorized asset" });
+  const assets = page.getByRole("region", { name: "Assets" });
+  await assets.getByRole("button", { name: "Add asset" }).click();
+  const asset = page.getByRole("dialog", { name: "Add asset" });
   await asset.getByLabel("Asset name").fill("Synthetic staging metadata");
-  await asset.getByLabel("Asset reference").fill("fixture:public-record");
+  await asset.getByLabel("Asset identifier").fill("fixture:public-record");
   await asset
-    .getByLabel("Authorization reference")
+    .getByLabel("Permission reference")
     .fill("Synthetic change ticket 03");
   await asset.getByRole("button", { name: "Save asset" }).click();
   await expect(assets).toContainText("Synthetic change ticket 03");
   await assets.getByRole("button", { name: "Edit asset" }).click();
-  const edit = page.getByRole("dialog", { name: "Edit authorized asset" });
+  const edit = page.getByRole("dialog", { name: "Edit asset" });
   await edit.getByLabel("Retired").check();
   await edit.getByRole("button", { name: "Save asset" }).click();
   await expect(assets).toContainText("Retired");
@@ -155,12 +155,10 @@ export async function exerciseOperatorWorkspace(page, { mode, output }) {
     .locator("summary")
     .filter({ hasText: /^Operator workspace$/ })
     .click();
-  await expect(
-    page.getByRole("button", { name: "Add authorized asset" }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("region", { name: "Authorized assets" }),
-  ).toContainText("Synthetic staging metadata");
+  await expect(page.getByRole("button", { name: "Add asset" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Assets" })).toContainText(
+    "Synthetic staging metadata",
+  );
   await expect(
     page.getByRole("button", { name: "Export project history" }),
   ).toBeVisible();

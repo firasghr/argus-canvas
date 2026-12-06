@@ -169,15 +169,15 @@ try {
   await page.getByTestId("new-project-name").fill(project);
   await page.getByTestId("new-project-create").click();
   await expect(page.getByTestId("project-name")).toHaveText(project);
-  await page.getByLabel("Project objective").fill(objective);
-  await page.getByRole("button", { name: "Save objective" }).click();
+  await page.getByLabel("Project goal").fill(objective);
+  await page.getByRole("button", { name: "Save project goal" }).click();
   await expect(page.getByText("Saved to project knowledge.")).toBeVisible();
-  await page.getByRole("button", { name: "New review session" }).click();
-  const modal = page.getByRole("dialog", { name: "New review session" });
+  await page.getByRole("button", { name: "New chat" }).click();
+  const modal = page.getByRole("dialog", { name: "New chat" });
   await modal
-    .getByRole("textbox", { name: "Session title" })
+    .getByRole("textbox", { name: "Conversation title" })
     .fill("Desktop persistence");
-  await modal.getByRole("button", { name: "New review session" }).click();
+  await modal.getByRole("button", { name: "New chat" }).click();
   await page.getByTestId("chat-input").fill(note);
   await page.getByTestId("chat-input").press("Enter");
   await expect(page.getByTestId("user-message")).toHaveText(note);
@@ -202,9 +202,9 @@ try {
   page = await canvasWindow();
   await expect(page.getByTestId("user-message")).toHaveText(note);
   await page.getByTestId("project-sidebar-name").click();
-  await expect(
-    page.getByRole("textbox", { name: "Project objective" }),
-  ).toHaveValue(objective);
+  await expect(page.getByRole("textbox", { name: "Project goal" })).toHaveValue(
+    objective,
+  );
   const exportFile = join(state, "synthetic-export.json");
   await app.evaluate(({ BrowserWindow }, target) => {
     const window = BrowserWindow.getAllWindows().find((item) =>
@@ -223,9 +223,7 @@ try {
     objective,
   );
   await page.getByTestId("review-settings-link").click();
-  await expect(page.getByLabel("Evidence discussion model")).toHaveValue(
-    "Model disabled",
-  );
+  await expect(page.getByLabel("AI model status")).toHaveValue("AI is off");
   await capture(page, "model-disabled");
   owned = reviewPid();
   app.process().kill("SIGKILL");
@@ -240,13 +238,15 @@ try {
   const configFile = join(state, "desktop.json");
   await writeFile(configFile, JSON.stringify(configuration), { mode: 0o600 });
   page = await launch();
-  await expect(
-    page.getByRole("textbox", { name: "Project objective" }),
-  ).toHaveValue(objective);
+  await expect(page.getByTestId("user-message")).toHaveText(note);
+  await page.getByTestId("project-sidebar-name").click();
+  await expect(page.getByRole("textbox", { name: "Project goal" })).toHaveValue(
+    objective,
+  );
   if (modelPort) {
     await page.getByTestId("review-settings-link").click();
-    await expect(page.getByLabel("Evidence discussion model")).toHaveValue(
-      "gemma3:1b · Installed and reachable",
+    await expect(page.getByLabel("AI model status")).toHaveValue(
+      "gemma3:1b · Ready",
     );
     await capture(page, "model-available");
   }
@@ -332,9 +332,9 @@ try {
     .locator("summary")
     .filter({ hasText: /^Operator workspace$/ })
     .click();
-  await expect(
-    page.getByRole("region", { name: "Authorized assets" }),
-  ).toContainText("Synthetic change ticket 03");
+  await expect(page.getByRole("region", { name: "Assets" })).toContainText(
+    "Synthetic change ticket 03",
+  );
   await page.getByTestId("project-edit").click();
   await page.getByRole("button", { name: "Restore project" }).click();
   await page.getByRole("button", { name: "Restore project" }).click();

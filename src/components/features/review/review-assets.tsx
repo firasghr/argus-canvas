@@ -1,4 +1,6 @@
-import { Link } from "react-router";
+import { ReviewContextLink } from "./review-history-navigation";
+import { ReviewEditDialog } from "./review-edit-dialog";
+import { displaySuccessToast } from "#/utils/custom-toast-handlers";
 import { productCopy, assetCategories } from "#/api/review/review-product-copy";
 import { useReviewKnowledge } from "#/hooks/query/use-review";
 import { operatorCopy } from "#/api/review/review-operator-copy";
@@ -10,8 +12,6 @@ import {
   type ReviewAsset,
 } from "#/api/review/review-api";
 import { BrandButton } from "#/components/features/settings/brand-button";
-import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
-import { ModalBody } from "#/components/shared/modals/modal-body";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
 import { ReviewWorkspaceHeading } from "./review-workspace-controls";
 import styles from "./review-workspace.module.css";
@@ -44,6 +44,16 @@ function AssetEditor({
   const [linkedRun, setLinkedRun] = React.useState(asset?.linked_run_id ?? "");
   const knowledge = useReviewKnowledge(project);
   const [retired, setRetired] = React.useState(Boolean(asset?.retired_at));
+  const [confirmRetire, setConfirmRetire] = React.useState(false);
+  const wasRetired = Boolean(asset?.retired_at);
+  const dirty =
+    name !== (asset?.name ?? "") ||
+    reference !== (asset?.reference ?? "") ||
+    authorization !== (asset?.authorization_reference ?? "") ||
+    category !== (asset?.category ?? "other") ||
+    owner !== (asset?.owner ?? "") ||
+    linkedRun !== (asset?.linked_run_id ?? "") ||
+    retired !== wasRetired;
   const title = asset
     ? operatorCopy.editAuthorizedAsset
     : operatorCopy.addAsset;
@@ -72,6 +82,11 @@ function AssetEditor({
       await client.invalidateQueries({
         queryKey: ["argus-review", "overview", project],
       });
+      displaySuccessToast(
+        retired && !wasRetired
+          ? "Asset retired. Its history is still available."
+          : "Asset saved.",
+      );
       onClose();
     },
   });
@@ -79,113 +94,156 @@ function AssetEditor({
     name.trim() && reference.trim() && authorization.trim() && !save.isPending,
   );
   return (
-    <ModalBackdrop onClose={onClose} aria-label={title}>
-      <ModalBody width="md" className="items-stretch">
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (canSave) save.mutate();
-          }}
-        >
-          <h3 className="text-base font-medium">{title}</h3>
-          <label className="flex flex-col gap-1 text-sm">
-            {operatorCopy.assetName}
-            <input
-              className={formControlFieldClassName}
-              required
-              maxLength={160}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {operatorCopy.assetReference}
-            <input
-              className={formControlFieldClassName}
-              required
-              maxLength={512}
-              value={reference}
-              onChange={(event) => setReference(event.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {operatorCopy.authorizationReference}
-            <input
-              className={formControlFieldClassName}
-              required
-              maxLength={512}
-              value={authorization}
-              onChange={(event) => setAuthorization(event.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {productCopy.assetCategory}
-            <select
-              className={formControlFieldClassName}
-              value={category}
-              onChange={(event) =>
-                setCategory(event.target.value as ReviewAsset["category"])
-              }
-            >
-              {Object.entries(assetCategories).map(([key, label]) => (
-                <option value={key} key={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {productCopy.assetOwner}
-            <input
-              className={formControlFieldClassName}
-              value={owner}
-              maxLength={160}
-              onChange={(event) => setOwner(event.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            {productCopy.assetRun}
-            <select
-              className={formControlFieldClassName}
-              value={linkedRun}
-              onChange={(event) => setLinkedRun(event.target.value)}
-            >
-              <option value="">{productCopy.noRun}</option>
-              {knowledge.data?.records.map(({ run }) => (
-                <option
-                  key={run.id}
-                  value={run.id}
-                >{`${run.project_id} · ${run.id.slice(0, 8)}`}</option>
-              ))}
-            </select>
-          </label>
-          {asset && (
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={retired}
-                onChange={(event) => setRetired(event.target.checked)}
-              />
-              {operatorCopy.retired}
-            </label>
-          )}
-          {save.isError && (
-            <p role="alert" className="text-sm text-danger">
-              {operatorCopy.assetSaveFailed}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <BrandButton type="button" variant="secondary" onClick={onClose}>
-              {operatorCopy.cancel}
-            </BrandButton>
-            <BrandButton type="submit" variant="primary" isDisabled={!canSave}>
-              {operatorCopy.saveAsset}
-            </BrandButton>
+    <ReviewEditDialog
+      title={confirmRetire ? operatorCopy.assetRetireTitle : title}
+      busy={save.isPending}
+      dirty={dirty}
+      onClose={onClose}
+    >
+      {(requestClose) =>
+        confirmRetire ? (
+          <div className="space-y-4 text-sm">
+            <p>{operatorCopy.assetRetireHelp}</p>
+            {save.isError && (
+              <p role="alert" className="text-danger">
+                {operatorCopy.assetSaveFailed}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <BrandButton
+                type="button"
+                variant="secondary"
+                isDisabled={save.isPending}
+                onClick={() => setConfirmRetire(false)}
+              >
+                {operatorCopy.cancel}
+              </BrandButton>
+              <BrandButton
+                type="button"
+                variant="primary"
+                isDisabled={save.isPending}
+                onClick={() => save.mutate()}
+              >
+                {operatorCopy.assetRetire}
+              </BrandButton>
+            </div>
           </div>
-        </form>
-      </ModalBody>
-    </ModalBackdrop>
+        ) : (
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!canSave) return;
+              if (retired && !wasRetired) setConfirmRetire(true);
+              else save.mutate();
+            }}
+          >
+            <label className="flex flex-col gap-1 text-sm">
+              {operatorCopy.assetName}
+              <input
+                className={formControlFieldClassName}
+                required
+                maxLength={160}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              {operatorCopy.assetReference}
+              <input
+                className={formControlFieldClassName}
+                required
+                maxLength={512}
+                value={reference}
+                onChange={(event) => setReference(event.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              {operatorCopy.authorizationReference}
+              <input
+                className={formControlFieldClassName}
+                required
+                maxLength={512}
+                value={authorization}
+                onChange={(event) => setAuthorization(event.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              {productCopy.assetCategory}
+              <select
+                className={formControlFieldClassName}
+                value={category}
+                onChange={(event) =>
+                  setCategory(event.target.value as ReviewAsset["category"])
+                }
+              >
+                {Object.entries(assetCategories).map(([key, label]) => (
+                  <option value={key} key={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              {productCopy.assetOwner}
+              <input
+                className={formControlFieldClassName}
+                value={owner}
+                maxLength={160}
+                onChange={(event) => setOwner(event.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              {productCopy.assetRun}
+              <select
+                className={formControlFieldClassName}
+                value={linkedRun}
+                onChange={(event) => setLinkedRun(event.target.value)}
+              >
+                <option value="">{productCopy.noRun}</option>
+                {knowledge.data?.records.map(({ run }) => (
+                  <option
+                    key={run.id}
+                    value={run.id}
+                  >{`${run.project_id} · ${run.id.slice(0, 8)}`}</option>
+                ))}
+              </select>
+            </label>
+            {asset && (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={retired}
+                  onChange={(event) => setRetired(event.target.checked)}
+                />
+                {operatorCopy.assetRetireToggle}
+              </label>
+            )}
+            {save.isError && (
+              <p role="alert" className="text-sm text-danger">
+                {operatorCopy.assetSaveFailed}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <BrandButton
+                type="button"
+                variant="secondary"
+                onClick={requestClose}
+              >
+                {operatorCopy.cancel}
+              </BrandButton>
+              <BrandButton
+                type="submit"
+                variant="primary"
+                isDisabled={!canSave}
+              >
+                {operatorCopy.saveAsset}
+              </BrandButton>
+            </div>
+          </form>
+        )
+      }
+    </ReviewEditDialog>
   );
 }
 
@@ -261,7 +319,17 @@ export function ReviewAssets({
             <ReviewRow key={asset.id} id={`asset-${asset.id}`}>
               <ReviewCell className="min-w-36">
                 <div className="flex flex-wrap items-center gap-2">
-                  <strong>{asset.name}</strong>
+                  {archived ? (
+                    <strong>{asset.name}</strong>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`${styles["review-record-link"]} text-left font-semibold text-contrast`}
+                      onClick={() => setEditor(asset)}
+                    >
+                      {asset.name}
+                    </button>
+                  )}
                   {asset.retired_at && (
                     <ReviewStatus>{operatorCopy.retiredSuffix}</ReviewStatus>
                   )}
@@ -283,12 +351,12 @@ export function ReviewAssets({
               </ReviewCell>
               <ReviewCell className="min-w-28">
                 {asset.linked_run_id && (
-                  <Link
+                  <ReviewContextLink
                     className="underline"
                     to={reviewRecordPath(asset.linked_run_id, project)}
                   >
                     {productCopy.evidenceSource}
-                  </Link>
+                  </ReviewContextLink>
                 )}
               </ReviewCell>
               <ReviewCell className="min-w-28 text-xs text-muted">

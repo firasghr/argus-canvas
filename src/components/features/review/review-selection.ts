@@ -11,9 +11,29 @@ import { displayErrorToast } from "#/utils/custom-toast-handlers";
 // Route transitions can arrive faster than SQLite writes. Serialize selection
 // updates so reopening follows navigation order instead of request timing.
 let selectionWrites = Promise.resolve();
+let savedRevision = -1;
+const lastConversations = new Map<string, string>();
+
+function savedConversations() {
+  const revision = getReviewConnectionRevision();
+  if (savedRevision !== revision) {
+    lastConversations.clear();
+    savedRevision = revision;
+  }
+  return lastConversations;
+}
+
+export function hydrateReviewSelection({
+  project_id: project,
+  session_id: session,
+}: ReviewSelection) {
+  if (project && session) savedConversations().set(project, session);
+}
 
 export function rememberReviewSelection(selection: ReviewSelection) {
   const revision = getReviewConnectionRevision();
+  if (selection.project_id) hydrateReviewSelection(selection);
+  else savedConversations().clear();
   const write = selectionWrites.then(async () => {
     if (!isReviewConnected() || revision !== getReviewConnectionRevision())
       return;
@@ -25,13 +45,13 @@ export function rememberReviewSelection(selection: ReviewSelection) {
 
 export function useRememberReviewSelection(
   projectId?: string,
-  sessionId: string | null = null,
+  sessionId?: string,
 ) {
   React.useEffect(() => {
     if (!projectId) return;
     void rememberReviewSelection({
       project_id: projectId,
-      session_id: sessionId,
+      session_id: sessionId ?? savedConversations().get(projectId) ?? null,
     }).catch(() => {
       if (isReviewConnected()) displayErrorToast(reviewCopy.selectionFailed);
     });

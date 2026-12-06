@@ -18,6 +18,7 @@ import {
   useProjectConversations,
   useProjectsEnabled,
 } from "#/hooks/query/use-projects";
+import { useSidebarStore } from "#/stores/sidebar-store";
 import { useNavigation } from "#/context/navigation-context";
 import {
   conversationStateLabel,
@@ -68,6 +69,7 @@ export default function ProjectPage() {
     isLoading: boardLoading,
   } = useProjectConversations(projectId);
   const { navigate } = useNavigation();
+  const sidebarCollapsed = useSidebarStore((store) => store.collapsed);
   const [isEditing, setIsEditing] = React.useState(false);
   const [isCreatingSession, setIsCreatingSession] = React.useState(false);
   const archived = Boolean(reviewProjectMeta(project)?.archivedAt);
@@ -93,7 +95,7 @@ export default function ProjectPage() {
       variant="primary"
       startContent={<Plus size={16} />}
       onClick={() => setIsCreatingSession(true)}
-      className={styles["review-control"]}
+      className={`${styles["review-control"]} ${sidebarCollapsed ? "" : "md:hidden"}`}
     >
       {reviewCopy.newSession}
     </BrandButton>
@@ -260,7 +262,7 @@ export default function ProjectPage() {
             )}
             {(view === "findings" || view === "evidence") && (
               <ReviewCatalogView
-                key={`${projectId}-${view}-${params.get("search") ?? ""}`}
+                key={`${projectId}-${view}`}
                 project={projectId}
                 kind={view}
               />

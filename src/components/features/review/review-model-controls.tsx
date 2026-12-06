@@ -174,6 +174,7 @@ export function ProjectReviewAccounting({
   const budget = accounting.data?.budget;
   return (
     <section
+      id="review-project-usage"
       aria-label={copy.projectAccounting}
       className="flex flex-col gap-3 rounded-lg border border-control bg-base-secondary p-4"
     >

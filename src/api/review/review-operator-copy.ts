@@ -1,16 +1,22 @@
 // Operator workspace copy for the local ARGUS review profile.
 export const operatorCopy = {
+  projectSummary: "Project summary",
+  assetRetireTitle: "Retire asset?",
+  assetRetireHelp:
+    "Retiring this asset takes it out of active use. Evidence and historical records stay linked.",
+  assetRetire: "Retire asset",
+  assetRetireToggle: "Retire from active use",
   projectDescription: "Project description",
   assetName: "Asset name",
-  assetReference: "Asset reference",
-  authorizationReference: "Authorization reference",
+  assetReference: "Asset identifier",
+  authorizationReference: "Permission reference",
   retired: "Retired",
   assetSaveFailed:
     "Asset could not be saved. Reopen the editor to load the latest revision.",
   cancel: "Cancel",
   saveAsset: "Save asset",
-  authorizedAssets: "Authorized assets",
-  addAsset: "Add authorized asset",
+  authorizedAssets: "Assets",
+  addAsset: "Add asset",
   assetBoundary:
     "Operator-recorded metadata. Execution permissions come from Engine policy.",
   assetsLoadFailed: "Assets could not be loaded.",
@@ -32,7 +38,7 @@ export const operatorCopy = {
   historicalAssociation: "· Historical association",
   recordedTasks: "Recorded tasks",
   noTasks: "No associated tasks recorded.",
-  diagnostics: "Diagnostics",
+  diagnostics: "Troubleshooting",
   noDiagnostics: "No component diagnostics recorded for this run.",
   engineDiagnostic: "Engine ·",
   hermesRecordedPhase: "Hermes recorded phase ·",
@@ -78,13 +84,14 @@ export const operatorCopy = {
   checkingSystemStatus: "Checking system status…",
   nativeAcceptanceOpen:
     "Current probes report availability. Independent Hermes, Strix, Cairn and combined native acceptance remain open.",
-  archivedNotice: "Archived project. Saved history and exports are available.",
+  archivedNotice:
+    "This project is archived. You can still open and export its history.",
   archiveLoadFailed: "Archived projects could not be loaded.",
   archiveLoading: "Loading archived projects…",
-  noArchivedProjects: "No archived projects.",
+  noArchivedProjects: "No archived projects yet.",
   archivedProjects: "Archived projects",
   activeProjects: "Active projects",
-  editAuthorizedAsset: "Edit authorized asset",
+  editAuthorizedAsset: "Edit asset",
   archiveProject: "Archive project",
   restoreProject: "Restore project",
 } as const;

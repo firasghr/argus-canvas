@@ -1,4 +1,5 @@
 import React from "react";
+import { Link, useLocation } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewApi } from "#/api/review/review-api";
 import { productCopy as copy } from "#/api/review/review-product-copy";
@@ -19,8 +20,12 @@ import {
 } from "./review-product-workspace";
 
 export function ReviewSettingsNavigation() {
+  const { hash, state } = useLocation();
   const sections = [
+    "general",
+    "appearance",
     "models",
+    "usage",
     "components",
     "capabilities",
     "approvalAudit",
@@ -33,13 +38,16 @@ export function ReviewSettingsNavigation() {
       aria-label={copy.settingsSections}
     >
       {sections.map((section) => (
-        <a
+        <Link
           key={section}
           className="rounded px-3 py-1.5 text-muted transition-colors hover:bg-interactive-hover-low hover:text-contrast focus-visible:outline-2 focus-visible:outline-accent"
-          href={`#review-${section}`}
+          to={`#review-${section}`}
+          replace
+          state={state}
+          aria-current={hash === `#review-${section}` ? "location" : undefined}
         >
           {copy[section]}
-        </a>
+        </Link>
       ))}
     </nav>
   );

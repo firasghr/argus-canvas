@@ -2,6 +2,10 @@ import React from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Activity, FileText, Fingerprint } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import {
+  ReviewContextLink,
+  useReviewContextReturn,
+} from "./review-history-navigation";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   reviewApi,
@@ -286,9 +290,14 @@ function RecordDetail({
             <h2 className="break-words text-base font-medium">
               {data.run.project_id}
             </h2>
-            <p className="break-all text-xs text-muted">
-              {data.run.action} · {data.run.id}
-            </p>
+            <details className="text-xs text-muted">
+              <summary className="cursor-pointer">
+                {productCopy.technicalDetails}
+              </summary>
+              <p className="break-all">
+                {data.run.action} · {data.run.id}
+              </p>
+            </details>
           </div>
           <div
             role="tablist"
@@ -487,6 +496,11 @@ export function ReviewRecords({
   const recordProject = linkedRun
     ? (params.get("project") ?? undefined)
     : undefined;
+  const returnToSource = useReviewContextReturn(() => {
+    if (framed && recordProject)
+      void navigate(productPath(recordProject, view));
+    else setParams({}, { replace: true });
+  });
   const Container = compact || framed ? "section" : "main";
   return (
     <Container
@@ -511,12 +525,12 @@ export function ReviewRecords({
               <ul className="flex flex-col gap-2 text-sm">
                 {linkedRuns.map((run) => (
                   <li key={run}>
-                    <Link
-                      className="break-all underline"
+                    <ReviewContextLink
+                      className="underline"
                       to={reviewRecordPath(run, project)}
                     >
-                      {run}
-                    </Link>
+                      {reviewCopy.sessionEvidence} · {run.slice(0, 8)}
+                    </ReviewContextLink>
                   </li>
                 ))}
               </ul>
@@ -538,11 +552,7 @@ export function ReviewRecords({
               key={`${recordProject ?? ""}/${linkedRun ?? ""}`}
               linkedRun={linkedRun}
               project={recordProject}
-              onClearLink={() => {
-                if (framed && recordProject)
-                  navigate(productPath(recordProject, view));
-                else setParams({}, { replace: true });
-              }}
+              onClearLink={returnToSource}
             />
           </>
         )}

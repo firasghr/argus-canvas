@@ -21,6 +21,8 @@ import {
   ReviewTable,
 } from "./review-table";
 import { productCopy, severityLevels } from "#/api/review/review-product-copy";
+import { reviewCopy } from "#/api/review/review-copy";
+import { displaySuccessToast } from "#/utils/custom-toast-handlers";
 import { ErrorAlert } from "#/components/shared/error-alert";
 import styles from "./review-workspace.module.css";
 
@@ -57,6 +59,7 @@ export function ReviewRunReport({
         await reviewApi.exportReport(project, run),
         `argus-report-${run}.html`,
       ),
+    onSuccess: () => displaySuccessToast(reviewCopy.exportReady),
     meta: { disableToast: true },
   });
   const data = report.data;
@@ -85,9 +88,19 @@ export function ReviewRunReport({
           </BrandButton>
         )}
       </div>
-      {(report.isError || download.isError) && (
-        <ErrorAlert>{copy.failed}</ErrorAlert>
+      {report.isError && (
+        <div className="space-y-2">
+          <ErrorAlert>{copy.reportLoadFailed}</ErrorAlert>
+          <BrandButton
+            type="button"
+            variant="secondary"
+            onClick={() => void report.refetch()}
+          >
+            {reviewCopy.retry}
+          </BrandButton>
+        </div>
       )}
+      {download.isError && <ErrorAlert>{copy.reportExportFailed}</ErrorAlert>}
       {data && (
         <>
           <div className={`${styles["review-outline"]} space-y-3 p-4`}>

@@ -84,7 +84,7 @@ try {
   ).toBeVisible();
   const rail = page
     .getByTestId("project-sidebar")
-    .getByRole("navigation", { name: "Project review views" });
+    .getByRole("navigation", { name: "Project sections" });
   await expect(rail.getByRole("link", { name: "Overview" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -135,7 +135,7 @@ try {
   await theme("light-plus");
   await expect(findings.getByRole("table")).toBeVisible();
   await expect(
-    page.getByRole("combobox", { name: "Choose review project" }),
+    page.getByRole("combobox", { name: "Choose a project" }),
   ).toBeVisible();
   await expect
     .poll(() =>
@@ -148,7 +148,7 @@ try {
   await capture("finding-details-responsive");
   await closeDetail.click();
   const projectNav = page.getByRole("navigation", {
-    name: "Project review views",
+    name: "Project sections",
   });
   await projectNav.getByRole("link", { name: "Overview", exact: true }).click();
   await expect(overview).toContainText("Evidence coverage");
@@ -197,7 +197,7 @@ try {
   await page.getByTestId("new-project-create").click();
   await expect(page.getByTestId("project-name")).toHaveText(separate);
   const selector = page.getByRole("combobox", {
-    name: "Choose review project",
+    name: "Choose a project",
   });
   await selector.selectOption({ label: project });
   await expect(overview).toContainText("Review case AM-330");

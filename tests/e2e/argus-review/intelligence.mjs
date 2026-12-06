@@ -100,7 +100,7 @@ async function search(page, query) {
 
 async function ask(page, question) {
   await page
-    .getByRole("button", { name: "Choose project context", exact: true })
+    .getByRole("button", { name: "Choose project sources", exact: true })
     .click();
   const results = await search(page, attachment);
   await results
@@ -113,7 +113,7 @@ async function ask(page, question) {
 
 export async function exerciseIntelligence(page, { mode, output, model }) {
   const inventory = page.getByRole("region", {
-    name: "Approved review capabilities",
+    name: "Available integrations",
   });
   if (!(await inventory.isVisible()))
     await page.getByTestId("review-settings-link").click();
@@ -141,10 +141,10 @@ export async function exerciseIntelligence(page, { mode, output, model }) {
   await expect(attachments).toContainText(body);
   const matches = await search(page, "alpine");
   for (const label of [
-    "Operator objective",
-    "Operator report draft",
-    "Operator remediation record",
-    "Operator conversation note",
+    "Project goal",
+    "Report draft",
+    "Fix record",
+    "Conversation note",
     "Unverified text attachment",
   ]) {
     await expect(
@@ -156,7 +156,7 @@ export async function exerciseIntelligence(page, { mode, output, model }) {
     await matches.screenshot({ path: join(output, `${mode}-knowledge.png`) });
 
   await page.getByRole("link", { name: /synthetic-graph-history/ }).click();
-  const graph = page.getByRole("region", { name: "Cairn fact provenance" });
+  const graph = page.getByRole("region", { name: "Knowledge graph sources" });
   await expect(graph).toContainText("origin → goal");
   await expect(graph).toContainText("Open relation");
   await expect(graph).toContainText("Superseded receipt");
@@ -164,7 +164,7 @@ export async function exerciseIntelligence(page, { mode, output, model }) {
     "Changed fact digests since the previous receipt · origin",
   );
   await expect(
-    page.getByRole("region", { name: "Linked operator remediation" }),
+    page.getByRole("region", { name: "Linked fixes" }),
   ).toBeVisible();
   if (output)
     await graph.screenshot({ path: join(output, `${mode}-graph.png`) });
@@ -224,7 +224,7 @@ export async function verifyIntelligenceAfterRestart(
     await openSession(page);
     const complete = page.getByTestId("review-discussion-turn").first();
     await complete
-      .getByText("Context provided for this response", { exact: true })
+      .getByText("Sources used for this answer", { exact: true })
       .click();
     await expect(complete).toContainText(body);
     if (offline) {
@@ -234,7 +234,7 @@ export async function verifyIntelligenceAfterRestart(
       );
       await expect(failed).toHaveAttribute("data-discussion-status", "failed");
       await expect(failed.getByTestId("agent-message")).toHaveCount(0);
-      await failed.getByText("Context selected for this attempt").click();
+      await failed.getByText("Sources selected for this question").click();
       await expect(failed).toContainText(body);
     }
   }

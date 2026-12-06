@@ -7,7 +7,7 @@ import {
 } from "./review-workspace-controls";
 import React from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { reviewApi, reviewRecordPath } from "#/api/review/review-api";
 import { productCopy as copy } from "#/api/review/review-product-copy";
 import type {
@@ -15,6 +15,12 @@ import type {
   CatalogKind,
   CatalogQuery,
 } from "#/api/review/review-product-types";
+import { reviewCopy } from "#/api/review/review-copy";
+import { displaySuccessToast } from "#/utils/custom-toast-handlers";
+import {
+  useReviewContextReturn,
+  ReviewContextLink,
+} from "./review-history-navigation";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
 import { ErrorAlert } from "#/components/shared/error-alert";
@@ -105,15 +111,78 @@ export function ReviewCatalogView({
   project: string;
   kind: CatalogKind;
 }) {
-  const [params] = useSearchParams();
-  const initial = params.get("search") ?? "";
-  const [query, setQuery] = React.useState<CatalogQuery>({
+  const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
+  const returnToSource = useReviewContextReturn(() => undefined);
+  const q = params.get("search") ?? "";
+  const sort = params.get("sort");
+  const severity = params.get("severity");
+  const status = params.get("status");
+  const pageOffset = Number(params.get("offset"));
+  const query: CatalogQuery = {
     kind,
-    q: initial,
-    offset: 0,
-    sort: "newest",
-  });
-  const [draft, setDraft] = React.useState(initial);
+    q,
+    offset: Number.isSafeInteger(pageOffset) && pageOffset > 0 ? pageOffset : 0,
+    sort: sort === "oldest" || sort === "severity" ? sort : "newest",
+    severity:
+      severity === "critical" ||
+      severity === "high" ||
+      severity === "medium" ||
+      severity === "low" ||
+      severity === "info"
+        ? severity
+        : undefined,
+    status:
+      status === "validated" || status === "unverified" || status === "rejected"
+        ? status
+        : undefined,
+  };
+  const [draft, setDraft] = React.useState(q);
+  React.useEffect(() => setDraft(q), [q]);
+  const setQuery = (next: CatalogQuery) =>
+    setParams(
+      (previous) => {
+        const values = new URLSearchParams(previous);
+        for (const key of [
+          "search",
+          "offset",
+          "sort",
+          "severity",
+          "status",
+          "finding",
+        ])
+          values.delete(key);
+        if (next.q) values.set("search", next.q);
+        if (next.offset) values.set("offset", String(next.offset));
+        if (next.sort !== "newest") values.set("sort", next.sort);
+        if (next.severity) values.set("severity", next.severity);
+        if (next.status) values.set("status", next.status);
+        return values;
+      },
+      { replace: true, state },
+    );
+  const setSelection = (id?: string) =>
+    setParams(
+      (previous) => {
+        const values = new URLSearchParams(previous);
+        if (id) values.set("finding", id);
+        else values.delete("finding");
+        return values;
+      },
+      { replace: true, state },
+    );
+  const filtered = Boolean(
+    draft ||
+    query.q ||
+    query.severity ||
+    query.status ||
+    query.offset ||
+    query.sort !== "newest",
+  );
+  const reset = () => {
+    setDraft("");
+    setQuery({ kind, q: "", offset: 0, sort: "newest" });
+  };
   const list = useQuery({
     ...reviewProductQuery,
     queryKey: ["argus-review", "catalog", project, query],
@@ -121,6 +190,7 @@ export function ReviewCatalogView({
   });
   const download = useMutation({
     meta: reviewProductQuery.meta,
+    onSuccess: () => displaySuccessToast(reviewCopy.exportReady),
     mutationFn: async () =>
       downloadBlob(
         await reviewApi.exportCatalog(project, query),
@@ -128,17 +198,37 @@ export function ReviewCatalogView({
       ),
   });
 
-  const feedback =
-    list.isError ||
-    download.isError ||
-    list.isPending ||
-    list.data?.total === 0 ? (
+  const feedback = (
+    <>
+      {list.isError && (
+        <div className="space-y-2">
+          <ErrorAlert>
+            {kind === "findings"
+              ? copy.findingsLoadFailed
+              : copy.evidenceLoadFailed}
+          </ErrorAlert>
+          <BrandButton
+            type="button"
+            variant="secondary"
+            onClick={() => void list.refetch()}
+          >
+            {reviewCopy.retry}
+          </BrandButton>
+        </div>
+      )}
+      {download.isError && <ErrorAlert>{copy.catalogExportFailed}</ErrorAlert>}
       <ProductFeedback
-        error={list.isError || download.isError}
+        error={false}
         loading={list.isPending}
         empty={list.data?.total === 0}
       />
-    ) : null;
+      {list.data?.total === 0 && (
+        <p className="text-xs text-muted">
+          {filtered ? copy.clearFiltersHelp : copy.emptyCatalogHelp}
+        </p>
+      )}
+    </>
+  );
   if (kind === "findings") {
     return (
       <ReviewFindingsScreen
@@ -148,6 +238,9 @@ export function ReviewCatalogView({
         draft={draft}
         onDraft={setDraft}
         onQuery={setQuery}
+        selection={params.get("finding") ?? undefined}
+        onSelection={setSelection}
+        onReset={filtered ? reset : undefined}
         onExport={() => download.mutate()}
         exportPending={download.isPending}
         feedback={feedback}
@@ -157,6 +250,16 @@ export function ReviewCatalogView({
 
   return (
     <section aria-label={copy.evidence} className="flex flex-col gap-3 text-sm">
+      {typeof state?.reviewReturn === "string" && (
+        <BrandButton
+          type="button"
+          variant="secondary"
+          className="w-fit"
+          onClick={returnToSource}
+        >
+          {reviewCopy.backToPrevious}
+        </BrandButton>
+      )}
       <ReviewWorkspaceHeading
         title={copy.evidence}
         description={copy.evidenceHelp}
@@ -196,6 +299,11 @@ export function ReviewCatalogView({
           <option value="newest">{copy.latest}</option>
           <option value="oldest">{copy.oldest}</option>
         </select>
+        {filtered && (
+          <BrandButton type="button" variant="secondary" onClick={reset}>
+            {reviewCopy.resetFilters}
+          </BrandButton>
+        )}
       </ReviewListToolbar>
       {feedback}
       {list.data && (
@@ -250,37 +358,37 @@ export function ReviewCatalogView({
                 <ReviewCell className="min-w-40 align-top">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
                     {item.run_id ? (
-                      <Link
+                      <ReviewContextLink
                         to={reviewRecordPath(item.run_id, project, "report")}
                         className={`${styles["review-record-link"]} inline-flex items-center gap-1 text-accent`}
                         aria-label={copy.reportLink}
                       >
                         <FileText aria-hidden className="size-3.5" />
                         {copy.reportShort}
-                      </Link>
+                      </ReviewContextLink>
                     ) : (
-                      <Link
+                      <ReviewContextLink
                         to={`${projectPath(project)}#knowledge-attachment-${item.id}`}
                         className="underline"
                       >
                         {copy.evidenceSource}
-                      </Link>
+                      </ReviewContextLink>
                     )}
                     {item.assets.map((asset) => (
-                      <Link
+                      <ReviewContextLink
                         key={asset.id}
                         className="underline"
                         to={`${productPath(project, "assets")}#asset-${asset.id}`}
                       >
                         {asset.name}
-                      </Link>
+                      </ReviewContextLink>
                     ))}
                     {item.finding_ids.map((id) => (
-                      <Link
+                      <ReviewContextLink
                         key={id}
                         className="underline"
                         to={productPath(project, "findings", id)}
-                      >{`${copy.relatedFinding} · ${id.slice(0, 8)}`}</Link>
+                      >{`${copy.relatedFinding} · ${id.slice(0, 8)}`}</ReviewContextLink>
                     ))}
                   </div>
                 </ReviewCell>
@@ -601,11 +709,32 @@ export function ReviewOperations({
   project: string;
   reports?: boolean;
 }) {
-  const [draft, setDraft] = React.useState("");
-  const [query, setQuery] = React.useState("");
-  const [state, setState] = React.useState("");
-  const [offset, setOffset] = React.useState(0);
-  const [run, setRun] = React.useState("");
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const query = params.get("search") ?? "";
+  const requestedState = params.get("state") ?? "";
+  const state = runStates.includes(requestedState) ? requestedState : "";
+  const requestedOffset = Number(params.get("offset"));
+  const offset =
+    Number.isSafeInteger(requestedOffset) && requestedOffset > 0
+      ? requestedOffset
+      : 0;
+  const [draft, setDraft] = React.useState(query);
+  React.useEffect(() => setDraft(query), [query]);
+  const change = (values: Record<string, string>) =>
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        for (const [key, value] of Object.entries(values)) {
+          if (value) next.set(key, value);
+          else next.delete(key);
+        }
+        return next;
+      },
+      { replace: true, state: location.state },
+    );
+  const run = params.get("activity") ?? "";
+  const setRun = (id: string) => change({ activity: id });
   const list = useQuery({
     ...reviewProductQuery,
     queryKey: ["argus-review", "linked-runs", project, query, state, offset],
@@ -625,8 +754,7 @@ export function ReviewOperations({
         onChange={setDraft}
         onSubmit={(event) => {
           event.preventDefault();
-          setOffset(0);
-          setQuery(draft);
+          change({ search: draft, offset: "", activity: "" });
         }}
       >
         <select
@@ -634,8 +762,7 @@ export function ReviewOperations({
           className={reviewCompactField}
           value={state}
           onChange={(event) => {
-            setState(event.target.value);
-            setOffset(0);
+            change({ state: event.target.value, offset: "", activity: "" });
           }}
         >
           <option value="">{copy.allRunStates}</option>
@@ -645,6 +772,18 @@ export function ReviewOperations({
             </option>
           ))}
         </select>
+        {(draft || query || state || offset > 0) && (
+          <BrandButton
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setDraft("");
+              change({ search: "", state: "", offset: "", activity: "" });
+            }}
+          >
+            {reviewCopy.resetFilters}
+          </BrandButton>
+        )}
       </ReviewListToolbar>
       <ProductFeedback
         loading={list.isPending}
@@ -657,7 +796,7 @@ export function ReviewOperations({
             <ReviewRow key={row.id}>
               <ReviewCell className="min-w-32 font-medium">
                 {reports ? (
-                  <Link
+                  <ReviewContextLink
                     className={`${styles["review-record-link"]} inline-flex items-center gap-2 font-semibold text-contrast`}
                     to={reviewRecordPath(row.id, project, "report")}
                   >
@@ -666,7 +805,7 @@ export function ReviewOperations({
                       className="size-4 shrink-0 text-accent"
                     />
                     {row.project_id}
-                  </Link>
+                  </ReviewContextLink>
                 ) : (
                   <button
                     type="button"
@@ -704,7 +843,9 @@ export function ReviewOperations({
       <ProductPager
         offset={offset}
         next={(list.data?.length ?? 0) > 20}
-        onChange={setOffset}
+        onChange={(next) =>
+          change({ offset: next ? String(next) : "", activity: "" })
+        }
       />
       {run && <RecordedRun project={project} id={run} onRun={setRun} />}
       {!reports && (

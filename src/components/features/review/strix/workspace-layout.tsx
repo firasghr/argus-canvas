@@ -4,6 +4,10 @@
 // OpenHands sidebar and the project-scoped reading and navigation slots.
 import type { ReactNode } from "react";
 import styles from "../review-workspace.module.css";
+import {
+  ReviewHistoryButtons,
+  useReviewScroll,
+} from "../review-history-navigation";
 
 export function ReviewWorkspaceLayout({
   toolbar,
@@ -18,6 +22,7 @@ export function ReviewWorkspaceLayout({
   contentKey?: string;
   contained?: boolean;
 }) {
+  const scroll = useReviewScroll();
   return (
     <main
       data-testid="review-workspace"
@@ -28,6 +33,7 @@ export function ReviewWorkspaceLayout({
         className={`${styles["review-workspace-header"]} shrink-0`}
       >
         <div className="mx-auto flex h-13 w-full max-w-352 items-center justify-between gap-3 px-4 sm:px-8">
+          <ReviewHistoryButtons />
           {toolbar}
         </div>
         {navigation}
@@ -39,6 +45,7 @@ export function ReviewWorkspaceLayout({
       ) : (
         <div
           key={contentKey}
+          ref={scroll}
           className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto custom-scrollbar-always"
         >
           <div className="mx-auto flex w-full min-w-0 max-w-352 flex-col gap-5 px-4 pb-10 pt-5 sm:px-8 sm:pt-6">

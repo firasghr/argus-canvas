@@ -58,10 +58,10 @@ export function ReviewHomeLauncher() {
           </p>
         ) : (
           <div className="flex flex-col items-center gap-2 rounded-composer bg-surface p-4 text-sm text-muted">
-            <p>{reviewCopy.createProjectFirst}</p>
+            <p>{reviewCopy.firstUseNext}</p>
             <NavigationLink
               to={NEW_PROJECT_PATH}
-              className="text-link hover:underline"
+              className="rounded-md bg-accent px-4 py-2 font-medium text-on-accent hover:opacity-90 focus-visible:outline-2 focus-visible:outline-accent"
             >
               {t(I18nKey.PROJECTS$NEW)}
             </NavigationLink>

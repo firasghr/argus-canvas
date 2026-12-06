@@ -13,12 +13,14 @@ export function ReviewComposer({
   onSubmit,
   onFailure,
   onStop,
+  submissionDisabled = false,
 }: {
   placeholder: string;
   submitLabel: string;
   onSubmit: (message: string) => Promise<void>;
   onFailure: (error: unknown) => void;
   onStop?: () => void;
+  submissionDisabled?: boolean;
 }) {
   const input = React.useRef<HTMLDivElement>(null);
   const container = React.useRef<HTMLDivElement>(null);
@@ -36,7 +38,7 @@ export function ReviewComposer({
   const submit = async () => {
     const element = input.current;
     const message = element?.innerText.trim();
-    if (!element || !message || saving.current) return;
+    if (!element || !message || saving.current || submissionDisabled) return;
     saving.current = true;
     setPending(true);
     try {
@@ -67,7 +69,7 @@ export function ReviewComposer({
         chatInputRef={input}
         isDragOver={false}
         disabled={pending}
-        canSubmit={hasText}
+        canSubmit={hasText && !submissionDisabled}
         showButton
         isNewConversationPending={pending}
         buttonClassName=""

@@ -1,5 +1,5 @@
 import styles from "./review-workspace.module.css";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   ChevronDown,
   ChevronLeft,
@@ -24,7 +24,8 @@ import type {
 } from "#/api/review/review-product-types";
 import { SegmentedToggle } from "#/components/features/files-tab/segmented-toggle";
 import { BrandButton } from "#/components/features/settings/brand-button";
-import { NavigationLink } from "#/components/shared/navigation-link";
+import { ReviewContextLink } from "./review-history-navigation";
+import { reviewCopy } from "#/api/review/review-copy";
 import { useCloseOnEscape } from "#/hooks/use-close-on-escape";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
 import { cn } from "#/utils/utils";
@@ -125,14 +126,14 @@ function FindingReportLink({
   expanded?: boolean;
 }) {
   return (
-    <NavigationLink
+    <ReviewContextLink
       to={reviewRecordPath(run, project, "report")}
       className={`${styles["review-record-link"]} inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium text-accent`}
       aria-label={copy.reportLink}
     >
       <FileText className="size-4 shrink-0" aria-hidden />
       {expanded ? copy.reportLink : copy.reportShort}
-    </NavigationLink>
+    </ReviewContextLink>
   );
 }
 
@@ -144,14 +145,14 @@ function FindingAssets({
   project: string;
 }) {
   return item.assets.map((asset) => (
-    <NavigationLink
+    <ReviewContextLink
       key={asset.id}
       className={`${styles["review-record-link"]} block truncate text-contrast`}
       title={asset.name}
       to={`${productPath(project, "assets")}#asset-${asset.id}`}
     >
       {asset.name}
-    </NavigationLink>
+    </ReviewContextLink>
   ));
 }
 
@@ -230,27 +231,27 @@ function FindingDetail({
             <dt className="text-muted">{copy.remediation}</dt>
             <dd className="mt-1 tabular-nums">{item.remediation_count}</dd>
           </div>
-          <div className="col-span-2">
-            <dt className="text-muted">{copy.recordId}</dt>
-            <dd className="mt-1">
-              <code className="break-all">{item.id}</code>
-            </dd>
-          </div>
         </dl>
+        <details className="text-xs text-muted">
+          <summary className="cursor-pointer">{copy.technicalDetails}</summary>
+          <p className="mt-1">
+            {copy.recordId} <code className="break-all">{item.id}</code>
+          </p>
+        </details>
         <section className="space-y-2">
           <h4 className="font-semibold text-contrast">{copy.evidence}</h4>
           {item.supporting_evidence.length ? (
             <ul className="space-y-1">
               {item.supporting_evidence.map((receipt) => (
                 <li key={receipt.id}>
-                  <NavigationLink
+                  <ReviewContextLink
                     className={`${styles["review-record-link"]} inline-flex items-center gap-2 text-accent`}
                     to={productPath(project, "evidence", receipt.id)}
                     aria-label={`${copy.scopedEvidence} · ${receipt.id.slice(0, 8)}`}
                   >
                     <Paperclip className="size-3.5" aria-hidden />
                     {`${copy.evidence} · ${receipt.id.slice(0, 8)}`}
-                  </NavigationLink>
+                  </ReviewContextLink>
                 </li>
               ))}
             </ul>
@@ -273,6 +274,9 @@ export function ReviewFindingsScreen({
   draft,
   onDraft,
   onQuery,
+  selection,
+  onSelection,
+  onReset,
   onExport,
   exportPending,
   feedback,
@@ -283,24 +287,24 @@ export function ReviewFindingsScreen({
   draft: string;
   onDraft: (value: string) => void;
   onQuery: (query: CatalogQuery) => void;
+  selection?: string;
+  onSelection: (id?: string) => void;
+  onReset?: () => void;
   onExport: () => void;
   exportPending: boolean;
   feedback: ReactNode;
 }) {
-  const [selection, setSelection] = useState<string>();
   const trigger = useRef<HTMLButtonElement>(null);
   const selected = data?.items.find(({ id }) => id === selection);
   const change = (patch: Partial<CatalogQuery>) => {
-    setSelection(undefined);
     onQuery({ ...query, offset: 0, ...patch });
   };
   const close = () => {
-    setSelection(undefined);
+    onSelection(undefined);
     trigger.current?.focus();
   };
-  useCloseOnEscape(Boolean(selected), () => setSelection(undefined), trigger);
+  useCloseOnEscape(Boolean(selected), () => onSelection(undefined), trigger);
   const movePage = (offset: number) => {
-    setSelection(undefined);
     onQuery({ ...query, offset });
   };
   const filterClass = cn(
@@ -413,6 +417,16 @@ export function ReviewFindingsScreen({
           >
             {copy.apply}
           </BrandButton>
+          {onReset && (
+            <BrandButton
+              type="button"
+              variant="secondary"
+              className={styles["review-control"]}
+              onClick={onReset}
+            >
+              {reviewCopy.resetFilters}
+            </BrandButton>
+          )}
         </form>
         {feedback && <div className="px-4 py-8 empty:hidden">{feedback}</div>}
         {data && data.items.length > 0 && (
@@ -455,7 +469,7 @@ export function ReviewFindingsScreen({
                             return;
                           }
                           trigger.current = event.currentTarget;
-                          setSelection(item.id);
+                          onSelection(item.id);
                         }}
                       >
                         <span className="truncate" title={findingLabel(item)}>
@@ -471,13 +485,13 @@ export function ReviewFindingsScreen({
                           {isSynthetic(item) ? copy.synthetic : copy.recorded}
                         </span>
                         {receipt ? (
-                          <NavigationLink
+                          <ReviewContextLink
                             to={productPath(project, "evidence", receipt.id)}
                             aria-label={`${copy.scopedEvidence} · ${receipt.id.slice(0, 8)}`}
                             className={`${styles["review-record-link"]} inline-flex items-center gap-1 whitespace-nowrap text-accent`}
                           >
                             {evidenceCount}
-                          </NavigationLink>
+                          </ReviewContextLink>
                         ) : (
                           <span className="inline-flex items-center gap-1 whitespace-nowrap">
                             {evidenceCount}

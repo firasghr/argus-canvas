@@ -194,12 +194,14 @@ export function ReviewProjectToolbar({
               aria-hidden
               className="hidden size-3 shrink-0 text-muted md:block"
             />
-            <span
+            <NavigationLink
+              to={productPath(project, "overview")}
+              aria-current={view === "overview" ? "page" : false}
               data-testid={view === "overview" ? undefined : "project-name"}
               className="hidden truncate font-medium text-contrast md:inline"
             >
               {name}
-            </span>
+            </NavigationLink>
             <ChevronRight
               aria-hidden
               className="hidden size-3 shrink-0 text-muted md:block"

@@ -144,28 +144,26 @@ export async function exerciseManagement(
   if (model) {
     await settings(page);
     const chooser = page.getByRole("combobox", {
-      name: "Local discussion model",
+      name: "Local AI model",
     });
     await chooser.evaluate((element) =>
       element.scrollIntoView({ block: "center" }),
     );
     await chooser.click();
-    await page
-      .getByRole("option", { name: "Model disabled", exact: true })
-      .click();
-    await page.getByRole("button", { name: "Save local model" }).click();
+    await page.getByRole("option", { name: "AI is off", exact: true }).click();
+    await page.getByRole("button", { name: "Save AI model" }).click();
     await expect(
-      page.getByLabel("Evidence discussion model", { exact: true }),
-    ).toHaveValue("Model disabled");
+      page.getByLabel("AI model status", { exact: true }),
+    ).toHaveValue("AI is off");
     await chooser.evaluate((element) =>
       element.scrollIntoView({ block: "center" }),
     );
     await chooser.click();
     await page.getByRole("option", { name: model, exact: true }).click();
-    await page.getByRole("button", { name: "Save local model" }).click();
+    await page.getByRole("button", { name: "Save AI model" }).click();
     await expect(
-      page.getByLabel("Evidence discussion model", { exact: true }),
-    ).toHaveValue(`${model} · Installed and reachable`);
+      page.getByLabel("AI model status", { exact: true }),
+    ).toHaveValue(`${model} · Ready`);
     if (output) {
       await chooser.scrollIntoViewIfNeeded();
       await page.screenshot({
@@ -176,9 +174,9 @@ export async function exerciseManagement(
 
   await openProject(page);
   const budget = page.getByRole("region", {
-    name: "Project discussion budget",
+    name: "Project message limits",
   });
-  await budget.getByLabel("Daily discussion attempts").fill("1");
+  await budget.getByLabel("Daily message limit").fill("1");
   await budget.getByLabel("Daily output token allowance").fill("160");
   await budget.getByRole("button", { name: "Save discussion budget" }).click();
   await expect(budget).toContainText("Discussion budget saved.");
@@ -186,10 +184,10 @@ export async function exerciseManagement(
   if (model) {
     await openDiscussion(page);
     await page
-      .getByRole("button", { name: "Choose project context", exact: true })
+      .getByRole("button", { name: "Choose project sources", exact: true })
       .click();
     await page
-      .getByRole("checkbox", { name: "Operator objective", exact: true })
+      .getByRole("checkbox", { name: "Project goal", exact: true })
       .check();
     await write(
       page,
@@ -202,10 +200,13 @@ export async function exerciseManagement(
     await expect(turn).toContainText(/\d+ input tokens · \d+ output tokens/);
     await write(page, "What should the defensive record contain?");
     await expect(
-      page
-        .getByRole("alert")
-        .filter({ hasText: "Project discussion budget exhausted" }),
+      page.getByText("This project has reached its daily AI limit.", {
+        exact: false,
+      }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Ask ARGUS", exact: true }),
+    ).toBeDisabled();
     await expect(turn).toHaveCount(1);
     await openProject(page);
     await expect(budget).toContainText("160 / 160");
@@ -232,14 +233,14 @@ export async function exerciseManagement(
   await settings(page);
   await exerciseProduct(page, { output, mode, model });
   const data = page.getByRole("region", {
-    name: "Private backups and recovery",
+    name: "Backups and recovery",
   });
-  await data.getByRole("button", { name: "Create private backup" }).click();
+  await data.getByRole("button", { name: "Create backup" }).click();
   const restoreButtons = data.getByRole("button", {
     name: "Restore as review copy",
   });
   await expect(restoreButtons).toHaveCount(1);
-  await data.getByRole("button", { name: "Create private backup" }).click();
+  await data.getByRole("button", { name: "Create backup" }).click();
   await expect(restoreButtons).toHaveCount(2);
   await restoreButtons.first().click();
   await page.getByTestId("confirm-button").click();
@@ -270,9 +271,9 @@ export async function exerciseManagement(
 export async function verifyManagementRecovery(page, { model }) {
   await openProject(page);
   const budget = page.getByRole("region", {
-    name: "Project discussion budget",
+    name: "Project message limits",
   });
-  await expect(budget.getByLabel("Daily discussion attempts")).toHaveValue("1");
+  await expect(budget.getByLabel("Daily message limit")).toHaveValue("1");
   if (model) await expect(budget).toContainText("160 / 160");
   await openDiscussion(page);
   if (model) {

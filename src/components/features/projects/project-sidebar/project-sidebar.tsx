@@ -1,10 +1,15 @@
 import { useTranslation } from "react-i18next";
-import { ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { ChevronRight, Plus } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { NavigationLink } from "#/components/shared/navigation-link";
 import { useProject } from "#/hooks/query/use-projects";
 import { projectPath } from "#/utils/project-paths";
 import { ProjectConversationList } from "./project-conversation-list";
+import { reviewCopy } from "#/api/review/review-copy";
+import { reviewProjectMeta } from "#/api/review/review-projects";
+import { BrandButton } from "#/components/features/settings/brand-button";
+import { NewReviewSessionModal } from "#/components/features/review/new-review-session-modal";
 import { ARGUS_REVIEW } from "#/utils/review-mode";
 import {
   ReviewProjectRail,
@@ -31,6 +36,7 @@ export function ProjectSidebar({
   const { data: project } = useProject(projectId);
   const name = project?.name ?? t(I18nKey.PROJECTS$LOADING);
   const view = useReviewProjectSection();
+  const [creatingChat, setCreatingChat] = useState(false);
   return (
     <div
       data-testid="project-sidebar"
@@ -55,6 +61,24 @@ export function ProjectSidebar({
             />
           ) : (
             <span className="text-sm text-muted">{name}</span>
+          )}
+          {project && !reviewProjectMeta(project)?.archivedAt && (
+            <BrandButton
+              testId="sidebar-new-chat"
+              type="button"
+              variant="primary"
+              className="mt-2 w-full"
+              startContent={<Plus size={16} aria-hidden />}
+              onClick={() => setCreatingChat(true)}
+            >
+              {reviewCopy.newSession}
+            </BrandButton>
+          )}
+          {creatingChat && (
+            <NewReviewSessionModal
+              projectId={projectId}
+              onClose={() => setCreatingChat(false)}
+            />
           )}
         </header>
       ) : (

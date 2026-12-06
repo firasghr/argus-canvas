@@ -14,13 +14,15 @@ async function openProject(page, name) {
   await expect(page.getByTestId("project-name")).toHaveText(name);
 }
 
+const viewSlugs = { Knowledge: "intelligence", Activity: "operations" };
+
 async function view(page, name) {
   await page
-    .getByRole("navigation", { name: "Project review views" })
+    .getByRole("navigation", { name: "Project sections" })
     .getByRole("link", { name, exact: true })
     .click();
   await expect(page).toHaveURL(
-    new RegExp(`[?&]view=${name.toLowerCase()}(?:[&#]|$)`),
+    new RegExp(`[?&]view=${viewSlugs[name] ?? name.toLowerCase()}(?:[&#]|$)`),
   );
 }
 
@@ -82,9 +84,9 @@ async function observe(page, state, filename, annotation, age) {
   await coverage
     .getByLabel("Observation date (UTC)", { exact: true })
     .fill(date);
-  await coverage.getByLabel("Observation rationale").fill(annotation);
+  await coverage.getByLabel("Your explanation").fill(annotation);
   await coverage.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(coverage.getByLabel("Observation rationale")).toHaveValue("");
+  await expect(coverage.getByLabel("Your explanation")).toHaveValue("");
 }
 
 export async function exerciseProduct(page, { output, mode, model }) {
@@ -94,13 +96,15 @@ export async function exerciseProduct(page, { output, mode, model }) {
   );
   await capture(page, output, mode, "overview-full");
   await view(page, "Assets");
-  const assets = page.getByRole("region", { name: "Authorized assets" });
-  await assets.getByRole("button", { name: "Add authorized asset" }).click();
-  const editor = page.getByRole("dialog", { name: "Add authorized asset" });
+  const assets = page.getByRole("region", { name: "Assets" });
+  await assets.getByRole("button", { name: "Add asset" }).click();
+  const editor = page.getByRole("dialog", { name: "Add asset" });
   await editor.getByLabel("Asset name").fill("Synthetic service owner record");
-  await editor.getByLabel("Asset reference").fill("fixture:controlled-service");
   await editor
-    .getByLabel("Authorization reference")
+    .getByLabel("Asset identifier")
+    .fill("fixture:controlled-service");
+  await editor
+    .getByLabel("Permission reference")
     .fill("Synthetic review scope");
   await editor.getByLabel("Asset category").selectOption("service");
   await editor.getByLabel("Asset owner").fill("Defensive review team");
@@ -130,7 +134,7 @@ export async function exerciseProduct(page, { output, mode, model }) {
     .click();
   const evidence = page.getByRole("region", { name: "Evidence", exact: true });
   await expect(
-    evidence.getByRole("link", { name: /View associated finding/ }),
+    evidence.getByRole("link", { name: /Open linked finding/ }),
   ).toBeVisible();
   await capture(page, output, mode, "evidence-full");
   await evidence.getByRole("link", { name: "Open originating report" }).click();
@@ -140,7 +144,7 @@ export async function exerciseProduct(page, { output, mode, model }) {
   await capture(page, output, mode, "report-full");
 
   await openProject(page, projectName);
-  await view(page, "Intelligence");
+  await view(page, "Knowledge");
   await expect(page.getByRole("region", { name: coverageName })).toBeVisible();
   await page
     .getByText("Project knowledge and editing", { exact: true })
@@ -168,12 +172,12 @@ export async function exerciseProduct(page, { output, mode, model }) {
   const coverage = page.getByRole("region", { name: coverageName });
   await expect(coverage).toContainText("Contradicted");
   const compare = coverage.getByRole("region", {
-    name: "Remediation comparison",
+    name: "Before and after",
     exact: true,
   });
   const earlier = compare.getByLabel("Before observation");
   await compare
-    .getByText("Add a remediation comparison", { exact: true })
+    .getByText("Add a before-and-after comparison", { exact: true })
     .click();
   const later = compare.getByLabel("After observation");
   await earlier.selectOption({
@@ -199,14 +203,14 @@ export async function exerciseProduct(page, { output, mode, model }) {
   await capture(compare, output, mode, "coverage");
   await capture(page, output, mode, "comparison-full");
 
-  await view(page, "Operations");
-  const ops = page.getByRole("region", { name: "Operations", exact: true });
+  await view(page, "Activity");
+  const ops = page.getByRole("region", { name: "Activity", exact: true });
   await ops.getByLabel("State", { exact: true }).selectOption("completed");
   await ops.getByRole("button", { name: "synthetic-management-run" }).click();
   await expect(ops).toContainText("Recorded tasks");
   await capture(page, output, mode, "operations-full");
   await view(page, "Chat");
-  const inspector = page.getByRole("region", { name: "Session inspector" });
+  const inspector = page.getByRole("region", { name: "Conversation details" });
   await inspector
     .locator("summary")
     .filter({ hasText: "Budgeted review discussion" })
@@ -216,13 +220,13 @@ export async function exerciseProduct(page, { output, mode, model }) {
 
   await openProject(page, "Persistent intelligence fixture");
   await page.getByRole("link", { name: /synthetic-graph-history/ }).click();
-  const cairn = page.getByRole("region", { name: "Cairn fact provenance" });
+  const cairn = page.getByRole("region", { name: "Knowledge graph sources" });
   await cairn
     .locator("summary")
-    .filter({ hasText: "Interactive recorded Cairn graph" })
+    .filter({ hasText: "Recorded knowledge graph" })
     .click();
   const graph = cairn.getByRole("region", {
-    name: "Interactive recorded Cairn graph",
+    name: "Recorded knowledge graph",
   });
   await graph.getByLabel("Inspect graph node").selectOption("origin");
   await expect(graph).toContainText("Changed digest");
@@ -249,15 +253,15 @@ export async function exerciseProduct(page, { output, mode, model }) {
   await page.getByTestId("review-settings-link").click();
   const settings = page.getByTestId("app-settings-screen");
   await expect(settings).toBeVisible();
-  const audited = settings.getByLabel("Choose review project");
+  const audited = settings.getByLabel("Choose a project");
   await audited.selectOption({ label: "Synthetic operator fixture" });
   const approvals = page.getByRole("region", {
-    name: "Approval audit",
+    name: "Approval history",
     exact: true,
   });
   await expect(approvals).toContainText("approval requested");
   const diagnostics = page.getByRole("region", {
-    name: "Diagnostics",
+    name: "Troubleshooting",
     exact: true,
   });
   await diagnostics
@@ -270,7 +274,7 @@ export async function exerciseProduct(page, { output, mode, model }) {
   if (model) {
     await page
       .locator("summary")
-      .filter({ hasText: "Named local profiles" })
+      .filter({ hasText: "Saved AI models" })
       .click();
     await page.getByLabel("Profile name").fill(profileName);
     await page
@@ -299,7 +303,7 @@ export async function exerciseProduct(page, { output, mode, model }) {
       page.getByRole("region", { name: "Findings", exact: true }),
     ).toContainText("Synthetic evidence");
     const active = page
-      .getByRole("navigation", { name: "Project review views" })
+      .getByRole("navigation", { name: "Project sections" })
       .locator("a[aria-current=page]");
     await expect(active).toHaveText("Findings");
     await active.focus();
@@ -342,15 +346,15 @@ export async function exerciseProduct(page, { output, mode, model }) {
 
 export async function verifyProductRecovery(page, model) {
   await openProject(page, projectName);
-  await view(page, "Intelligence");
+  await view(page, "Knowledge");
   await expect(
-    page.getByRole("region", { name: "Remediation comparison", exact: true }),
+    page.getByRole("region", { name: "Before and after", exact: true }),
   ).toContainText("Evidence-supported outcome");
   if (model) {
     await page.getByTestId("review-settings-link").click();
     await page
       .locator("summary")
-      .filter({ hasText: "Named local profiles" })
+      .filter({ hasText: "Saved AI models" })
       .click();
     const retained = page.getByText(new RegExp(profileName));
     await expect(

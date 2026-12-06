@@ -195,9 +195,7 @@ async function signIn(page, key) {
 
 async function ask(page, question) {
   await page.getByTestId("chat-input").fill(question);
-  await page
-    .getByRole("button", { name: "Ask about selected evidence" })
-    .click();
+  await page.getByRole("button", { name: "Ask ARGUS" }).click();
 }
 
 async function createProject(page, name) {
@@ -216,10 +214,10 @@ async function createProject(page, name) {
 }
 
 async function createSession(page, title) {
-  await page.getByRole("button", { name: "New review session" }).click();
-  const modal = page.getByRole("dialog", { name: "New review session" });
-  await modal.getByRole("textbox", { name: "Session title" }).fill(title);
-  await modal.getByRole("button", { name: "New review session" }).click();
+  await page.getByRole("button", { name: "New chat" }).click();
+  const modal = page.getByRole("dialog", { name: "New chat" });
+  await modal.getByRole("textbox", { name: "Conversation title" }).fill(title);
+  await modal.getByRole("button", { name: "New chat" }).click();
   await expect(page.getByTestId("chat-input")).toBeVisible();
   await expect(page).toHaveTitle(`${title} | ARGUS`);
   return new URL(page.url()).pathname.split("/").pop();
@@ -344,7 +342,7 @@ try {
   await page.getByTestId("chat-input").fill(note);
   await page.getByTestId("chat-input").press("Enter");
   await expect(page.getByTestId("user-message")).toHaveText(note);
-  await expect(page.getByText("Operator note", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your note", { exact: true })).toBeVisible();
   await saveScreenshot(page, "conversation");
   const deepLink = page.url();
 
@@ -365,17 +363,13 @@ try {
   await page.getByTestId("chat-input").fill("Separate session");
   await page.getByTestId("chat-input").press("Enter");
   const homeSessionDialog = page.getByRole("dialog", {
-    name: "New review session",
+    name: "New chat",
   });
   await expect(
-    homeSessionDialog.getByRole("textbox", { name: "Session title" }),
+    homeSessionDialog.getByRole("textbox", { name: "Conversation title" }),
   ).toHaveValue("Separate session");
-  await homeSessionDialog
-    .getByLabel("Choose a review project")
-    .selectOption(second);
-  await homeSessionDialog
-    .getByRole("button", { name: "New review session" })
-    .click();
+  await homeSessionDialog.getByLabel("Choose a project").selectOption(second);
+  await homeSessionDialog.getByRole("button", { name: "New chat" }).click();
   await expect(page).toHaveTitle("Separate session | ARGUS");
   await expect(page.getByTestId("user-message")).toHaveCount(0);
   assert.equal(
@@ -394,7 +388,7 @@ try {
   assert.equal(new URL(page.url()).pathname, `/conversations/${session}`);
   await page.getByTestId("right-panel-toggle").click();
   await expect(
-    page.getByText("This session has no linked engine evidence."),
+    page.getByText("No evidence is linked to this conversation."),
   ).toBeVisible();
   await expect(
     page.getByText("synthetic-fixture-run", { exact: true }),
@@ -407,7 +401,11 @@ try {
   await expect(
     page.getByText("Verified synthetic fixture", { exact: true }),
   ).toBeVisible();
-  await page.getByText("Technical details", { exact: true }).first().click();
+  await page
+    .getByRole("tabpanel")
+    .getByText("Technical details", { exact: true })
+    .first()
+    .click();
   await expect(page.getByText(/SHA-256 [0-9a-f]{64}/)).toBeVisible();
   await expect(
     page.getByText(/Exact synthetic sentinel verified locally/),
@@ -430,7 +428,7 @@ try {
   await page.getByTestId("right-panel-toggle").click();
   await expect(page).toHaveURL(/\/panel$/);
   await expect(
-    page.getByRole("heading", { name: "Session evidence" }),
+    page.getByRole("heading", { name: "Conversation evidence" }),
   ).toBeVisible();
   await expect(
     page.getByText("synthetic-fixture-run", { exact: true }),
@@ -461,8 +459,8 @@ try {
     name: "Project knowledge",
     exact: true,
   });
-  await knowledge.getByLabel("Project objective").fill(objective);
-  await knowledge.getByRole("button", { name: "Save objective" }).click();
+  await knowledge.getByLabel("Project goal").fill(objective);
+  await knowledge.getByRole("button", { name: "Save project goal" }).click();
   const references = knowledge.getByRole("region", {
     name: "Evidence references",
   });
@@ -470,7 +468,7 @@ try {
     .getByRole("button", { name: "Link from recorded runs" })
     .click();
   const chooser = references.getByRole("combobox", {
-    name: "Choose a recorded run",
+    name: "Choose an evidence record",
   });
   const fixtureOption = chooser.getByRole("option", {
     name: /synthetic-fixture-run/,
@@ -492,7 +490,7 @@ try {
   await journal
     .getByRole("combobox", { name: "Project journal" })
     .selectOption("remediation");
-  await journal.getByLabel("Remediation summary").fill(remediation);
+  await journal.getByLabel("Fix summary").fill(remediation);
   await journal.getByLabel("Related evidence").selectOption(linkedRun);
   await journal.getByRole("button", { name: "Add to journal" }).click();
   await expect(journal.getByText(remediation)).toBeVisible();
@@ -511,7 +509,7 @@ try {
     await page.setViewportSize(viewport);
   }
   await references.getByRole("link", { name: /synthetic-fixture-run/ }).click();
-  const cairn = page.getByRole("region", { name: "Cairn fact provenance" });
+  const cairn = page.getByRole("region", { name: "Knowledge graph sources" });
   await expect(
     cairn.getByText("Recorded observation · Unverified"),
   ).toBeVisible();
@@ -526,11 +524,16 @@ try {
   await page.goBack();
   await references.getByRole("link", { name: "Evidence discussion" }).click();
   await expect(page).toHaveURL(deepLink);
-  const evidencePanel = page.getByRole("heading", { name: "Session evidence" });
+  const evidencePanel = page.getByRole("heading", {
+    name: "Conversation evidence",
+  });
   if (!(await evidencePanel.isVisible()))
     await page.getByTestId("right-panel-toggle").click();
   await expect(
-    page.getByRole("link", { name: linkedRun, exact: true }),
+    page.getByRole("link", {
+      name: `Conversation evidence · ${linkedRun.slice(0, 8)}`,
+      exact: true,
+    }),
   ).toBeVisible();
   await page.getByTestId("right-panel-toggle").click();
   const isolated = await fetch(
@@ -544,10 +547,10 @@ try {
   const discussionTurns = page.getByTestId("review-discussion-turn");
   if (model) {
     await page
-      .getByRole("button", { name: "Discuss evidence", exact: true })
+      .getByRole("button", { name: "Choose evidence", exact: true })
       .click();
     const picker = page.getByRole("combobox", {
-      name: "Choose a recorded run",
+      name: "Choose an evidence record",
     });
     const runOption = picker.getByRole("option", {
       name: /synthetic-fixture-run/,
@@ -714,9 +717,7 @@ try {
   }
 
   await page.getByTestId("project-sidebar-name").first().click();
-  await expect(knowledge.getByLabel("Project objective")).toHaveValue(
-    objective,
-  );
+  await expect(knowledge.getByLabel("Project goal")).toHaveValue(objective);
   await expect(
     knowledge.getByRole("textbox", { name: "Report draft", exact: true }),
   ).toHaveValue(report);
@@ -755,17 +756,15 @@ try {
   await page.getByTestId("review-settings-link").click();
   await expect(page.getByTestId("app-settings-screen")).toBeVisible();
   if (model) {
-    await expect(page.getByLabel("Evidence discussion model")).toHaveValue(
+    await expect(page.getByLabel("AI model status")).toHaveValue(
       /Configured model unavailable/,
     );
-    await expect(
-      page.getByRole("region", { name: "Recorded model usage" }),
-    ).toContainText(model);
+    await expect(page.getByRole("region", { name: "AI usage" })).toContainText(
+      model,
+    );
     await saveScreenshot(page, "project-model-usage");
   } else {
-    await expect(page.getByLabel("Evidence discussion model")).toHaveValue(
-      "Model disabled",
-    );
+    await expect(page.getByLabel("AI model status")).toHaveValue("AI is off");
   }
   await saveScreenshot(page, "settings");
   await page.getByTestId("color-theme-input").click();

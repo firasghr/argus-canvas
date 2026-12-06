@@ -22,8 +22,11 @@ import { reviewConversationPath } from "#/utils/review-paths";
 import { isManagedDesktopReview } from "#/utils/desktop-shell";
 import { ErrorAlert } from "#/components/shared/error-alert";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
+import { hydrateReviewSelection } from "./review-selection";
+import { useReviewHistoryShortcuts } from "./review-history-navigation";
 
 export function ReviewConnection() {
+  useReviewHistoryShortcuts();
   const connected = React.useSyncExternalStore(
     subscribeReviewConnection,
     isReviewConnected,
@@ -44,6 +47,7 @@ export function ReviewConnection() {
 
   const restore = React.useCallback(
     (selection: ReviewSelection) => {
+      hydrateReviewSelection(selection);
       if (location.pathname === "/" && selection.project_id) {
         navigate(
           selection.session_id

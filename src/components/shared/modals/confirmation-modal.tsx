@@ -5,6 +5,7 @@ import { ModalBackdrop } from "./modal-backdrop";
 
 interface ConfirmationModalProps {
   text: string;
+  title?: string;
   children?: React.ReactNode;
   confirmDisabled?: boolean;
   onConfirm: () => void;
@@ -20,6 +21,7 @@ interface ConfirmationModalProps {
 
 export function ConfirmationModal({
   text,
+  title,
   children,
   confirmDisabled = false,
   onConfirm,
@@ -34,6 +36,7 @@ export function ConfirmationModal({
   // already disabled, but the backdrop wasn't).
   return (
     <ModalBackdrop
+      aria-label={title}
       onClose={isConfirming ? undefined : onCancel}
       closeOnEscape={!isConfirming}
     >
@@ -41,6 +44,7 @@ export function ConfirmationModal({
         data-testid="confirmation-modal"
         className="bg-base-secondary p-4 rounded-xl flex flex-col gap-4 border border-border"
       >
+        {title && <h2 className="text-base font-semibold">{title}</h2>}
         <p>{text}</p>
         {children}
         <div className="w-full flex justify-end gap-2">
