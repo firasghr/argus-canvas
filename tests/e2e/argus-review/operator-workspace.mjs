@@ -99,7 +99,7 @@ export async function exerciseOperatorWorkspace(page, { mode, output }) {
   await page.getByTestId("project-edit").click();
   await page.getByTestId("edit-project-name").fill(savedName);
   await page
-    .getByLabel("Project description")
+    .getByLabel("Project summary")
     .fill("Synthetic project metadata for product verification.");
   await page.getByTestId("edit-project-save").click();
   await expect(page.getByTestId("project-name")).toHaveText(savedName);
@@ -119,8 +119,12 @@ export async function exerciseOperatorWorkspace(page, { mode, output }) {
   await expect(assets).toContainText("Synthetic change ticket 03");
   await assets.getByRole("button", { name: "Edit asset" }).click();
   const edit = page.getByRole("dialog", { name: "Edit asset" });
-  await edit.getByLabel("Retired").check();
+  await edit.getByLabel("Retire from active use").check();
   await edit.getByRole("button", { name: "Save asset" }).click();
+  await page
+    .getByRole("dialog", { name: "Retire asset?" })
+    .getByRole("button", { name: "Retire asset", exact: true })
+    .click();
   await expect(assets).toContainText("Retired");
   await screenshot(assets, output, mode, "assets");
 

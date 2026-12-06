@@ -679,10 +679,35 @@ try {
       await page.goto(deepLink);
       await signIn(page, reviewKeys[1]);
       await page.getByRole("button", { name: "Resume discussion" }).click();
-      await ask(
-        page,
-        "Which defensive validation record should be stored with this synthetic receipt?",
+      const question =
+        "Which defensive validation record should be stored with this synthetic receipt?";
+      const priorTurns = await discussionTurns.count();
+      await page.getByTestId("chat-input").fill(question);
+      await expect(
+        page.getByText("No local AI model is ready.", { exact: false }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Ask ARGUS", exact: true }),
+      ).toBeDisabled();
+      await expect(discussionTurns).toHaveCount(priorTurns);
+
+      // The server still records a failed turn if the provider disappears
+      // after a client has checked readiness.
+      const attempt = await fetch(
+        `${base}/review-api/projects/${first}/sessions/${session}/discussion`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${reviewKeys[1]}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ run_id: linkedRun, question, sources: [] }),
+        },
       );
+      assert.equal(attempt.status, 200);
+      assert.match(await attempt.text(), /provider_failed/);
+      await page.goto(deepLink);
+      await signIn(page, reviewKeys[1]);
       await expect(discussionTurns.last()).toContainText(
         "The local model could not finish this response. The question was saved.",
       );
@@ -757,7 +782,7 @@ try {
   await expect(page.getByTestId("app-settings-screen")).toBeVisible();
   if (model) {
     await expect(page.getByLabel("AI model status")).toHaveValue(
-      /Configured model unavailable/,
+      /AI model unavailable/,
     );
     await expect(page.getByRole("region", { name: "AI usage" })).toContainText(
       model,
@@ -774,7 +799,7 @@ try {
   ).toBeVisible();
   await page.getByRole("button", { name: "Clear last selection" }).click();
   await expect(
-    page.getByText("Saved project and session selection cleared."),
+    page.getByText("Saved project and conversation selection cleared."),
   ).toBeVisible();
   await page.goto(`${base}/settings/runtime`);
   await expect(

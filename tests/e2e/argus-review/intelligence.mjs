@@ -228,14 +228,17 @@ export async function verifyIntelligenceAfterRestart(
       .click();
     await expect(complete).toContainText(body);
     if (offline) {
-      const failed = await ask(
+      const turns = page.getByTestId("review-discussion-turn");
+      const priorTurns = await turns.count();
+      await ask(
         page,
         "How would a reviewer check that the documented remediation was applied?",
       );
-      await expect(failed).toHaveAttribute("data-discussion-status", "failed");
-      await expect(failed.getByTestId("agent-message")).toHaveCount(0);
-      await failed.getByText("Sources selected for this question").click();
-      await expect(failed).toContainText(body);
+      await expect(
+        page.getByRole("button", { name: "Ask ARGUS", exact: true }),
+      ).toBeDisabled();
+      await expect(turns).toHaveCount(priorTurns);
+      await expect(complete).toContainText(body);
     }
   }
   if (archive) {
