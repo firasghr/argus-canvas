@@ -16,17 +16,17 @@ export const intelligenceCopy = {
   attachmentFailed:
     "The file could not be attached. Check the project and attachment limit.",
   attachmentReadFailed: "The saved attachment could not be read.",
-  sourcePicker: "Choose project context",
+  sourcePicker: "Choose project sources",
   sourcePickerHelp:
     "Choose up to four sources. Only the text shown here is shared with the local model for this question.",
   sourceLabel: "Selected project sources",
   clearSources: "Clear selected sources",
   question: "Question about selected project sources",
-  sources: "Context provided for this response",
-  attemptedSources: "Context selected for this attempt",
+  sources: "Sources used for this answer",
+  attemptedSources: "Sources selected for this question",
   legacySources:
     "Detailed attribution was unavailable when this turn was recorded.",
-  excerpt: "Bounded excerpt",
+  excerpt: "Excerpt",
   earlierRevision:
     "This reference identifies the version used at the time of discussion.",
   unresolvedQuestion: "No completed response",
@@ -35,10 +35,10 @@ export const intelligenceCopy = {
   cairnSuperseded: "Superseded receipt",
   cairnChanged: "Changed fact digests since the previous receipt",
   cairnLimit: "Showing a bounded set of recorded relations and changes.",
-  linkedRemediation: "Linked operator remediation",
+  linkedRemediation: "Linked fixes",
   cairnLimits:
     "A digest change does not establish a contradiction. The recorded ledger has no adjudicated contradictions or current-freshness verdict.",
-  capabilityTitle: "Approved review capabilities",
+  capabilityTitle: "Available integrations",
   capabilityNotice:
     "Inspection only. No approved runtime skills are exposed in this review profile.",
   capabilityFailed: "The review capability inventory could not be loaded.",
@@ -48,15 +48,15 @@ export const intelligenceCopy = {
 } as const;
 
 export const knowledgeKindLabels = {
-  objective: "Operator objective",
-  report: "Operator report draft",
-  note: "Operator journal note",
-  remediation: "Operator remediation record",
+  objective: "Project goal",
+  report: "Report draft",
+  note: "Project note",
+  remediation: "Fix record",
   attachment: "Unverified text attachment",
-  conversation_note: "Operator conversation note",
-  discussion_question: "Operator discussion question",
+  conversation_note: "Conversation note",
+  discussion_question: "Question for ARGUS",
   model_response: "Model-generated suggestion",
-  evidence_receipts: "Recorded evidence receipts",
+  evidence_receipts: "Evidence records",
   prior_exchange: "Prior operator and model exchange",
 } as const;
 

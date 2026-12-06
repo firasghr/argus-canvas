@@ -2,7 +2,11 @@ import React from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Activity, FileText, Fingerprint } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router";
+import {
+  ReviewContextLink,
+  useReviewContextReturn,
+} from "./review-history-navigation";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   reviewApi,
   reviewRecordPath,
@@ -21,6 +25,11 @@ import { projectPath } from "#/utils/project-paths";
 import { productCopy } from "#/api/review/review-product-copy";
 import { ReviewCairnGraph } from "./review-cairn-graph";
 import { ReviewRunReport } from "./review-run-report";
+import { ReviewCell, ReviewRow, ReviewTable } from "./review-table";
+import {
+  productPath,
+  useReviewProjectSection,
+} from "./review-project-navigation";
 
 const tabs = [
   { id: "evidence", label: reviewCopy.evidence, icon: Fingerprint },
@@ -92,36 +101,47 @@ function RecordedEvidence({ records }: { records: RunRecords }) {
   if (!records.evidence.length)
     return <p className="text-sm text-muted">{reviewCopy.noEvidence}</p>;
   return (
-    <ul className="flex flex-col gap-2">
+    <ReviewTable
+      columns={[productCopy.label, productCopy.source, productCopy.date]}
+    >
       {records.evidence.map((item, index) => (
-        <li
-          key={`${item.sha256}-${index}`}
-          className="flex flex-col gap-1 rounded-lg border border-control bg-base-secondary p-3 text-sm"
-        >
-          <strong>
+        <ReviewRow key={`${item.sha256}-${index}`}>
+          <ReviewCell className="min-w-36">
+            <strong>
+              {item.synthetic &&
+              records.verified_synthetic_digests?.includes(item.sha256)
+                ? reviewCopy.verifiedSynthetic
+                : item.synthetic
+                  ? reviewCopy.synthetic
+                  : reviewCopy.recordedEvidence}
+            </strong>
             {item.synthetic &&
-            records.verified_synthetic_digests?.includes(item.sha256)
-              ? reviewCopy.verifiedSynthetic
-              : item.synthetic
-                ? reviewCopy.synthetic
-                : reviewCopy.recordedEvidence}
-          </strong>
-          {item.synthetic &&
-            records.verified_synthetic_digests?.includes(item.sha256) && (
-              <span className="text-xs text-muted">
-                {reviewCopy.verifiedSyntheticDetail}
-              </span>
-            )}
-          <span className="break-words text-xs text-muted">
-            {item.kind} · {item.source} ·{" "}
-            {new Date(item.collected_at).toLocaleString()}
-          </span>
-          <code className="break-all text-xs text-muted">
-            {evidenceDigestAlgorithm} {item.sha256}
-          </code>
-        </li>
+              records.verified_synthetic_digests?.includes(item.sha256) && (
+                <p className="text-xs text-muted">
+                  {reviewCopy.verifiedSyntheticDetail}
+                </p>
+              )}
+            <p className="text-xs text-muted">{item.kind}</p>
+          </ReviewCell>
+          <ReviewCell className="min-w-40">
+            <p className="break-words text-xs">{item.source}</p>
+            <details className="mt-1 text-xs text-muted">
+              <summary className="cursor-pointer">
+                {productCopy.technicalDetails}
+              </summary>
+              <code className="block break-all">
+                {evidenceDigestAlgorithm} {item.sha256}
+              </code>
+            </details>
+          </ReviewCell>
+          <ReviewCell className="min-w-28 text-xs text-muted">
+            <time dateTime={item.collected_at}>
+              {new Date(item.collected_at).toLocaleString()}
+            </time>
+          </ReviewCell>
+        </ReviewRow>
       ))}
-    </ul>
+    </ReviewTable>
   );
 }
 
@@ -270,9 +290,14 @@ function RecordDetail({
             <h2 className="break-words text-base font-medium">
               {data.run.project_id}
             </h2>
-            <p className="break-all text-xs text-muted">
-              {data.run.action} · {data.run.id}
-            </p>
+            <details className="text-xs text-muted">
+              <summary className="cursor-pointer">
+                {productCopy.technicalDetails}
+              </summary>
+              <p className="break-all">
+                {data.run.action} · {data.run.id}
+              </p>
+            </details>
           </div>
           <div
             role="tablist"
@@ -455,28 +480,42 @@ function RecordedRuns({
 
 export function ReviewRecords({
   compact = false,
+  framed = false,
   linkedRuns = [],
   project,
 }: {
   compact?: boolean;
+  framed?: boolean;
   linkedRuns?: string[];
   project?: string;
 }) {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const view = useReviewProjectSection();
   const linkedRun = params.get("run");
   const recordProject = linkedRun
     ? (params.get("project") ?? undefined)
     : undefined;
-  const Container = compact ? "section" : "main";
+  const returnToSource = useReviewContextReturn(() => {
+    if (framed && recordProject)
+      void navigate(productPath(recordProject, view));
+    else setParams({}, { replace: true });
+  });
+  const Container = compact || framed ? "section" : "main";
   return (
     <Container
       className={cn(
         compact
           ? "flex h-full flex-col overflow-y-auto p-4 custom-scrollbar"
-          : settingsLikeMainScrollClassName,
+          : !framed && settingsLikeMainScrollClassName,
       )}
     >
-      <div className="mx-auto flex w-full min-w-0 max-w-200 flex-col gap-4">
+      <div
+        className={cn(
+          "flex w-full min-w-0 flex-col gap-4",
+          !framed && "mx-auto max-w-200",
+        )}
+      >
         {compact ? (
           <>
             <h2 className="text-base font-medium">
@@ -486,12 +525,12 @@ export function ReviewRecords({
               <ul className="flex flex-col gap-2 text-sm">
                 {linkedRuns.map((run) => (
                   <li key={run}>
-                    <Link
-                      className="break-all underline"
+                    <ReviewContextLink
+                      className="underline"
                       to={reviewRecordPath(run, project)}
                     >
-                      {run}
-                    </Link>
+                      {reviewCopy.sessionEvidence} · {run.slice(0, 8)}
+                    </ReviewContextLink>
                   </li>
                 ))}
               </ul>
@@ -506,12 +545,14 @@ export function ReviewRecords({
           </>
         ) : (
           <>
-            <h1 className="text-xl font-medium">{reviewCopy.records}</h1>
+            {!framed && (
+              <h1 className="text-xl font-medium">{reviewCopy.records}</h1>
+            )}
             <RecordedRuns
               key={`${recordProject ?? ""}/${linkedRun ?? ""}`}
               linkedRun={linkedRun}
               project={recordProject}
-              onClearLink={() => setParams({}, { replace: true })}
+              onClearLink={returnToSource}
             />
           </>
         )}

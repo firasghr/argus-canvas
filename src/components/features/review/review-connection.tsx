@@ -20,8 +20,13 @@ import {
 import { projectPath } from "#/utils/project-paths";
 import { reviewConversationPath } from "#/utils/review-paths";
 import { isManagedDesktopReview } from "#/utils/desktop-shell";
+import { ErrorAlert } from "#/components/shared/error-alert";
+import { LoadingSpinner } from "#/components/shared/loading-spinner";
+import { hydrateReviewSelection } from "./review-selection";
+import { useReviewHistoryShortcuts } from "./review-history-navigation";
 
 export function ReviewConnection() {
+  useReviewHistoryShortcuts();
   const connected = React.useSyncExternalStore(
     subscribeReviewConnection,
     isReviewConnected,
@@ -42,6 +47,7 @@ export function ReviewConnection() {
 
   const restore = React.useCallback(
     (selection: ReviewSelection) => {
+      hydrateReviewSelection(selection);
       if (location.pathname === "/" && selection.project_id) {
         navigate(
           selection.session_id
@@ -90,13 +96,15 @@ export function ReviewConnection() {
               {reviewCopy.desktopConnection}
             </h1>
             {isConnecting && (
-              <p role="status">{reviewCopy.desktopConnecting}</p>
+              <div
+                role="status"
+                className="flex items-center gap-2 text-sm text-muted"
+              >
+                <LoadingSpinner size="small" />
+                {reviewCopy.desktopConnecting}
+              </div>
             )}
-            {error && (
-              <p role="alert" className="text-sm text-danger">
-                {error}
-              </p>
-            )}
+            {error && <ErrorAlert>{error}</ErrorAlert>}
             <BrandButton
               type="button"
               variant="primary"
@@ -147,11 +155,7 @@ export function ReviewConnection() {
                 maxLength={64}
               />
             </label>
-            {error ? (
-              <p role="alert" className="text-sm text-danger">
-                {error}
-              </p>
-            ) : null}
+            {error ? <ErrorAlert>{error}</ErrorAlert> : null}
             <BrandButton
               type="submit"
               variant="primary"

@@ -12,6 +12,19 @@ import {
   formControlMultilineFieldClassName,
 } from "#/utils/form-control-classes";
 import { downloadBlob } from "#/utils/utils";
+import { RunDetailsField } from "./strix/run-details-field";
+import { IssueSeverity, IssueSeveritySummary } from "./strix/severity-summary";
+import {
+  ReviewCell,
+  ReviewRow,
+  ReviewStatus,
+  ReviewTable,
+} from "./review-table";
+import { productCopy, severityLevels } from "#/api/review/review-product-copy";
+import { reviewCopy } from "#/api/review/review-copy";
+import { displaySuccessToast } from "#/utils/custom-toast-handlers";
+import { ErrorAlert } from "#/components/shared/error-alert";
+import styles from "./review-workspace.module.css";
 
 export function ReviewRunReport({
   project,
@@ -46,17 +59,28 @@ export function ReviewRunReport({
         await reviewApi.exportReport(project, run),
         `argus-report-${run}.html`,
       ),
+    onSuccess: () => displaySuccessToast(reviewCopy.exportReady),
     meta: { disableToast: true },
   });
   const data = report.data;
+  const counts = Object.fromEntries(
+    severityLevels.map((severity) => [
+      severity,
+      data?.findings.filter((item) => item.severity === severity).length ?? 0,
+    ]),
+  );
   return (
-    <section aria-label={copy.report} className="flex flex-col gap-3 text-sm">
+    <section
+      aria-label={copy.report}
+      className="flex min-w-0 flex-col gap-4 text-sm"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-medium">{copy.report}</h3>
         {data && (
           <BrandButton
             type="button"
             variant="secondary"
+            className={styles["review-control"]}
             isDisabled={download.isPending}
             onClick={() => download.mutate()}
           >
@@ -64,55 +88,94 @@ export function ReviewRunReport({
           </BrandButton>
         )}
       </div>
-      {(report.isError || download.isError) && (
-        <p role="alert" className="text-danger">
-          {copy.failed}
-        </p>
+      {report.isError && (
+        <div className="space-y-2">
+          <ErrorAlert>{copy.reportLoadFailed}</ErrorAlert>
+          <BrandButton
+            type="button"
+            variant="secondary"
+            onClick={() => void report.refetch()}
+          >
+            {reviewCopy.retry}
+          </BrandButton>
+        </div>
       )}
+      {download.isError && <ErrorAlert>{copy.reportExportFailed}</ErrorAlert>}
       {data && (
         <>
-          <p>
-            {copy.integrity} · {integrityLabels[data.integrity]}
-          </p>
-          {data.replay_outcome && (
-            <p className="text-muted">
-              {copy.replayOutcome} · {data.replay_outcome}
-            </p>
-          )}
-          <p className="text-muted">{copy.reportMeaning}</p>
+          <div className={`${styles["review-outline"]} space-y-3 p-4`}>
+            <dl className="space-y-2.5">
+              <RunDetailsField label={copy.integrity}>
+                <ReviewStatus
+                  tone={data.integrity === "checked" ? "success" : "warning"}
+                >
+                  {integrityLabels[data.integrity]}
+                </ReviewStatus>
+              </RunDetailsField>
+              {data.replay_outcome && (
+                <RunDetailsField label={copy.replayOutcome}>
+                  {data.replay_outcome}
+                </RunDetailsField>
+              )}
+            </dl>
+            <p className="text-xs text-muted">{copy.reportMeaning}</p>
+          </div>
           {data.truncated && <p className="text-muted">{copy.truncated}</p>}
-          <section aria-label={copy.findings}>
+          {data.findings.length > 0 && (
+            <div className={`${styles["review-outline"]} p-4`}>
+              <IssueSeveritySummary
+                findings={counts}
+                unit={productCopy.findings}
+              />
+            </div>
+          )}
+          <section aria-label={copy.findings} className="space-y-2">
             <h4 className="font-medium">{copy.findings}</h4>
             {data.findings.length === 0 ? (
               <p className="text-muted">{copy.noFindings}</p>
             ) : (
-              <ul className="divide-y divide-border">
+              <ReviewTable
+                columns={[
+                  productCopy.label,
+                  productCopy.verification,
+                  productCopy.references,
+                ]}
+              >
                 {data.findings.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex flex-col gap-1 break-words py-2"
-                  >
-                    <span>{`${item.id} · ${item.severity} · ${item.recorded_status}`}</span>
-                    <span className="text-muted">
-                      {item.synthetic_evidence
-                        ? copy.synthetic
-                        : copy.recordedEvidence}
-                    </span>
-                    {!item.links_intact && <span>{copy.incompleteLinks}</span>}
-                    <div className="flex flex-wrap gap-2">
-                      {item.evidence_ids.map((reference) => (
-                        <a
-                          key={reference}
-                          href={`#report-evidence-${reference}`}
-                          className="underline"
-                        >
-                          {reference.slice(0, 8)}
-                        </a>
-                      ))}
-                    </div>
-                  </li>
+                  <ReviewRow key={item.id}>
+                    <ReviewCell className="min-w-36">
+                      <IssueSeverity severity={item.severity} />
+                      <p className="mt-1 break-all font-mono text-xs text-muted">
+                        {item.id}
+                      </p>
+                    </ReviewCell>
+                    <ReviewCell className="min-w-32">
+                      <ReviewStatus>{item.recorded_status}</ReviewStatus>
+                      <p className="mt-1 text-xs text-muted">
+                        {item.synthetic_evidence
+                          ? copy.synthetic
+                          : copy.recordedEvidence}
+                      </p>
+                      {!item.links_intact && (
+                        <span>{copy.incompleteLinks}</span>
+                      )}
+                    </ReviewCell>
+                    <ReviewCell>
+                      <div className="flex flex-wrap gap-2">
+                        {item.evidence_ids.map((reference) => (
+                          <a
+                            key={reference}
+                            href={`#report-evidence-${reference}`}
+                            className="underline"
+                          >
+                            {reference.slice(0, 8)}
+                          </a>
+                        ))}
+                      </div>
+                    </ReviewCell>
+                  </ReviewRow>
                 ))}
-              </ul>
+              </ReviewTable>
             )}
           </section>
           <section aria-label={copy.evidenceLinks}>
@@ -129,7 +192,12 @@ export function ReviewRunReport({
                     {item.synthetic ? copy.synthetic : copy.recordedEvidence} ·{" "}
                     {new Date(item.collected_at).toLocaleString()}
                   </span>
-                  <code>{`SHA-256 ${item.sha256}`}</code>
+                  <details className="mt-1 text-xs text-muted">
+                    <summary className="cursor-pointer">
+                      {productCopy.technicalDetails}
+                    </summary>
+                    <code className="break-all">{`${productCopy.digest} ${item.sha256}`}</code>
+                  </details>
                 </li>
               ))}
             </ul>

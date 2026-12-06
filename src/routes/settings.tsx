@@ -30,6 +30,9 @@ import {
 import { SettingsSectionHeaderProvider } from "#/contexts/settings-section-header-context";
 import { getLockedCloudHost } from "#/api/agent-server-config";
 import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { ReviewWorkspaceLayout } from "#/components/features/review/strix/workspace-layout";
+import { ReviewAppSettings } from "#/components/features/review/review-app-settings";
+import { productCopy } from "#/api/review/review-product-copy";
 
 export const clientLoader = async ({ request }: Route.ClientLoaderArgs) => {
   if (ARGUS_REVIEW) return null;
@@ -110,6 +113,20 @@ function SettingsScreen() {
   // h-full needs this definite height, as Customize roots provide: below lg,
   // main then fills the column and scrolls, and popovers inside it are not
   // clipped on short pages (#18255).
+  if (ARGUS_REVIEW)
+    return (
+      <div data-testid="settings-screen" className="flex h-full min-h-0">
+        <ReviewWorkspaceLayout
+          toolbar={
+            <span className="text-sm font-medium text-contrast">
+              {productCopy.settings}
+            </span>
+          }
+        >
+          <ReviewAppSettings />
+        </ReviewWorkspaceLayout>
+      </div>
+    );
   return (
     <div data-testid="settings-screen" className="h-full min-h-0">
       <SettingsSectionHeaderProvider

@@ -32,6 +32,10 @@ run = Run(request=JobRequest(project_id="synthetic-graph-history", idempotency_k
     workspace=workspace, scope=Scope(workspace_roots=(workspace,))), state=State.COMPLETED)
 store.create(run, AgentTask(run_id=run.id, adapter="synthetic", objective="Read-only review fixture", state=run.state))
 knowledge.link(project, run.id, session)
+if len(sys.argv) > 2:
+    from uuid import UUID
+    extra = next(item for item in history.list_projects() if item["name"] == sys.argv[2])
+    knowledge.link(UUID(str(extra["id"])), run.id)
 knowledge.append(project, "remediation", "Record the alpine patch validation ticket.", run.id)
 ledger_dir = db.parent / "ledger"
 ledger_dir.mkdir(mode=0o700, exist_ok=True)
@@ -59,11 +63,16 @@ const body = "Alpine Ticket AT-104. Keep a dated remediation validation note.";
 const session = "Defensive source review";
 const title = "Persistent intelligence fixture";
 
-export function seedIntelligence(engine, database) {
-  execFileSync(resolve(engine, ".venv/bin/python"), ["-c", fixture, database], {
-    cwd: engine,
-    env: { ...process.env, PYTHONPATH: "src:." },
-  });
+export function seedIntelligence(engine, database, linkedProject) {
+  const linked = linkedProject ? [linkedProject] : [];
+  execFileSync(
+    resolve(engine, ".venv/bin/python"),
+    ["-c", fixture, database, ...linked],
+    {
+      cwd: engine,
+      env: { ...process.env, PYTHONPATH: "src:." },
+    },
+  );
 }
 
 async function openProject(page, name = title) {
@@ -91,7 +100,7 @@ async function search(page, query) {
 
 async function ask(page, question) {
   await page
-    .getByRole("button", { name: "Choose project context", exact: true })
+    .getByRole("button", { name: "Choose project sources", exact: true })
     .click();
   const results = await search(page, attachment);
   await results
@@ -104,7 +113,7 @@ async function ask(page, question) {
 
 export async function exerciseIntelligence(page, { mode, output, model }) {
   const inventory = page.getByRole("region", {
-    name: "Approved review capabilities",
+    name: "Available integrations",
   });
   if (!(await inventory.isVisible()))
     await page.getByTestId("review-settings-link").click();
@@ -132,10 +141,10 @@ export async function exerciseIntelligence(page, { mode, output, model }) {
   await expect(attachments).toContainText(body);
   const matches = await search(page, "alpine");
   for (const label of [
-    "Operator objective",
-    "Operator report draft",
-    "Operator remediation record",
-    "Operator conversation note",
+    "Project goal",
+    "Report draft",
+    "Fix record",
+    "Conversation note",
     "Unverified text attachment",
   ]) {
     await expect(
@@ -147,7 +156,7 @@ export async function exerciseIntelligence(page, { mode, output, model }) {
     await matches.screenshot({ path: join(output, `${mode}-knowledge.png`) });
 
   await page.getByRole("link", { name: /synthetic-graph-history/ }).click();
-  const graph = page.getByRole("region", { name: "Cairn fact provenance" });
+  const graph = page.getByRole("region", { name: "Knowledge graph sources" });
   await expect(graph).toContainText("origin → goal");
   await expect(graph).toContainText("Open relation");
   await expect(graph).toContainText("Superseded receipt");
@@ -155,7 +164,7 @@ export async function exerciseIntelligence(page, { mode, output, model }) {
     "Changed fact digests since the previous receipt · origin",
   );
   await expect(
-    page.getByRole("region", { name: "Linked operator remediation" }),
+    page.getByRole("region", { name: "Linked fixes" }),
   ).toBeVisible();
   if (output)
     await graph.screenshot({ path: join(output, `${mode}-graph.png`) });
@@ -215,18 +224,21 @@ export async function verifyIntelligenceAfterRestart(
     await openSession(page);
     const complete = page.getByTestId("review-discussion-turn").first();
     await complete
-      .getByText("Context provided for this response", { exact: true })
+      .getByText("Sources used for this answer", { exact: true })
       .click();
     await expect(complete).toContainText(body);
     if (offline) {
-      const failed = await ask(
+      const turns = page.getByTestId("review-discussion-turn");
+      const priorTurns = await turns.count();
+      await ask(
         page,
         "How would a reviewer check that the documented remediation was applied?",
       );
-      await expect(failed).toHaveAttribute("data-discussion-status", "failed");
-      await expect(failed.getByTestId("agent-message")).toHaveCount(0);
-      await failed.getByText("Context selected for this attempt").click();
-      await expect(failed).toContainText(body);
+      await expect(
+        page.getByRole("button", { name: "Ask ARGUS", exact: true }),
+      ).toBeDisabled();
+      await expect(turns).toHaveCount(priorTurns);
+      await expect(complete).toContainText(body);
     }
   }
   if (archive) {

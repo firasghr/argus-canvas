@@ -1,77 +1,47 @@
+import styles from "./review-workspace.module.css";
+import { FileText } from "lucide-react";
+import {
+  ReviewWorkspaceHeading,
+  ReviewListToolbar,
+  reviewCompactField,
+} from "./review-workspace-controls";
 import React from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { reviewApi, reviewRecordPath } from "#/api/review/review-api";
-import {
-  productCopy as copy,
-  severityLevels,
-  recordedStatuses,
-} from "#/api/review/review-product-copy";
+import { productCopy as copy } from "#/api/review/review-product-copy";
 import type {
   AuditKind,
   CatalogKind,
   CatalogQuery,
-  RecordedStatus,
-  Severity,
 } from "#/api/review/review-product-types";
-import { BrandButton } from "#/components/features/settings/brand-button";
+import { reviewCopy } from "#/api/review/review-copy";
+import { displaySuccessToast } from "#/utils/custom-toast-handlers";
 import {
-  formControlFieldClassName,
-  formControlButtonClassName,
-} from "#/utils/form-control-classes";
+  useReviewContextReturn,
+  ReviewContextLink,
+} from "./review-history-navigation";
+import { BrandButton } from "#/components/features/settings/brand-button";
+import { LoadingSpinner } from "#/components/shared/loading-spinner";
+import { ErrorAlert } from "#/components/shared/error-alert";
+import { formControlFieldClassName } from "#/utils/form-control-classes";
 import { projectPath } from "#/utils/project-paths";
 import { reviewConversationPath } from "#/utils/review-paths";
-import { cn, downloadBlob } from "#/utils/utils";
-import { RecordedRun } from "./review-operator-workspace";
+import { downloadBlob } from "#/utils/utils";
+import { OperationalHistory, RecordedRun } from "./review-operator-workspace";
 import { ReviewSystemStatus } from "./review-system-status";
+import {
+  ReviewCell,
+  ReviewRow,
+  ReviewStatus,
+  ReviewTable,
+} from "./review-table";
+import { IssueSeveritySummary } from "./strix/severity-summary";
 
-const views = [
-  "overview",
-  "chat",
-  "operations",
-  "findings",
-  "assets",
-  "intelligence",
-  "evidence",
-  "reports",
-] as const;
-export type ProjectView = (typeof views)[number];
-export const productView = (value: string | null): ProjectView =>
-  views.find((entry) => entry === value) ?? "overview";
+import { productPath } from "./review-project-navigation";
+import { ReviewFindingsScreen } from "./review-findings-screen";
 
-export function productPath(
-  project: string,
-  view: ProjectView,
-  search?: string,
-) {
-  return `${projectPath(project)}?${new URLSearchParams({ view, ...(search ? { search } : {}) })}`;
-}
-
-export function ReviewViewNavigation({
-  project,
-  view,
-}: {
-  project: string;
-  view: ProjectView;
-}) {
-  return (
-    <nav aria-label={copy.areas} className="flex flex-wrap gap-2">
-      {views.map((entry) => (
-        <Link
-          key={entry}
-          to={productPath(project, entry)}
-          aria-current={entry === view ? "page" : undefined}
-          className={cn(
-            formControlButtonClassName,
-            entry === view && "bg-base-secondary font-medium text-foreground",
-          )}
-        >
-          {copy[entry]}
-        </Link>
-      ))}
-    </nav>
-  );
-}
+export { productPath } from "./review-project-navigation";
 
 export const reviewProductQuery = {
   retry: false,
@@ -90,17 +60,13 @@ export function ProductFeedback({
   loading: boolean;
   empty?: boolean;
 }) {
-  if (error)
-    return (
-      <p className="text-sm text-danger" role="alert">
-        {copy.requestFailed}
-      </p>
-    );
+  if (error) return <ErrorAlert>{copy.requestFailed}</ErrorAlert>;
   if (loading)
     return (
-      <p className="text-sm text-muted" role="status">
+      <div className="flex items-center gap-2 text-sm text-muted" role="status">
+        <LoadingSpinner size="small" />
         {copy.loading}
-      </p>
+      </div>
     );
   if (empty) return <p className="text-sm text-muted">{copy.noRecords}</p>;
   return null;
@@ -145,15 +111,78 @@ export function ReviewCatalogView({
   project: string;
   kind: CatalogKind;
 }) {
-  const [params] = useSearchParams();
-  const initial = params.get("search") ?? "";
-  const [query, setQuery] = React.useState<CatalogQuery>({
+  const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
+  const returnToSource = useReviewContextReturn(() => undefined);
+  const q = params.get("search") ?? "";
+  const sort = params.get("sort");
+  const severity = params.get("severity");
+  const status = params.get("status");
+  const pageOffset = Number(params.get("offset"));
+  const query: CatalogQuery = {
     kind,
-    q: initial,
-    offset: 0,
-    sort: "newest",
-  });
-  const [draft, setDraft] = React.useState(initial);
+    q,
+    offset: Number.isSafeInteger(pageOffset) && pageOffset > 0 ? pageOffset : 0,
+    sort: sort === "oldest" || sort === "severity" ? sort : "newest",
+    severity:
+      severity === "critical" ||
+      severity === "high" ||
+      severity === "medium" ||
+      severity === "low" ||
+      severity === "info"
+        ? severity
+        : undefined,
+    status:
+      status === "validated" || status === "unverified" || status === "rejected"
+        ? status
+        : undefined,
+  };
+  const [draft, setDraft] = React.useState(q);
+  React.useEffect(() => setDraft(q), [q]);
+  const setQuery = (next: CatalogQuery) =>
+    setParams(
+      (previous) => {
+        const values = new URLSearchParams(previous);
+        for (const key of [
+          "search",
+          "offset",
+          "sort",
+          "severity",
+          "status",
+          "finding",
+        ])
+          values.delete(key);
+        if (next.q) values.set("search", next.q);
+        if (next.offset) values.set("offset", String(next.offset));
+        if (next.sort !== "newest") values.set("sort", next.sort);
+        if (next.severity) values.set("severity", next.severity);
+        if (next.status) values.set("status", next.status);
+        return values;
+      },
+      { replace: true, state },
+    );
+  const setSelection = (id?: string) =>
+    setParams(
+      (previous) => {
+        const values = new URLSearchParams(previous);
+        if (id) values.set("finding", id);
+        else values.delete("finding");
+        return values;
+      },
+      { replace: true, state },
+    );
+  const filtered = Boolean(
+    draft ||
+    query.q ||
+    query.severity ||
+    query.status ||
+    query.offset ||
+    query.sort !== "newest",
+  );
+  const reset = () => {
+    setDraft("");
+    setQuery({ kind, q: "", offset: 0, sort: "newest" });
+  };
   const list = useQuery({
     ...reviewProductQuery,
     queryKey: ["argus-review", "catalog", project, query],
@@ -161,6 +190,7 @@ export function ReviewCatalogView({
   });
   const download = useMutation({
     meta: reviewProductQuery.meta,
+    onSuccess: () => displaySuccessToast(reviewCopy.exportReady),
     mutationFn: async () =>
       downloadBlob(
         await reviewApi.exportCatalog(project, query),
@@ -168,201 +198,204 @@ export function ReviewCatalogView({
       ),
   });
 
-  return (
-    <section aria-label={copy[kind]} className="flex flex-col gap-3 text-sm">
-      <h2 className="text-base font-medium">{copy[kind]}</h2>
-      <p className="text-muted">
-        {kind === "findings" ? copy.findingHelp : copy.evidenceHelp}
-      </p>
-      {kind === "findings" && list.data && (
-        <dl className="flex flex-wrap gap-3 rounded-lg border border-control px-3 py-2">
-          {severityLevels.map((severity) => (
-            <div key={severity} className="flex gap-2">
-              <dt className="capitalize">{severity}</dt>
-              <dd>{list.data?.severity_counts[severity] ?? 0}</dd>
-            </div>
-          ))}
-        </dl>
+  const feedback = (
+    <>
+      {list.isError && (
+        <div className="space-y-2">
+          <ErrorAlert>
+            {kind === "findings"
+              ? copy.findingsLoadFailed
+              : copy.evidenceLoadFailed}
+          </ErrorAlert>
+          <BrandButton
+            type="button"
+            variant="secondary"
+            onClick={() => void list.refetch()}
+          >
+            {reviewCopy.retry}
+          </BrandButton>
+        </div>
       )}
-      <form
-        className="flex flex-wrap items-end gap-2"
+      {download.isError && <ErrorAlert>{copy.catalogExportFailed}</ErrorAlert>}
+      <ProductFeedback
+        error={false}
+        loading={list.isPending}
+        empty={list.data?.total === 0}
+      />
+      {list.data?.total === 0 && (
+        <p className="text-xs text-muted">
+          {filtered ? copy.clearFiltersHelp : copy.emptyCatalogHelp}
+        </p>
+      )}
+    </>
+  );
+  if (kind === "findings") {
+    return (
+      <ReviewFindingsScreen
+        project={project}
+        data={list.data}
+        query={query}
+        draft={draft}
+        onDraft={setDraft}
+        onQuery={setQuery}
+        selection={params.get("finding") ?? undefined}
+        onSelection={setSelection}
+        onReset={filtered ? reset : undefined}
+        onExport={() => download.mutate()}
+        exportPending={download.isPending}
+        feedback={feedback}
+      />
+    );
+  }
+
+  return (
+    <section aria-label={copy.evidence} className="flex flex-col gap-3 text-sm">
+      {typeof state?.reviewReturn === "string" && (
+        <BrandButton
+          type="button"
+          variant="secondary"
+          className="w-fit"
+          onClick={returnToSource}
+        >
+          {reviewCopy.backToPrevious}
+        </BrandButton>
+      )}
+      <ReviewWorkspaceHeading
+        title={copy.evidence}
+        description={copy.evidenceHelp}
+        actions={
+          <BrandButton
+            type="button"
+            variant="secondary"
+            className={styles["review-control"]}
+            isDisabled={download.isPending || !list.data}
+            onClick={() => download.mutate()}
+          >
+            {copy.exportPage}
+          </BrandButton>
+        }
+      />
+      <ReviewListToolbar
+        search={copy.searchEvidence}
+        value={draft}
+        onChange={setDraft}
         onSubmit={(event) => {
           event.preventDefault();
           setQuery({ ...query, q: draft, offset: 0 });
         }}
       >
-        <label className="flex flex-col gap-1">
-          {copy.search}
-          <input
-            type="search"
-            className={formControlFieldClassName}
-            value={draft}
-            maxLength={160}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        </label>
-        {kind === "findings" && (
-          <>
-            <label className="flex flex-col gap-1">
-              {copy.severity}
-              <select
-                aria-label={copy.severity}
-                className={formControlFieldClassName}
-                value={query.severity ?? ""}
-                onChange={(event) =>
-                  setQuery({
-                    ...query,
-                    severity: (event.target.value || undefined) as
-                      Severity | undefined,
-                    offset: 0,
-                  })
-                }
-              >
-                <option value="">{copy.all}</option>
-                {severityLevels.map((severity) => (
-                  <option key={severity}>{severity}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1">
-              {copy.verification}
-              <select
-                aria-label={copy.verification}
-                className={formControlFieldClassName}
-                value={query.status ?? ""}
-                onChange={(event) =>
-                  setQuery({
-                    ...query,
-                    status: (event.target.value || undefined) as
-                      RecordedStatus | undefined,
-                    offset: 0,
-                  })
-                }
-              >
-                <option value="">{copy.all}</option>
-                {recordedStatuses.map((status) => (
-                  <option key={status}>{status}</option>
-                ))}
-              </select>
-            </label>
-          </>
-        )}
-        <label className="flex flex-col gap-1">
-          {copy.sort}
-          <select
-            aria-label={copy.sort}
-            className={formControlFieldClassName}
-            value={query.sort}
-            onChange={(event) =>
-              setQuery({
-                ...query,
-                sort: event.target.value as CatalogQuery["sort"],
-                offset: 0,
-              })
-            }
-          >
-            <option value="newest">{copy.latest}</option>
-            <option value="oldest">{copy.oldest}</option>
-            {kind === "findings" && (
-              <option value="severity">{copy.severity}</option>
-            )}
-          </select>
-        </label>
-        <BrandButton type="submit" variant="secondary">
-          {copy.apply}
-        </BrandButton>
-        <BrandButton
-          type="button"
-          variant="secondary"
-          isDisabled={download.isPending || !list.data}
-          onClick={() => download.mutate()}
+        <select
+          aria-label={copy.sort}
+          className={reviewCompactField}
+          value={query.sort}
+          onChange={(event) =>
+            setQuery({
+              ...query,
+              sort: event.target.value as CatalogQuery["sort"],
+              offset: 0,
+            })
+          }
         >
-          {copy.exportPage}
-        </BrandButton>
-      </form>
-      <ProductFeedback
-        error={list.isError || download.isError}
-        loading={list.isPending}
-        empty={list.data?.total === 0}
-      />
+          <option value="newest">{copy.latest}</option>
+          <option value="oldest">{copy.oldest}</option>
+        </select>
+        {filtered && (
+          <BrandButton type="button" variant="secondary" onClick={reset}>
+            {reviewCopy.resetFilters}
+          </BrandButton>
+        )}
+      </ReviewListToolbar>
+      {feedback}
       {list.data && (
         <>
-          <p className="text-muted">{`${list.data.items.length} / ${list.data.total}`}</p>
-          <ul className="divide-y divide-border rounded-lg border border-control px-3">
+          <ReviewTable
+            columns={[copy.label, copy.source, copy.date, copy.references]}
+          >
             {list.data.items.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-col gap-1 break-words py-3"
-              >
-                <strong>
-                  {item.source ?? `${item.severity} · ${item.id}`}
-                </strong>
-                <span className="text-muted">
-                  {[
-                    `#${item.id.slice(0, 8)}`,
-                    item.recorded_status,
-                    item.run_label,
-                    format(item.at),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-                {item.provenance && (
-                  <span>{`${copy.source} · ${item.provenance}`}</span>
-                )}
-                {item.kind === "finding" && (
-                  <span className="text-muted">{`${copy.decisions} ${item.review_decision_count} · ${copy.remediation} ${item.remediation_count}`}</span>
-                )}
-                {item.sha256 && (
-                  <code className="break-all">{`SHA-256 · ${item.sha256}`}</code>
-                )}
-                {(item.synthetic ||
-                  item.supporting_evidence.some(
-                    (entry) => entry.synthetic,
-                  )) && <span className="text-muted">{copy.synthetic}</span>}
-                <div className="flex flex-wrap gap-3">
-                  {item.run_id ? (
-                    <Link
-                      to={reviewRecordPath(item.run_id, project, "report")}
-                      className="underline"
-                    >
-                      {copy.reportLink}
-                    </Link>
-                  ) : (
-                    <Link
-                      to={`${projectPath(project)}#knowledge-attachment-${item.id}`}
-                      className="underline"
-                    >
-                      {copy.evidenceSource}
-                    </Link>
+              <ReviewRow key={item.id}>
+                <ReviewCell className="min-w-36 align-top">
+                  <p className="break-words font-semibold text-contrast">
+                    {item.provenance ||
+                      item.run_label ||
+                      (item.source ? label(item.source) : copy.unknown)}
+                  </p>
+                  <details className="mt-1 text-xs text-muted">
+                    <summary className="cursor-pointer hover:text-contrast">
+                      {copy.technicalDetails}
+                    </summary>
+                    <dl className="mt-2 space-y-1">
+                      <div>
+                        <dt>{copy.recordId}</dt>
+                        <dd>
+                          <code className="break-all">{item.id}</code>
+                        </dd>
+                      </div>
+                      {item.sha256 && (
+                        <div>
+                          <dt>{copy.digest}</dt>
+                          <dd>
+                            <code className="break-all">{item.sha256}</code>
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                  </details>
+                </ReviewCell>
+                <ReviewCell className="min-w-32 align-top">
+                  {item.source && (
+                    <p className="break-words text-xs">{label(item.source)}</p>
                   )}
-                  {item.assets.map((asset) => (
-                    <Link
-                      key={asset.id}
-                      className="underline"
-                      to={`${productPath(project, "assets")}#asset-${asset.id}`}
-                    >
-                      {asset.name}
-                    </Link>
-                  ))}
-                  {item.supporting_evidence.map((receipt) => (
-                    <Link
-                      key={receipt.id}
-                      className="underline"
-                      to={productPath(project, "evidence", receipt.id)}
-                    >{`${copy.scopedEvidence} · ${receipt.id.slice(0, 8)}`}</Link>
-                  ))}
-                  {item.finding_ids.map((id) => (
-                    <Link
-                      key={id}
-                      className="underline"
-                      to={productPath(project, "findings", id)}
-                    >{`${copy.relatedFinding} · ${id.slice(0, 8)}`}</Link>
-                  ))}
-                </div>
-              </li>
+                  {item.synthetic && (
+                    <p className="mt-1 text-xs text-muted">{copy.synthetic}</p>
+                  )}
+                </ReviewCell>
+                <ReviewCell className="min-w-28 align-top text-xs text-muted">
+                  <time dateTime={item.at}>{format(item.at)}</time>
+                  {item.run_label && (
+                    <p className="mt-1 break-words">{item.run_label}</p>
+                  )}
+                </ReviewCell>
+                <ReviewCell className="min-w-40 align-top">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
+                    {item.run_id ? (
+                      <ReviewContextLink
+                        to={reviewRecordPath(item.run_id, project, "report")}
+                        className={`${styles["review-record-link"]} inline-flex items-center gap-1 text-accent`}
+                        aria-label={copy.reportLink}
+                      >
+                        <FileText aria-hidden className="size-3.5" />
+                        {copy.reportShort}
+                      </ReviewContextLink>
+                    ) : (
+                      <ReviewContextLink
+                        to={`${projectPath(project)}#knowledge-attachment-${item.id}`}
+                        className="underline"
+                      >
+                        {copy.evidenceSource}
+                      </ReviewContextLink>
+                    )}
+                    {item.assets.map((asset) => (
+                      <ReviewContextLink
+                        key={asset.id}
+                        className="underline"
+                        to={`${productPath(project, "assets")}#asset-${asset.id}`}
+                      >
+                        {asset.name}
+                      </ReviewContextLink>
+                    ))}
+                    {item.finding_ids.map((id) => (
+                      <ReviewContextLink
+                        key={id}
+                        className="underline"
+                        to={productPath(project, "findings", id)}
+                      >{`${copy.relatedFinding} · ${id.slice(0, 8)}`}</ReviewContextLink>
+                    ))}
+                  </div>
+                </ReviewCell>
+              </ReviewRow>
             ))}
-          </ul>
+          </ReviewTable>
+          <p className="text-xs tabular-nums text-muted">{`${list.data.items.length} / ${list.data.total}`}</p>
           <ProductPager
             offset={query.offset}
             next={list.data.next_offset !== null}
@@ -466,27 +499,53 @@ export function ReviewAudit({
         error={events.isError}
         empty={events.data?.length === 0}
       />
-      {events.data && (
-        <ul className="divide-y divide-border rounded-lg border border-control px-3">
+      {events.data && events.data.length > 0 && (
+        <ReviewTable
+          columns={[
+            copy.label,
+            copy.component,
+            copy.state,
+            copy.date,
+            copy.references,
+          ]}
+        >
           {events.data.slice(0, compact ? 5 : 20).map((event) => (
-            <li
-              className="flex flex-wrap justify-between gap-2 py-2"
-              key={event.id}
-            >
-              <span>{`${label(event.kind)} · ${event.component} · ${event.category}`}</span>
-              <span className="text-muted">{`${format(event.at)} · ${label(event.source)}`}</span>
-              {event.run_id && (
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => setRun(event.run_id ?? "")}
+            <ReviewRow key={event.id}>
+              <ReviewCell className="min-w-28 font-medium">
+                {label(event.kind)}
+              </ReviewCell>
+              <ReviewCell>{event.component}</ReviewCell>
+              <ReviewCell>
+                <ReviewStatus
+                  tone={
+                    event.category === "error"
+                      ? "danger"
+                      : event.category === "recovery"
+                        ? "info"
+                        : undefined
+                  }
                 >
-                  {event.run_id.slice(0, 8)}
-                </button>
-              )}
-            </li>
+                  {event.category}
+                </ReviewStatus>
+              </ReviewCell>
+              <ReviewCell className="min-w-28 text-xs text-muted">
+                <time dateTime={event.at}>{format(event.at)}</time>
+                <p>{label(event.source)}</p>
+              </ReviewCell>
+              <ReviewCell>
+                {event.run_id && (
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => setRun(event.run_id ?? "")}
+                  >
+                    {event.run_id.slice(0, 8)}
+                  </button>
+                )}
+              </ReviewCell>
+            </ReviewRow>
           ))}
-        </ul>
+        </ReviewTable>
       )}
       {!compact && (
         <ProductPager
@@ -500,26 +559,36 @@ export function ReviewAudit({
   );
 }
 
-export function ReviewOverview({ project }: { project: string }) {
+export function ReviewOverview({
+  project,
+  sessions,
+}: {
+  project: string;
+  sessions: React.ReactNode;
+}) {
   const overview = useQuery({
     ...reviewProductQuery,
     queryKey: ["argus-review", "overview", project],
     queryFn: ({ signal }) => reviewApi.overview(project, signal),
   });
   const data = overview.data;
-  const metrics = data
+  const activity = data
     ? ([
-        [copy.activeAssets, data.assets, "assets"],
         [copy.linkedRuns, data.runs, "operations"],
-        [copy.recordedEvidence, data.evidence, "evidence"],
-        [copy.attachments, data.attachments, "evidence"],
         [copy.unresolvedFindings, data.unverified_findings, "findings"],
-        [copy.remediation, data.remediation, "intelligence"],
+        [copy.recordedEvidence, data.evidence, "evidence"],
+        [copy.activeAssets, data.assets, "assets"],
+      ] as const)
+    : [];
+  const intelligence = data
+    ? ([
         [
           copy.coverage,
           `${data.coverage_supported} / ${data.coverage_applicable}`,
           "intelligence",
         ],
+        [copy.remediation, data.remediation, "intelligence"],
+        [copy.attachments, data.attachments, "evidence"],
         [
           copy.remainingAttempts,
           data.accounting.remaining_attempts,
@@ -528,43 +597,97 @@ export function ReviewOverview({ project }: { project: string }) {
       ] as const)
     : [];
   return (
-    <section aria-label={copy.overview} className="flex flex-col gap-3 text-sm">
+    <section
+      aria-label={copy.overview}
+      className="flex min-w-0 flex-col gap-5 text-sm"
+    >
       <ProductFeedback error={overview.isError} loading={overview.isPending} />
       {data && (
-        <>
-          {data.objective && (
-            <p className="whitespace-pre-wrap break-words">{data.objective}</p>
-          )}
-          <dl className="grid grid-cols-2 gap-3 rounded-lg border border-control bg-base-secondary p-4 sm:grid-cols-4">
-            {metrics.map(([name, value, view]) => (
-              <div key={name}>
-                <dt>
-                  <Link to={productPath(project, view)} className="underline">
-                    {name}
-                  </Link>
-                </dt>
-                <dd className="font-medium">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="text-muted">
-            {severityLevels
-              .map(
-                (severity) =>
-                  `${severity} ${data.severity_counts[severity] ?? 0}`,
-              )
-              .join(" · ")}
-          </p>
-        </>
+        <dl
+          className={`${styles["review-outline"]} ${styles["review-soft"]} ${styles["review-metrics"]} ${styles["review-overview-metrics"]} grid grid-cols-2 sm:grid-cols-4`}
+        >
+          {activity.map(([name, value, view]) => (
+            <div key={name} className="px-4 py-3">
+              <dt>
+                <Link
+                  to={productPath(project, view)}
+                  className={`${styles["review-record-link"]} text-xs font-medium text-muted`}
+                >
+                  {name}
+                </Link>
+              </dt>
+              <dd className="mt-1 text-xl font-semibold leading-6 tabular-nums text-contrast">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
       )}
-      <details className="rounded-lg border border-control p-3">
-        <summary className="cursor-pointer">{copy.components}</summary>
-        <ReviewSystemStatus />
-      </details>
-      <details className="rounded-lg border border-control p-3">
-        <summary className="cursor-pointer">{copy.notifications}</summary>
-        <ReviewAudit project={project} category="notifications" compact />
-      </details>
+      <div
+        className={`${styles["review-overview-columns"]} grid min-w-0 gap-6`}
+      >
+        <div className="grid min-w-0 content-start gap-5">
+          {data?.objective && (
+            <section>
+              <h2 className="text-sm font-semibold text-contrast">
+                {copy.objective}
+              </h2>
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-muted">
+                {data.objective}
+              </p>
+            </section>
+          )}
+          {data && (
+            <div className={`${styles["review-rule"]} border-y py-4`}>
+              <IssueSeveritySummary
+                findings={data.severity_counts}
+                unit={copy.findings}
+              />
+            </div>
+          )}
+          <OperationalHistory project={project} compact />
+          <div className={`${styles["review-rule"]} border-t pt-4`}>
+            {sessions}
+          </div>
+        </div>
+        <div
+          className={`${styles["review-overview-secondary"]} min-w-0 self-start`}
+        >
+          {data && (
+            <section className={`${styles["review-rule"]} border-b pb-3`}>
+              <h2 className="text-sm font-semibold text-contrast">
+                {copy.intelligence}
+              </h2>
+              <dl className="mt-2">
+                {intelligence.map(([name, value, view]) => (
+                  <div
+                    key={name}
+                    className="flex items-center justify-between gap-3 py-1.5 text-xs"
+                  >
+                    <dt>
+                      <Link
+                        to={productPath(project, view)}
+                        className={`${styles["review-record-link"]} text-muted`}
+                      >
+                        {name}
+                      </Link>
+                    </dt>
+                    <dd className="text-sm font-semibold tabular-nums text-contrast">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+          <div className="py-4">
+            <ReviewSystemStatus compact />
+          </div>
+          <div className={`${styles["review-rule"]} border-t pt-4`}>
+            <ReviewAudit project={project} category="notifications" compact />
+          </div>
+        </div>
+      </div>
     </section>
   );
 }
@@ -586,11 +709,32 @@ export function ReviewOperations({
   project: string;
   reports?: boolean;
 }) {
-  const [draft, setDraft] = React.useState("");
-  const [query, setQuery] = React.useState("");
-  const [state, setState] = React.useState("");
-  const [offset, setOffset] = React.useState(0);
-  const [run, setRun] = React.useState("");
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const query = params.get("search") ?? "";
+  const requestedState = params.get("state") ?? "";
+  const state = runStates.includes(requestedState) ? requestedState : "";
+  const requestedOffset = Number(params.get("offset"));
+  const offset =
+    Number.isSafeInteger(requestedOffset) && requestedOffset > 0
+      ? requestedOffset
+      : 0;
+  const [draft, setDraft] = React.useState(query);
+  React.useEffect(() => setDraft(query), [query]);
+  const change = (values: Record<string, string>) =>
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        for (const [key, value] of Object.entries(values)) {
+          if (value) next.set(key, value);
+          else next.delete(key);
+        }
+        return next;
+      },
+      { replace: true, state: location.state },
+    );
+  const run = params.get("activity") ?? "";
+  const setRun = (id: string) => change({ activity: id });
   const list = useQuery({
     ...reviewProductQuery,
     queryKey: ["argus-review", "linked-runs", project, query, state, offset],
@@ -600,101 +744,120 @@ export function ReviewOperations({
   const title = reports ? copy.reports : copy.operations;
   return (
     <section className="flex flex-col gap-3 text-sm" aria-label={title}>
-      <h2 className="text-base font-medium">{title}</h2>
-      {reports && <p className="text-muted">{copy.reportHelp}</p>}
-      <form
-        className="flex flex-wrap items-end gap-2"
+      <ReviewWorkspaceHeading
+        title={title}
+        description={reports ? copy.reportHelp : undefined}
+      />
+      <ReviewListToolbar
+        search={copy.search}
+        value={draft}
+        onChange={setDraft}
         onSubmit={(event) => {
           event.preventDefault();
-          setOffset(0);
-          setQuery(draft);
+          change({ search: draft, offset: "", activity: "" });
         }}
       >
-        <label className="flex flex-col gap-1">
-          {copy.search}
-          <input
-            type="search"
-            className={formControlFieldClassName}
-            value={draft}
-            maxLength={160}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          {copy.state}
-          <select
-            aria-label={copy.state}
-            className={formControlFieldClassName}
-            value={state}
-            onChange={(event) => {
-              setState(event.target.value);
-              setOffset(0);
+        <select
+          aria-label={copy.state}
+          className={reviewCompactField}
+          value={state}
+          onChange={(event) => {
+            change({ state: event.target.value, offset: "", activity: "" });
+          }}
+        >
+          <option value="">{copy.allRunStates}</option>
+          {runStates.map((value) => (
+            <option key={value} value={value}>
+              {label(value)}
+            </option>
+          ))}
+        </select>
+        {(draft || query || state || offset > 0) && (
+          <BrandButton
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setDraft("");
+              change({ search: "", state: "", offset: "", activity: "" });
             }}
           >
-            <option value="">{copy.all}</option>
-            {runStates.map((value) => (
-              <option key={value} value={value}>
-                {label(value)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <BrandButton type="submit" variant="secondary">
-          {copy.apply}
-        </BrandButton>
-      </form>
+            {reviewCopy.resetFilters}
+          </BrandButton>
+        )}
+      </ReviewListToolbar>
       <ProductFeedback
         loading={list.isPending}
         error={list.isError}
         empty={list.data?.length === 0}
       />
-      {list.data && (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr>
-                <th className="p-2">{copy.label}</th>
-                <th className="p-2">{copy.state}</th>
-                <th className="p-2">{copy.date}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.slice(0, 20).map((row) => (
-                <tr className="border-t border-border" key={row.id}>
-                  <td className="p-2">
-                    {reports ? (
-                      <Link
-                        className="underline"
-                        to={reviewRecordPath(row.id, project, "report")}
-                      >
-                        {row.project_id}
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        className="underline"
-                        onClick={() => setRun(row.id)}
-                      >
-                        {row.project_id}
-                      </button>
-                    )}
-                    <p className="text-xs text-muted">{`${label(row.action)} · ${row.id.slice(0, 8)}`}</p>
-                  </td>
-                  <td className="p-2">{label(row.state)}</td>
-                  <td className="p-2">{format(row.updated_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {list.data && list.data.length > 0 && (
+        <ReviewTable columns={[copy.label, copy.state, copy.date]}>
+          {list.data.slice(0, 20).map((row) => (
+            <ReviewRow key={row.id}>
+              <ReviewCell className="min-w-32 font-medium">
+                {reports ? (
+                  <ReviewContextLink
+                    className={`${styles["review-record-link"]} inline-flex items-center gap-2 font-semibold text-contrast`}
+                    to={reviewRecordPath(row.id, project, "report")}
+                  >
+                    <FileText
+                      aria-hidden
+                      className="size-4 shrink-0 text-accent"
+                    />
+                    {row.project_id}
+                  </ReviewContextLink>
+                ) : (
+                  <button
+                    type="button"
+                    className={`${styles["review-record-link"]} text-left font-semibold text-contrast`}
+                    aria-expanded={run === row.id}
+                    onClick={() => setRun(run === row.id ? "" : row.id)}
+                  >
+                    {row.project_id}
+                  </button>
+                )}
+                <p className="text-xs text-muted">{`${label(row.action)} · ${row.id.slice(0, 8)}`}</p>
+              </ReviewCell>
+              <ReviewCell>
+                <ReviewStatus
+                  tone={
+                    row.state === "failed"
+                      ? "danger"
+                      : row.state === "completed"
+                        ? "success"
+                        : row.state === "awaiting_approval"
+                          ? "warning"
+                          : undefined
+                  }
+                >
+                  {label(row.state)}
+                </ReviewStatus>
+              </ReviewCell>
+              <ReviewCell className="min-w-28 text-xs text-muted">
+                <time dateTime={row.updated_at}>{format(row.updated_at)}</time>
+              </ReviewCell>
+            </ReviewRow>
+          ))}
+        </ReviewTable>
       )}
       <ProductPager
         offset={offset}
         next={(list.data?.length ?? 0) > 20}
-        onChange={setOffset}
+        onChange={(next) =>
+          change({ offset: next ? String(next) : "", activity: "" })
+        }
       />
       {run && <RecordedRun project={project} id={run} onRun={setRun} />}
-      {!reports && <ReviewAudit project={project} category="diagnostics" />}
+      {!reports && (
+        <details className={`${styles["review-outline"]} px-4 py-3`}>
+          <summary className="cursor-pointer font-medium text-contrast">
+            {copy.diagnostics}
+          </summary>
+          <div className="pt-3">
+            <ReviewAudit project={project} category="diagnostics" />
+          </div>
+        </details>
+      )}
     </section>
   );
 }

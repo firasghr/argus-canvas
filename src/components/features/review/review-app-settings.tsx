@@ -19,6 +19,9 @@ import {
   ReviewSettingsNavigation,
 } from "./review-product-settings";
 import { ReviewDataManagement } from "./review-data-management";
+import { ReviewWorkspaceHeading } from "./review-workspace-controls";
+import { productCopy } from "#/api/review/review-product-copy";
+import styles from "./review-workspace.module.css";
 
 const availabilityLabels = {
   available: reviewCopy.modelAvailable,
@@ -71,31 +74,57 @@ export function ReviewAppSettings() {
 
   return (
     <div data-testid="app-settings-screen" className="flex flex-col gap-6">
-      <LanguageInput
-        name="review-language"
-        defaultKey={i18n.resolvedLanguage ?? "en"}
-        onChange={(label) => {
-          const language = AvailableLanguages.find(
-            (item) => item.label === label,
-          );
-          if (language) void i18n.changeLanguage(language.value);
-        }}
-      />
-      <ThemeInput />
+      <ReviewWorkspaceHeading title={productCopy.settings} />
       <ReviewSettingsNavigation />
-      <div id="review-models" className="flex flex-col gap-3">
+      <div
+        className={`${styles["review-outline"]} grid gap-4 p-4 sm:grid-cols-2`}
+      >
+        <section id="review-general" className="space-y-2">
+          <h2 className="text-base font-medium">{productCopy.general}</h2>
+          <LanguageInput
+            name="review-language"
+            defaultKey={i18n.resolvedLanguage ?? "en"}
+            onChange={(label) => {
+              const language = AvailableLanguages.find(
+                (item) => item.label === label,
+              );
+              if (language) void i18n.changeLanguage(language.value);
+            }}
+          />
+        </section>
+        <section id="review-appearance" className="space-y-2">
+          <h2 className="text-base font-medium">{productCopy.appearance}</h2>
+          <ThemeInput />
+        </section>
+      </div>
+      <div
+        id="review-models"
+        className={`${styles["review-outline"]} flex flex-col gap-4 p-4`}
+      >
+        <h2 className="text-base font-medium">{productCopy.models}</h2>
+        <p className="text-sm text-muted">{managementCopy.modelSetupHelp}</p>
         <LocalModelPicker />
-        <ReviewModelUsage />
         <ReviewNamedProfiles />
       </div>
-      <div id="review-components">
+      <section
+        id="review-usage"
+        className={`${styles["review-outline"]} space-y-3 p-4`}
+      >
+        <h2 className="text-base font-medium">{productCopy.usage}</h2>
+        <ReviewModelUsage />
+        <p className="text-sm text-muted">{managementCopy.usageSettingsHelp}</p>
+      </section>
+      <div id="review-components" className={`${styles["review-outline"]} p-4`}>
         <ReviewSystemStatus />
       </div>
-      <div id="review-capabilities">
+      <div
+        id="review-capabilities"
+        className={`${styles["review-outline"]} p-4`}
+      >
         <ReviewCapabilities />
       </div>
       <ReviewSettingsAudit />
-      <div id="review-storage">
+      <div id="review-storage" className={`${styles["review-outline"]} p-4`}>
         <ReviewDataManagement />
       </div>
       <p className="text-sm text-muted">{reviewCopy.reviewOnly}</p>

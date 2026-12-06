@@ -1,6 +1,16 @@
 import { operatorCopy } from "#/api/review/review-operator-copy";
 import React from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import {
+  displayErrorToast,
+  displaySuccessToast,
+} from "#/utils/custom-toast-handlers";
+import { copyToClipboard } from "#/utils/copy-to-clipboard";
+import { SegmentedToggle } from "#/components/features/files-tab/segmented-toggle";
+import { useCloseOnEscape } from "#/hooks/use-close-on-escape";
+import { formControlFieldClassName } from "#/utils/form-control-classes";
+import { ReviewActionsMenu } from "./review-actions-menu";
+import { ReviewContextLink } from "./review-history-navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "react-router";
 import {
   reviewApi,
@@ -26,7 +36,13 @@ import { ConversationMain } from "#/components/features/conversation/conversatio
 import { ConversationMobilePanelPage } from "#/components/features/conversation/conversation-main/conversation-mobile-panel-page";
 import { RightPanelToggle } from "#/components/features/conversation/right-panel-toggle";
 import { ConversationTitleText } from "#/components/features/conversation/conversation-title-text";
-import { ProjectBadge } from "#/components/features/conversation/project-badge";
+import { useProject } from "#/hooks/query/use-projects";
+import { SidebarMobileMenuToggle } from "#/components/features/sidebar/sidebar-mobile-menu-toggle";
+import {
+  ReviewProjectMobileNavigation,
+  ReviewProjectToolbar,
+} from "./review-project-navigation";
+import { ReviewWorkspaceLayout } from "./strix/workspace-layout";
 import { useConversationId } from "#/hooks/use-conversation-id";
 import { useConversationPanelRoute } from "#/hooks/use-conversation-panel-route";
 import {
@@ -126,9 +142,13 @@ function DiscussionMessages({
 function ReviewChat({
   session,
   history,
+  searching,
+  onCloseSearch,
 }: {
   session: ReviewSessionSummary;
   history: ReviewSession;
+  searching: boolean;
+  onCloseSearch: () => void;
 }) {
   const client = useQueryClient();
   const refresh = useRefreshReviewSessions();
@@ -139,7 +159,32 @@ function ReviewChat({
   const [sources, setSources] = React.useState<ProjectSource[]>([]);
   const knowledge = useReviewKnowledge(session.project_id, showPicker);
   const [run, setRun] = React.useState<{ id: string; label: string }>();
-  const asking = Boolean(run || sources.length);
+  const [mode, setMode] = React.useState<"note" | "ask">("note");
+  const [search, setSearch] = React.useState("");
+  const asking = mode === "ask";
+  const model = useQuery({
+    queryKey: ["argus-review", "model-settings"],
+    queryFn: ({ signal }) => reviewApi.modelSettings(signal),
+    retry: false,
+    meta: { disableToast: true },
+  });
+  const accounting = useQuery({
+    queryKey: reviewAccountingKey(session.project_id),
+    queryFn: ({ signal }) => reviewApi.accounting(session.project_id, signal),
+    enabled: history.discussion_enabled,
+    retry: false,
+    meta: { disableToast: true },
+  });
+  const remaining = accounting.data?.remaining_attempts;
+  const modelReady =
+    history.discussion_enabled && model.data?.availability === "available";
+  const blocked =
+    asking &&
+    (!modelReady ||
+      (!run && !sources.length) ||
+      remaining === 0 ||
+      accounting.data?.remaining_output === 0);
+  const [savedNote, setSavedNote] = React.useState(false);
   const [liveTurn, setLiveTurn] = React.useState<DiscussionTurn>();
   const [generating, setGenerating] = React.useState(false);
   const abort = React.useRef<AbortController | null>(null);
@@ -147,11 +192,21 @@ function ReviewChat({
   const messages = history.messages.filter(
     (entry) => entry.id !== liveTurn?.id || !liveTurn,
   );
+  const term = searching ? search.trim().toLocaleLowerCase() : "";
+  const visibleMessages = term
+    ? messages.filter(
+        (entry) =>
+          entry.message.toLocaleLowerCase().includes(term) ||
+          (entry.kind === "turn" &&
+            entry.answer?.toLocaleLowerCase().includes(term)),
+      )
+    : messages;
   const count = messages.length + Number(Boolean(liveTurn));
   const previousTurn = history.messages
     .filter((entry) => entry.kind === "turn" && entry.run_id)
     .at(-1);
   const { hash } = useLocation();
+  useCloseOnEscape(searching, onCloseSearch);
 
   React.useEffect(() => () => abort.current?.abort(), []);
 
@@ -244,6 +299,39 @@ function ReviewChat({
   return (
     <div className={CHAT_BODY_CLASS_NAME} data-testid="chat-interface">
       {!count && <ChatSuggestions title={reviewCopy.noteEmpty} />}
+      {searching && (
+        <form
+          role="search"
+          className="flex items-center gap-2 px-4 py-2"
+          onSubmit={(event) => event.preventDefault()}
+        >
+          <input
+            className={formControlFieldClassName}
+            type="search"
+            aria-label={reviewCopy.findInConversation}
+            placeholder={reviewCopy.findInConversation}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            ref={(node) => {
+              node?.focus();
+            }}
+          />
+          <button
+            className="shrink-0 text-sm underline"
+            type="button"
+            onClick={onCloseSearch}
+          >
+            {reviewCopy.closeSearch}
+          </button>
+          {term && (
+            <span className="shrink-0 text-xs text-muted" role="status">
+              {visibleMessages.length === 1
+                ? reviewCopy.oneMatch
+                : `${visibleMessages.length} ${reviewCopy.matches}`}
+            </span>
+          )}
+        </form>
+      )}
       <div
         ref={scroll}
         data-testid="chat-scroll-container"
@@ -252,7 +340,7 @@ function ReviewChat({
           CHAT_SCROLL_BOTTOM_PADDING_CLASS_NAME,
         )}
       >
-        {messages.map((entry, index) =>
+        {visibleMessages.map((entry, index) =>
           entry.kind === "turn" ? (
             <DiscussionMessages
               key={entry.id}
@@ -282,6 +370,64 @@ function ReviewChat({
         </p>
       ) : (
         <div className={CHAT_COMPOSER_CLASS_NAME}>
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+            <SegmentedToggle
+              value={mode}
+              ariaLabel={reviewCopy.chatMode}
+              options={[
+                { value: "note", label: reviewCopy.writeNote },
+                { value: "ask", label: reviewCopy.ask },
+              ]}
+              onChange={(selected) => {
+                if (generating) return;
+                setMode(selected);
+                setError(undefined);
+                setSavedNote(false);
+                setShowPicker(false);
+                setShowContext(false);
+              }}
+            />
+            <span role="status">
+              {modelReady
+                ? model.data?.model
+                : model.isPending
+                  ? reviewCopy.modelChecking
+                  : reviewCopy.modelUnavailable}
+            </span>
+            {remaining !== undefined && (
+              <span>
+                {managementCopy.messagesRemaining}: {remaining}
+              </span>
+            )}
+          </div>
+          {asking && !modelReady && !model.isPending && (
+            <p className="mb-2 text-sm text-muted">
+              {reviewCopy.modelNotReady}{" "}
+              <ReviewContextLink
+                className="underline"
+                to="/settings#review-models"
+              >
+                {reviewCopy.modelHelp}
+              </ReviewContextLink>
+            </p>
+          )}
+          {asking && modelReady && !run && !sources.length && (
+            <p className="mb-2 text-sm text-muted">
+              {reviewCopy.chooseContext} {reviewCopy.sampleQuestion}
+            </p>
+          )}
+          {asking &&
+            (remaining === 0 || accounting.data?.remaining_output === 0) && (
+              <p className="mb-2 text-sm text-muted">
+                {managementCopy.budgetExhausted}{" "}
+                <ReviewContextLink
+                  className="underline"
+                  to={`${projectPath(session.project_id)}#review-project-usage`}
+                >
+                  {managementCopy.projectLimitsLink}
+                </ReviewContextLink>
+              </p>
+            )}
           {history.discussion_enabled && (
             <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
               {run && (
@@ -296,7 +442,12 @@ function ReviewChat({
                 type="button"
                 className="underline"
                 disabled={generating}
-                onClick={() => setShowPicker(!showPicker)}
+                aria-expanded={showPicker}
+                onClick={() => {
+                  setMode("ask");
+                  setShowContext(false);
+                  setShowPicker(!showPicker);
+                }}
               >
                 {run ? reviewCopy.chooseDifferentEvidence : reviewCopy.discuss}
               </button>
@@ -306,6 +457,7 @@ function ReviewChat({
                 disabled={generating}
                 aria-expanded={showContext}
                 onClick={() => {
+                  setMode("ask");
                   setShowPicker(false);
                   setShowContext(!showContext);
                 }}
@@ -313,22 +465,7 @@ function ReviewChat({
                 {intelligenceCopy.sourcePicker}
                 {sources.length > 0 && ` · ${sources.length}`}
               </button>
-              {asking ? (
-                <button
-                  type="button"
-                  className="underline"
-                  disabled={generating}
-                  onClick={() => {
-                    setRun(undefined);
-                    setSources([]);
-                    setShowPicker(false);
-                    setShowContext(false);
-                    setError(undefined);
-                  }}
-                >
-                  {reviewCopy.writeNote}
-                </button>
-              ) : (
+              {!asking &&
                 previousTurn?.kind === "turn" &&
                 previousTurn.run_id && (
                   <button
@@ -336,6 +473,7 @@ function ReviewChat({
                     className="underline"
                     onClick={() => {
                       if (!previousTurn.run_id) return;
+                      setMode("ask");
                       setRun({
                         id: previousTurn.run_id,
                         label: previousTurn.run_id.slice(0, 8),
@@ -346,8 +484,7 @@ function ReviewChat({
                   >
                     {reviewCopy.resumeDiscussion}
                   </button>
-                )
-              )}
+                )}
             </div>
           )}
           {showPicker &&
@@ -356,7 +493,7 @@ function ReviewChat({
               <ReviewEvidencePicker
                 options={knowledge.data.records.map((entry) => entry.run)}
                 onSelect={(selected) => {
-                  setRun({ id: selected.id, label: selected.project_id });
+                  setRun({ id: selected.id, label: "Selected evidence" });
                   setShowPicker(false);
                   setError(undefined);
                 }}
@@ -386,7 +523,13 @@ function ReviewChat({
               {error}
             </p>
           ) : null}
+          {savedNote && (
+            <p role="status" className="mb-2 text-xs text-muted">
+              {reviewCopy.noteSaved}
+            </p>
+          )}
           <ReviewComposer
+            submissionDisabled={blocked}
             placeholder={
               asking
                 ? reviewCopy.questionPlaceholder
@@ -396,6 +539,7 @@ function ReviewChat({
             onStop={asking ? () => abort.current?.abort() : undefined}
             onSubmit={async (message) => {
               setError(undefined);
+              setSavedNote(false);
               if (asking) {
                 setShowContext(false);
                 await discuss(run?.id, message);
@@ -415,6 +559,7 @@ function ReviewChat({
                 message,
               );
               await refreshHistory();
+              setSavedNote(true);
             }}
             onFailure={(failure) => {
               if (!(
@@ -437,9 +582,11 @@ function ReviewChat({
 export function ReviewConversation() {
   const { conversationId } = useConversationId();
   const navigate = useNavigate();
+  const [searching, setSearching] = React.useState(false);
   const isMobilePanel = useConversationPanelRoute(conversationId);
   const { session, history, isLoading, isError, isNotFound } =
     useReviewSession(conversationId);
+  const { data: project } = useProject(session?.project_id);
   const loaded = history.data ? session : undefined;
   const archived = history.data?.archived_at || loaded?.archived_at;
   useRememberReviewSelection(
@@ -454,18 +601,57 @@ export function ReviewConversation() {
       project={loaded?.project_id}
     />
   );
+  const conversationActions = history.data && (
+    <ReviewActionsMenu
+      label={reviewCopy.conversationActions}
+      actions={[
+        { label: reviewCopy.findInConversation, run: () => setSearching(true) },
+        {
+          label: reviewCopy.copyConversation,
+          disabled: !history.data.messages.length,
+          run: () => {
+            const transcript = history.data.messages
+              .map((entry) =>
+                entry.kind === "turn"
+                  ? `Question: ${entry.message}${entry.answer ? `\nARGUS (${entry.model}): ${entry.answer}` : ""}`
+                  : `Note: ${entry.message}`,
+              )
+              .join("\n\n");
+            void copyToClipboard(transcript).then((ok) => {
+              if (ok) displaySuccessToast(reviewCopy.conversationCopied);
+              else displayErrorToast(reviewCopy.conversationCopyFailed);
+            });
+          },
+        },
+      ]}
+    />
+  );
+  const closeSearch = () => {
+    setSearching(false);
+    document
+      .querySelector<HTMLButtonElement>(
+        `button[aria-label="${reviewCopy.conversationActions}"]`,
+      )
+      ?.focus();
+  };
   const header = (
     <div className="flex h-full items-center gap-3 px-3 text-sm font-medium">
-      {loaded ? <ProjectBadge tags={{ project: loaded.project_id }} /> : null}
       <span className="min-w-0 flex-1 truncate">
         <ConversationTitleText title={session?.title ?? reviewCopy.session} />
       </span>
+      {conversationActions}
       {loaded ? <RightPanelToggle /> : null}
     </div>
   );
   const chat =
     loaded && history.data ? (
-      <ReviewChat key={loaded.id} session={loaded} history={history.data} />
+      <ReviewChat
+        key={loaded.id}
+        session={loaded}
+        history={history.data}
+        searching={searching}
+        onCloseSearch={closeSearch}
+      />
     ) : (
       <div className="p-4">
         {isLoading ? <ChatMessagesSkeleton /> : null}
@@ -477,12 +663,47 @@ export function ReviewConversation() {
       </div>
     );
 
-  return isMobilePanel && loaded ? (
-    <ConversationMobilePanelPage
-      reviewPanel={panel}
-      onNavigateBack={() => navigate(reviewConversationPath(loaded.id))}
-    />
-  ) : (
-    <ConversationMain review={{ header, chat, panel: loaded ? panel : null }} />
+  if (isMobilePanel && loaded)
+    return (
+      <ConversationMobilePanelPage
+        reviewPanel={panel}
+        onNavigateBack={() => navigate(reviewConversationPath(loaded.id))}
+      />
+    );
+  if (!session)
+    return <ConversationMain review={{ header, chat, panel: null }} />;
+  return (
+    <ReviewWorkspaceLayout
+      contained
+      toolbar={
+        <>
+          <div className="md:hidden">
+            <SidebarMobileMenuToggle />
+          </div>
+          <ReviewProjectToolbar
+            project={session.project_id}
+            name={project?.name}
+            view="chat"
+            actions={
+              <>
+                <span className="hidden max-w-56 truncate text-sm text-contrast lg:block">
+                  <ConversationTitleText title={session.title} />
+                </span>
+                {conversationActions}
+                {loaded && <RightPanelToggle />}
+              </>
+            }
+          />
+        </>
+      }
+      navigation={
+        <ReviewProjectMobileNavigation
+          project={session.project_id}
+          view="chat"
+        />
+      }
+    >
+      <ConversationMain review={{ chat, panel: loaded ? panel : null }} />
+    </ReviewWorkspaceLayout>
   );
 }

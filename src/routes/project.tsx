@@ -1,3 +1,4 @@
+import styles from "../components/features/review/review-workspace.module.css";
 import { operatorCopy } from "#/api/review/review-operator-copy";
 import React from "react";
 import { useParams, useSearchParams } from "react-router";
@@ -17,6 +18,7 @@ import {
   useProjectConversations,
   useProjectsEnabled,
 } from "#/hooks/query/use-projects";
+import { useSidebarStore } from "#/stores/sidebar-store";
 import { useNavigation } from "#/context/navigation-context";
 import {
   conversationStateLabel,
@@ -29,6 +31,7 @@ import { PROJECTS_PATH } from "#/utils/project-paths";
 import { ARGUS_REVIEW } from "#/utils/review-mode";
 import { ReviewApiError } from "#/api/review/review-api";
 import { reviewCopy } from "#/api/review/review-copy";
+import { productCopy } from "#/api/review/review-product-copy";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { NewReviewSessionModal } from "#/components/features/review/new-review-session-modal";
 import { useRememberReviewSelection } from "#/components/features/review/review-selection";
@@ -37,15 +40,20 @@ import { reviewProjectMeta } from "#/api/review/review-projects";
 import { ReviewOperatorWorkspace } from "#/components/features/review/review-operator-workspace";
 
 import {
-  productView,
   ReviewCatalogView,
   ReviewOperations,
   ReviewOverview,
   ReviewSessionInspector,
-  ReviewViewNavigation,
 } from "#/components/features/review/review-product-workspace";
+import {
+  productView,
+  ReviewProjectMobileNavigation,
+  ReviewProjectToolbar,
+} from "#/components/features/review/review-project-navigation";
+import { ReviewWorkspaceLayout } from "#/components/features/review/strix/workspace-layout";
 import { ReviewCoverage } from "#/components/features/review/review-coverage";
 import { ReviewAssets } from "#/components/features/review/review-assets";
+import { ReviewWorkspaceHeading } from "#/components/features/review/review-workspace-controls";
 
 /** /projects/:projectId: the coordinator, the board, the files and the memory. */
 export default function ProjectPage() {
@@ -61,11 +69,36 @@ export default function ProjectPage() {
     isLoading: boardLoading,
   } = useProjectConversations(projectId);
   const { navigate } = useNavigation();
+  const sidebarCollapsed = useSidebarStore((store) => store.collapsed);
   const [isEditing, setIsEditing] = React.useState(false);
   const [isCreatingSession, setIsCreatingSession] = React.useState(false);
   const archived = Boolean(reviewProjectMeta(project)?.archivedAt);
   useRememberReviewSelection(
     ARGUS_REVIEW && !archived ? project?.id : undefined,
+  );
+  const editProject = project &&
+    (!ARGUS_REVIEW || reviewProjectMeta(project)) && (
+      <button
+        type="button"
+        data-testid="project-edit"
+        aria-label={t(I18nKey.PROJECTS$EDIT)}
+        title={t(I18nKey.PROJECTS$EDIT)}
+        className="rounded p-1 text-muted hover:text-foreground"
+        onClick={() => setIsEditing(true)}
+      >
+        <Pencil width={14} height={14} aria-hidden />
+      </button>
+    );
+  const createSession = (
+    <BrandButton
+      type="button"
+      variant="primary"
+      startContent={<Plus size={16} />}
+      onClick={() => setIsCreatingSession(true)}
+      className={`${styles["review-control"]} ${sidebarCollapsed ? "" : "md:hidden"}`}
+    >
+      {reviewCopy.newSession}
+    </BrandButton>
   );
 
   const coordinator = board?.coordinator ?? null;
@@ -79,6 +112,45 @@ export default function ProjectPage() {
   }, [coordinator, conversations]);
   const coordinatorId =
     coordinator?.conversation_id ?? project?.coordinator_conversation_id;
+
+  const sessionBoard = projectId && (
+    <section
+      aria-labelledby="project-board-title"
+      className="flex flex-col gap-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2
+          id="project-board-title"
+          className="text-base font-medium text-foreground"
+        >
+          {ARGUS_REVIEW
+            ? reviewCopy.sessions
+            : t(I18nKey.PROJECTS$CONVERSATIONS)}
+        </h2>
+      </div>
+      {ARGUS_REVIEW && boardLoading ? (
+        <p className="text-sm text-muted">{t(I18nKey.PROJECTS$LOADING)}</p>
+      ) : ARGUS_REVIEW && boardError ? (
+        <p role="alert" className="text-sm text-danger">
+          {t(I18nKey.PROJECTS$LOAD_FAILED)}
+        </p>
+      ) : (
+        <ProjectBoard projectId={projectId} conversations={conversations} />
+      )}
+    </section>
+  );
+
+  const knowledge = projectId && (
+    <ReviewProjectKnowledge
+      key={projectId}
+      project={projectId}
+      archived={archived}
+      sessions={conversations.map((item) => ({
+        id: item.conversation_id,
+        title: item.title ?? item.conversation_id,
+      }))}
+    />
+  );
 
   let body: React.ReactNode;
   if (!enabled) {
@@ -103,36 +175,37 @@ export default function ProjectPage() {
   } else {
     body = (
       <>
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1
-              data-testid="project-name"
-              className="text-xl font-medium leading-6 text-foreground"
-            >
-              {project.name}
-            </h1>
-            {(!ARGUS_REVIEW || reviewProjectMeta(project)) && (
-              <button
-                type="button"
-                data-testid="project-edit"
-                aria-label={t(I18nKey.PROJECTS$EDIT)}
-                title={t(I18nKey.PROJECTS$EDIT)}
-                className="rounded p-1 text-muted hover:text-foreground"
-                onClick={() => setIsEditing(true)}
+        {(!ARGUS_REVIEW || view === "overview") && (
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1
+                data-testid="project-name"
+                className={cn(
+                  "text-foreground",
+                  ARGUS_REVIEW
+                    ? "text-2xl font-semibold leading-8 tracking-tight"
+                    : "text-xl font-medium leading-6",
+                )}
               >
-                <Pencil width={14} height={14} aria-hidden />
-              </button>
+                {project.name}
+              </h1>
+              {editProject}
+            </div>
+            {archived && (
+              <p className="text-sm text-muted">
+                {operatorCopy.archivedNotice}
+              </p>
             )}
+            {project.description ? (
+              <p className="max-w-prose whitespace-pre-wrap text-sm text-muted">
+                {project.description}
+              </p>
+            ) : null}
           </div>
-          {archived && (
-            <p className="text-sm text-muted">{operatorCopy.archivedNotice}</p>
-          )}
-          {project.description ? (
-            <p className="max-w-prose whitespace-pre-wrap text-sm text-muted">
-              {project.description}
-            </p>
-          ) : null}
-        </div>
+        )}
+        {ARGUS_REVIEW && view !== "overview" && archived && (
+          <p className="text-sm text-muted">{operatorCopy.archivedNotice}</p>
+        )}
 
         {!ARGUS_REVIEW && (
           <section
@@ -184,73 +257,49 @@ export default function ProjectPage() {
 
         {ARGUS_REVIEW && (
           <>
-            <ReviewViewNavigation project={projectId} view={view} />
-            {view === "overview" && <ReviewOverview project={projectId} />}
+            {view === "overview" && (
+              <ReviewOverview project={projectId} sessions={sessionBoard} />
+            )}
             {(view === "findings" || view === "evidence") && (
               <ReviewCatalogView
-                key={`${view}-${params.get("search") ?? ""}`}
+                key={`${projectId}-${view}`}
                 project={projectId}
                 kind={view}
               />
             )}
             {(view === "operations" || view === "reports") && (
               <ReviewOperations
-                key={view}
+                key={`${projectId}-${view}`}
                 project={projectId}
                 reports={view === "reports"}
               />
             )}
-            {view === "chat" && <ReviewSessionInspector project={projectId} />}
+            {view === "chat" && (
+              <>
+                <ReviewWorkspaceHeading title={productCopy.chat} />
+                {sessionBoard}
+                <ReviewSessionInspector key={projectId} project={projectId} />
+              </>
+            )}
             {view === "assets" && (
-              <ReviewAssets project={projectId} archived={archived} />
+              <ReviewAssets
+                key={projectId}
+                project={projectId}
+                archived={archived}
+                workspace
+              />
             )}
             {view === "intelligence" && (
-              <ReviewCoverage project={projectId} archived={archived} />
+              <ReviewCoverage
+                key={projectId}
+                project={projectId}
+                archived={archived}
+              />
             )}
           </>
         )}
 
-        {(!ARGUS_REVIEW || view === "overview" || view === "chat") && (
-          <section
-            aria-labelledby="project-board-title"
-            className="flex flex-col gap-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2
-                id="project-board-title"
-                className="text-base font-medium text-foreground"
-              >
-                {ARGUS_REVIEW
-                  ? reviewCopy.sessions
-                  : t(I18nKey.PROJECTS$CONVERSATIONS)}
-              </h2>
-              {ARGUS_REVIEW && !archived && (
-                <BrandButton
-                  type="button"
-                  variant="primary"
-                  startContent={<Plus size={16} />}
-                  onClick={() => setIsCreatingSession(true)}
-                >
-                  {reviewCopy.newSession}
-                </BrandButton>
-              )}
-            </div>
-            {ARGUS_REVIEW && boardLoading ? (
-              <p className="text-sm text-muted">
-                {t(I18nKey.PROJECTS$LOADING)}
-              </p>
-            ) : ARGUS_REVIEW && boardError ? (
-              <p role="alert" className="text-sm text-danger">
-                {t(I18nKey.PROJECTS$LOAD_FAILED)}
-              </p>
-            ) : (
-              <ProjectBoard
-                projectId={projectId}
-                conversations={conversations}
-              />
-            )}
-          </section>
-        )}
+        {!ARGUS_REVIEW && sessionBoard}
 
         {!ARGUS_REVIEW && (
           <ProjectFiles projectId={projectId} titles={titles} />
@@ -263,16 +312,14 @@ export default function ProjectPage() {
             archived={archived}
           />
         )}
-        {ARGUS_REVIEW && (view === "overview" || view === "intelligence") && (
-          <ReviewProjectKnowledge
-            key={projectId}
-            project={projectId}
-            archived={archived}
-            sessions={conversations.map((item) => ({
-              id: item.conversation_id,
-              title: item.title ?? item.conversation_id,
-            }))}
-          />
+        {ARGUS_REVIEW && view === "overview" && knowledge}
+        {ARGUS_REVIEW && view === "intelligence" && (
+          <details className={`${styles["review-outline"]} px-4 py-3`}>
+            <summary className="cursor-pointer text-sm font-semibold text-contrast">
+              {productCopy.knowledgeTools}
+            </summary>
+            <div className="pt-4">{knowledge}</div>
+          </details>
         )}
         {ARGUS_REVIEW && !archived && isCreatingSession && (
           <NewReviewSessionModal
@@ -291,18 +338,49 @@ export default function ProjectPage() {
     );
   }
 
+  const back = (
+    <NavigationLink
+      to={PROJECTS_PATH}
+      end
+      className="inline-flex w-fit shrink-0 items-center gap-1 text-sm text-muted hover:text-foreground"
+    >
+      <ArrowLeft width={14} height={14} aria-hidden />
+      {t(I18nKey.PROJECTS$ALL_PROJECTS)}
+    </NavigationLink>
+  );
+  if (ARGUS_REVIEW)
+    return (
+      <div data-testid="project-page" className="flex h-full min-w-0">
+        <ReviewWorkspaceLayout
+          contentKey={`${projectId}-${view}`}
+          toolbar={
+            <ReviewProjectToolbar
+              project={projectId}
+              name={project?.name}
+              view={view}
+              actions={
+                <>
+                  {view !== "overview" && editProject}
+                  {project && !archived && createSession}
+                </>
+              }
+            />
+          }
+          navigation={
+            projectId && (
+              <ReviewProjectMobileNavigation project={projectId} view={view} />
+            )
+          }
+        >
+          {body}
+        </ReviewWorkspaceLayout>
+      </div>
+    );
   return (
     <div data-testid="project-page" className="flex h-full">
       <main className={settingsLikeMainScrollClassName}>
         <div className="mx-auto flex w-full min-w-0 max-w-260 flex-col gap-6">
-          <NavigationLink
-            to={PROJECTS_PATH}
-            end
-            className="inline-flex w-fit items-center gap-1 text-sm text-muted hover:text-foreground"
-          >
-            <ArrowLeft width={14} height={14} aria-hidden />
-            {t(I18nKey.PROJECTS$ALL_PROJECTS)}
-          </NavigationLink>
+          {back}
           {body}
         </div>
       </main>

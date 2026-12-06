@@ -12,7 +12,11 @@ import ProjectsService, {
 import { useAgentProfiles } from "#/hooks/query/use-agent-profiles";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { projectsQueryRoot } from "#/hooks/query/use-projects";
-import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
+import { ReviewEditDialog } from "#/components/features/review/review-edit-dialog";
+import {
+  displaySuccessToast,
+  displayApiErrorToast,
+} from "#/utils/custom-toast-handlers";
 import {
   formControlFieldClassName,
   formControlMultilineFieldClassName,
@@ -85,6 +89,7 @@ export function NewProjectModal({ onClose, onCreated }: NewProjectModalProps) {
     meta: { disableToast: true },
     onSuccess: (project) => {
       queryClient.invalidateQueries({ queryKey: projectsQueryRoot(backend) });
+      if (ARGUS_REVIEW) displaySuccessToast("Project created.");
       onCreated(project);
     },
     onError: (error) =>
@@ -93,6 +98,124 @@ export function NewProjectModal({ onClose, onCreated }: NewProjectModalProps) {
 
   const canCreate = name.trim().length > 0 && !isPending;
 
+  const form = (requestClose: () => void) => (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canCreate) create();
+      }}
+    >
+      {!ARGUS_REVIEW && (
+        <h2 className="text-lg font-medium text-foreground">
+          {t(I18nKey.PROJECTS$NEW)}
+        </h2>
+      )}
+      <label className="flex flex-col gap-1.5 text-sm text-foreground">
+        {t(I18nKey.PROJECTS$NAME)}
+        <input
+          data-testid="new-project-name"
+          className={formControlFieldClassName}
+          value={name}
+          maxLength={ARGUS_REVIEW ? 160 : 256}
+          required
+          // eslint-disable-next-line jsx-a11y/no-autofocus
+          autoFocus
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
+      {!ARGUS_REVIEW && (
+        <>
+          <label className="flex flex-col gap-1.5 text-sm text-foreground">
+            {t(I18nKey.PROJECTS$GOAL)}
+            <textarea
+              data-testid="new-project-goal"
+              className={cn(
+                formControlMultilineFieldClassName,
+                "min-h-24 px-3 py-2 text-sm text-contrast",
+              )}
+              value={goal}
+              maxLength={4096}
+              placeholder={t(I18nKey.PROJECTS$GOAL_PLACEHOLDER)}
+              onChange={(event) => setGoal(event.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm text-foreground">
+            {t(I18nKey.PROJECTS$WORKER_PROFILE)}
+            <select
+              data-testid="new-project-worker-profile"
+              className={formControlFieldClassName}
+              value={workerProfileId}
+              onChange={(event) => setWorkerProfileId(event.target.value)}
+            >
+              <option value="">
+                {t(I18nKey.PROJECTS$WORKER_PROFILE_DEFAULT)}
+              </option>
+              {(profiles?.profiles ?? []).flatMap((profile) =>
+                // An ACP agent builds its own prompt and takes no server
+                // tools, so the server refuses it for a project.
+                profile.id && profile.agent_kind !== "acp"
+                  ? [
+                      <option key={profile.id} value={profile.id}>
+                        {profile.name}
+                      </option>,
+                    ]
+                  : [],
+              )}
+            </select>
+            <span className="text-xs text-muted">
+              {t(I18nKey.PROJECTS$WORKER_PROFILE_HINT)}
+            </span>
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm text-foreground">
+            {t(I18nKey.PROJECTS$WORKSPACE)}
+            <select
+              data-testid="new-project-workspace"
+              className={formControlFieldClassName}
+              value={workspace}
+              onChange={(event) => setWorkspace(event.target.value)}
+            >
+              <option value="">{t(I18nKey.PROJECTS$WORKSPACE_NEW)}</option>
+              {(workspaces?.workspaces ?? []).map((w) => (
+                <option key={w.path} value={w.path} title={w.path}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-xs text-muted">
+            {t(I18nKey.PROJECTS$COORDINATOR_CREATED_HINT)}
+          </p>
+        </>
+      )}
+      <div className="flex justify-end gap-2">
+        <BrandButton type="button" variant="secondary" onClick={requestClose}>
+          {t(I18nKey.BUTTON$CANCEL)}
+        </BrandButton>
+        <BrandButton
+          testId="new-project-create"
+          type="submit"
+          variant="primary"
+          isDisabled={!canCreate}
+          aria-busy={isPending}
+        >
+          {t(I18nKey.PROJECTS$CREATE)}
+        </BrandButton>
+      </div>
+    </form>
+  );
+  if (ARGUS_REVIEW)
+    return (
+      <ReviewEditDialog
+        title={t(I18nKey.PROJECTS$NEW)}
+        testId="new-project-modal"
+        busy={isPending}
+        dirty={Boolean(name.trim())}
+        onClose={onClose}
+      >
+        {form}
+      </ReviewEditDialog>
+    );
   return (
     <ModalBackdrop onClose={onClose} aria-label={t(I18nKey.PROJECTS$NEW)}>
       <ModalBody
@@ -100,108 +223,7 @@ export function NewProjectModal({ onClose, onCreated }: NewProjectModalProps) {
         testID="new-project-modal"
         className="items-stretch"
       >
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (canCreate) create();
-          }}
-        >
-          <h2 className="text-lg font-medium text-foreground">
-            {t(I18nKey.PROJECTS$NEW)}
-          </h2>
-          <label className="flex flex-col gap-1.5 text-sm text-foreground">
-            {t(I18nKey.PROJECTS$NAME)}
-            <input
-              data-testid="new-project-name"
-              className={formControlFieldClassName}
-              value={name}
-              maxLength={ARGUS_REVIEW ? 160 : 256}
-              required
-              // eslint-disable-next-line jsx-a11y/no-autofocus
-              autoFocus
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          {!ARGUS_REVIEW && (
-            <>
-              <label className="flex flex-col gap-1.5 text-sm text-foreground">
-                {t(I18nKey.PROJECTS$GOAL)}
-                <textarea
-                  data-testid="new-project-goal"
-                  className={cn(
-                    formControlMultilineFieldClassName,
-                    "min-h-24 px-3 py-2 text-sm text-contrast",
-                  )}
-                  value={goal}
-                  maxLength={4096}
-                  placeholder={t(I18nKey.PROJECTS$GOAL_PLACEHOLDER)}
-                  onChange={(event) => setGoal(event.target.value)}
-                />
-              </label>
-              <label className="flex flex-col gap-1.5 text-sm text-foreground">
-                {t(I18nKey.PROJECTS$WORKER_PROFILE)}
-                <select
-                  data-testid="new-project-worker-profile"
-                  className={formControlFieldClassName}
-                  value={workerProfileId}
-                  onChange={(event) => setWorkerProfileId(event.target.value)}
-                >
-                  <option value="">
-                    {t(I18nKey.PROJECTS$WORKER_PROFILE_DEFAULT)}
-                  </option>
-                  {(profiles?.profiles ?? []).flatMap((profile) =>
-                    // An ACP agent builds its own prompt and takes no server
-                    // tools, so the server refuses it for a project.
-                    profile.id && profile.agent_kind !== "acp"
-                      ? [
-                          <option key={profile.id} value={profile.id}>
-                            {profile.name}
-                          </option>,
-                        ]
-                      : [],
-                  )}
-                </select>
-                <span className="text-xs text-muted">
-                  {t(I18nKey.PROJECTS$WORKER_PROFILE_HINT)}
-                </span>
-              </label>
-              <label className="flex flex-col gap-1.5 text-sm text-foreground">
-                {t(I18nKey.PROJECTS$WORKSPACE)}
-                <select
-                  data-testid="new-project-workspace"
-                  className={formControlFieldClassName}
-                  value={workspace}
-                  onChange={(event) => setWorkspace(event.target.value)}
-                >
-                  <option value="">{t(I18nKey.PROJECTS$WORKSPACE_NEW)}</option>
-                  {(workspaces?.workspaces ?? []).map((w) => (
-                    <option key={w.path} value={w.path} title={w.path}>
-                      {w.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className="text-xs text-muted">
-                {t(I18nKey.PROJECTS$COORDINATOR_CREATED_HINT)}
-              </p>
-            </>
-          )}
-          <div className="flex justify-end gap-2">
-            <BrandButton type="button" variant="secondary" onClick={onClose}>
-              {t(I18nKey.BUTTON$CANCEL)}
-            </BrandButton>
-            <BrandButton
-              testId="new-project-create"
-              type="submit"
-              variant="primary"
-              isDisabled={!canCreate}
-              aria-busy={isPending}
-            >
-              {t(I18nKey.PROJECTS$CREATE)}
-            </BrandButton>
-          </div>
-        </form>
+        {form(onClose)}
       </ModalBody>
     </ModalBackdrop>
   );

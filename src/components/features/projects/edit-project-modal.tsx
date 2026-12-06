@@ -12,7 +12,10 @@ import ProjectsService, {
 } from "#/api/projects-service/projects-service.api";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { projectsQueryRoot } from "#/hooks/query/use-projects";
-import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
+import {
+  displaySuccessToast,
+  displayApiErrorToast,
+} from "#/utils/custom-toast-handlers";
 import {
   formControlFieldClassName,
   formControlMultilineFieldClassName,
@@ -20,11 +23,14 @@ import {
 import { cn } from "#/utils/utils";
 import { reviewApi } from "#/api/review/review-api";
 import { reviewProjectMeta } from "#/api/review/review-projects";
+import { reviewCopy } from "#/api/review/review-copy";
+import { ReviewEditDialog } from "#/components/features/review/review-edit-dialog";
 
 interface EditProjectModalProps {
   project: Project;
   onClose: () => void;
   onDeleted: () => void;
+  confirmArchive?: boolean;
 }
 
 /** Rename a project, change its goal, or delete it. */
@@ -32,6 +38,7 @@ export function EditProjectModal({
   project,
   onClose,
   onDeleted,
+  confirmArchive = false,
 }: EditProjectModalProps) {
   const { t } = useTranslation("openhands");
   const queryClient = useQueryClient();
@@ -41,7 +48,8 @@ export function EditProjectModal({
   const archived = Boolean(review?.archivedAt);
   const [name, setName] = React.useState(project.name);
   const [goal, setGoal] = React.useState(project.description);
-  const [isConfirmingDelete, setIsConfirmingDelete] = React.useState(false);
+  const [isConfirmingDelete, setIsConfirmingDelete] =
+    React.useState(confirmArchive);
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: projectsQueryRoot(backend) }),
@@ -62,7 +70,8 @@ export function EditProjectModal({
     },
     meta: { disableToast: true },
     onSuccess: () => {
-      refresh();
+      void refresh();
+      if (review) displaySuccessToast(reviewCopy.projectGoalSaved);
       onClose();
     },
     onError: (error) =>
@@ -77,12 +86,19 @@ export function EditProjectModal({
     meta: { disableToast: true },
     onSuccess: async () => {
       await refresh();
+      if (review)
+        displaySuccessToast(
+          archived ? reviewCopy.projectRestored : reviewCopy.projectArchived,
+        );
       if (archived) onClose();
       else onDeleted();
     },
     onError: (error) => {
       setIsConfirmingDelete(false);
-      displayApiErrorToast(error, t(I18nKey.PROJECTS$UPDATE_FAILED));
+      displayApiErrorToast(
+        error,
+        review ? reviewCopy.archiveFailed : t(I18nKey.PROJECTS$UPDATE_FAILED),
+      );
     },
   });
 
@@ -95,6 +111,7 @@ export function EditProjectModal({
   if (isConfirmingDelete) {
     return (
       <ConfirmationModal
+        title={review ? archiveLabel : undefined}
         text={
           review
             ? archived
@@ -104,12 +121,92 @@ export function EditProjectModal({
         }
         confirmText={review ? archiveLabel : t(I18nKey.BUTTON$DELETE)}
         isConfirming={remove.isPending}
-        onCancel={() => setIsConfirmingDelete(false)}
+        onCancel={() =>
+          confirmArchive ? onClose() : setIsConfirmingDelete(false)
+        }
         onConfirm={() => remove.mutate()}
       />
     );
   }
 
+  const form = (requestClose: () => void) => (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canSave) save.mutate();
+      }}
+    >
+      {!review && (
+        <h2 className="text-lg font-medium text-foreground">
+          {t(I18nKey.PROJECTS$EDIT)}
+        </h2>
+      )}
+      <label className="flex flex-col gap-1.5 text-sm text-foreground">
+        {t(I18nKey.PROJECTS$NAME)}
+        <input
+          data-testid="edit-project-name"
+          className={formControlFieldClassName}
+          value={name}
+          maxLength={review ? 160 : 256}
+          disabled={archived}
+          required
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 text-sm text-foreground">
+        {review ? operatorCopy.projectSummary : t(I18nKey.PROJECTS$GOAL)}
+        <textarea
+          data-testid="edit-project-goal"
+          className={cn(
+            formControlMultilineFieldClassName,
+            "min-h-24 px-3 py-2 text-sm text-contrast",
+          )}
+          value={goal}
+          maxLength={review ? 2000 : 4096}
+          disabled={archived}
+          onChange={(event) => setGoal(event.target.value)}
+        />
+      </label>
+      <div className="flex flex-wrap justify-between gap-2">
+        <BrandButton
+          testId="edit-project-delete"
+          type="button"
+          variant="danger"
+          isDisabled={busy}
+          onClick={() => setIsConfirmingDelete(true)}
+        >
+          {review ? archiveLabel : t(I18nKey.PROJECTS$DELETE)}
+        </BrandButton>
+        <span className="flex gap-2">
+          <BrandButton type="button" variant="secondary" onClick={requestClose}>
+            {t(I18nKey.BUTTON$CANCEL)}
+          </BrandButton>
+          <BrandButton
+            testId="edit-project-save"
+            type="submit"
+            variant="primary"
+            isDisabled={!canSave}
+            aria-busy={save.isPending}
+          >
+            {t(I18nKey.BUTTON$SAVE)}
+          </BrandButton>
+        </span>
+      </div>
+    </form>
+  );
+  if (review)
+    return (
+      <ReviewEditDialog
+        title={t(I18nKey.PROJECTS$EDIT)}
+        testId="edit-project-modal"
+        busy={busy}
+        dirty={name !== project.name || goal !== project.description}
+        onClose={onClose}
+      >
+        {form}
+      </ReviewEditDialog>
+    );
   return (
     <ModalBackdrop onClose={onClose} aria-label={t(I18nKey.PROJECTS$EDIT)}>
       <ModalBody
@@ -117,70 +214,7 @@ export function EditProjectModal({
         testID="edit-project-modal"
         className="items-stretch"
       >
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (canSave) save.mutate();
-          }}
-        >
-          <h2 className="text-lg font-medium text-foreground">
-            {t(I18nKey.PROJECTS$EDIT)}
-          </h2>
-          <label className="flex flex-col gap-1.5 text-sm text-foreground">
-            {t(I18nKey.PROJECTS$NAME)}
-            <input
-              data-testid="edit-project-name"
-              className={formControlFieldClassName}
-              value={name}
-              maxLength={review ? 160 : 256}
-              disabled={archived}
-              required
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm text-foreground">
-            {review
-              ? operatorCopy.projectDescription
-              : t(I18nKey.PROJECTS$GOAL)}
-            <textarea
-              data-testid="edit-project-goal"
-              className={cn(
-                formControlMultilineFieldClassName,
-                "min-h-24 px-3 py-2 text-sm text-contrast",
-              )}
-              value={goal}
-              maxLength={review ? 2000 : 4096}
-              disabled={archived}
-              onChange={(event) => setGoal(event.target.value)}
-            />
-          </label>
-          <div className="flex flex-wrap justify-between gap-2">
-            <BrandButton
-              testId="edit-project-delete"
-              type="button"
-              variant="danger"
-              isDisabled={busy}
-              onClick={() => setIsConfirmingDelete(true)}
-            >
-              {review ? archiveLabel : t(I18nKey.PROJECTS$DELETE)}
-            </BrandButton>
-            <span className="flex gap-2">
-              <BrandButton type="button" variant="secondary" onClick={onClose}>
-                {t(I18nKey.BUTTON$CANCEL)}
-              </BrandButton>
-              <BrandButton
-                testId="edit-project-save"
-                type="submit"
-                variant="primary"
-                isDisabled={!canSave}
-                aria-busy={save.isPending}
-              >
-                {t(I18nKey.BUTTON$SAVE)}
-              </BrandButton>
-            </span>
-          </div>
-        </form>
+        {form(onClose)}
       </ModalBody>
     </ModalBackdrop>
   );

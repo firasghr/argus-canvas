@@ -1,3 +1,4 @@
+import styles from "../review/review-workspace.module.css";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -19,6 +20,7 @@ import { useModalFocus } from "#/components/shared/modals/use-modal-focus";
 import { useBackendsHealth } from "#/hooks/query/use-backends-health";
 import { useResizableDrawerWidth } from "#/hooks/use-resizable-drawer-width";
 import { ResizeHandle } from "#/components/ui/resize-handle";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
 import {
   SIDEBAR_DEFAULT_WIDTH_PX,
   SIDEBAR_MAX_WIDTH_PX,
@@ -49,6 +51,7 @@ const ManageBackendsModal = React.lazy(() =>
 );
 
 const MOBILE_DRAWER_TRANSITION_MS = 250;
+const REVIEW_SIDEBAR_WIDTH_STORAGE_KEY = "argus-review-sidebar-width";
 const MOBILE_DRAWER_TRANSITION_STYLE = {
   "--mobile-drawer-transition-duration": `${MOBILE_DRAWER_TRANSITION_MS}ms`,
 } as React.CSSProperties;
@@ -91,6 +94,7 @@ function MobileSidebarDrawer({
       className={cn(
         "fixed inset-y-0 left-0 z-50 flex min-h-0 w-[min(300px,85vw)] flex-col bg-canvas-base sidebar-text-scale",
         "border-r border-border md:hidden mobile-sidebar-drawer-safe-area",
+        ARGUS_REVIEW && styles["review-workspace-sidebar"],
         "transition-transform duration-(--mobile-drawer-transition-duration) ease-in-out motion-reduce:transition-none",
         visible ? "translate-x-0" : "-translate-x-full",
       )}
@@ -160,10 +164,12 @@ export function Sidebar() {
     handleMouseDown: handleSidebarResizeStart,
   } = useResizableDrawerWidth({
     containerRef: desktopSidebarRef,
-    defaultWidth: SIDEBAR_DEFAULT_WIDTH_PX,
-    minWidth: SIDEBAR_MIN_WIDTH_PX,
-    maxWidth: SIDEBAR_MAX_WIDTH_PX,
-    storageKey: SIDEBAR_WIDTH_STORAGE_KEY,
+    defaultWidth: ARGUS_REVIEW ? 240 : SIDEBAR_DEFAULT_WIDTH_PX,
+    minWidth: ARGUS_REVIEW ? 232 : SIDEBAR_MIN_WIDTH_PX,
+    maxWidth: ARGUS_REVIEW ? 248 : SIDEBAR_MAX_WIDTH_PX,
+    storageKey: ARGUS_REVIEW
+      ? REVIEW_SIDEBAR_WIDTH_STORAGE_KEY
+      : SIDEBAR_WIDTH_STORAGE_KEY,
     enabled: !collapsed,
     edge: "left",
   });
@@ -325,6 +331,7 @@ export function Sidebar() {
           "max-md:hidden relative flex bg-canvas-base flex-col min-h-0 sidebar-text-scale",
           !isResizingSidebar && "transition-sidebar-width duration-200",
           "md:border-r md:border-border md:h-full",
+          ARGUS_REVIEW && styles["review-workspace-sidebar"],
           collapsed
             ? "md:w-15 md:min-w-15 md:px-2.5"
             : "md:sidebar-expanded-width pb-2 md:pl-2.5 md:pr-0",

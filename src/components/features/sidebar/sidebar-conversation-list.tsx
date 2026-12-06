@@ -11,6 +11,7 @@ import { asProjectConversation } from "#/api/review/review-projects";
 import { ReviewConversationList } from "#/components/features/projects/project-sidebar/project-conversation-list";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
+import { ReviewProjectRail } from "#/components/features/review/review-project-navigation";
 
 function ReviewHistoryList() {
   const { t } = useTranslation("openhands");
@@ -63,7 +64,9 @@ export function SidebarConversationList({
   const { conversationId } = useOptionalConversationId();
 
   if (collapsed) {
-    return null;
+    return ARGUS_REVIEW && projectView ? (
+      <ReviewProjectRail project={projectView.projectId} collapsed />
+    ) : null;
   }
 
   // A Managed Agents session's unit of work is the session, so its agent's

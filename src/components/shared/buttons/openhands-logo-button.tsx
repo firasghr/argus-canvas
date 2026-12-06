@@ -1,3 +1,4 @@
+import styles from "../../features/review/review-workspace.module.css";
 import { useTranslation } from "react-i18next";
 import OpenHandsLogo from "#/assets/branding/openhands-logo.svg?react";
 import { ScanEye } from "lucide-react";
@@ -15,6 +16,7 @@ export type OpenHandsLogoButtonProps = {
   logoClassName?: string;
   logoWidth?: number;
   logoHeight?: number;
+  showReviewWordmark?: boolean;
 };
 
 export function OpenHandsLogoButton({
@@ -22,6 +24,7 @@ export function OpenHandsLogoButton({
   logoClassName,
   logoWidth = DEFAULT_LOGO_WIDTH,
   logoHeight = DEFAULT_LOGO_HEIGHT,
+  showReviewWordmark = false,
 }: OpenHandsLogoButtonProps = {}) {
   const { t } = useTranslation("openhands");
 
@@ -34,7 +37,10 @@ export function OpenHandsLogoButton({
     <NavigationLink
       to="/conversations"
       aria-label={ariaLabel}
-      className={cn(className)}
+      className={cn(
+        className,
+        ARGUS_REVIEW && showReviewWordmark && styles["review-brand-link"],
+      )}
     >
       <Logo
         width={logoWidth}
@@ -44,6 +50,11 @@ export function OpenHandsLogoButton({
           logoClassName,
         )}
       />
+      {ARGUS_REVIEW && showReviewWordmark && (
+        <span aria-hidden className={`${styles["review-wordmark"]} hidden`}>
+          {APP_PRODUCT_NAME}
+        </span>
+      )}
     </NavigationLink>
   );
 }

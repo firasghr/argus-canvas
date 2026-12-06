@@ -1,14 +1,27 @@
 import React from "react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Maximize,
+  Minus,
+  Plus,
+} from "lucide-react";
 import type { RunRecords } from "#/api/review/review-api";
 import { productCopy as copy } from "#/api/review/review-product-copy";
 import { BrandButton } from "#/components/features/settings/brand-button";
+import { ChatActionTooltip } from "#/components/features/chat/chat-action-tooltip";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
+import { cn } from "#/utils/utils";
+import { ReviewStatus } from "./review-table";
 
 type Graph = Extract<NonNullable<RunRecords["cairn"]>, { status: "recorded" }>;
-const rowHeight = 31;
+const rowHeight = 47;
 const width = 620;
 
 export function ReviewCairnGraph({ graph }: { graph: Graph }) {
+  const id = React.useId();
   const [selected, setSelected] = React.useState("");
   const rows = Math.max(graph.facts.length, graph.intents.length, 5);
   const height = (rows + 1) * rowHeight;
@@ -52,115 +65,154 @@ export function ReviewCairnGraph({ graph }: { graph: Graph }) {
     });
 
   return (
-    <section aria-label={copy.graph} className="flex min-w-0 flex-col gap-2">
-      <h4 className="font-medium">{copy.graph}</h4>
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            [copy.zoomIn, () => zoom(0.75)],
-            [copy.zoomOut, () => zoom(-0.75)],
-            [copy.panLeft, () => pan(-0.15, 0)],
-            [copy.panRight, () => pan(0.15, 0)],
-            [copy.panUp, () => pan(0, -0.15)],
-            [copy.panDown, () => pan(0, 0.15)],
-            [copy.fit, () => setViewport({ x: 0, y: 0, zoom: 1 })],
-          ] as const
-        ).map(([title, action]) => (
-          <BrandButton
-            key={title}
-            type="button"
-            variant="secondary"
-            onClick={action}
-          >
-            {title}
-          </BrandButton>
-        ))}
+    <section aria-label={copy.graph} className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h4 className="font-semibold text-contrast">{copy.graph}</h4>
+        <div className="flex flex-wrap items-center gap-2">
+          <ReviewStatus tone="info">{copy.fact}</ReviewStatus>
+          <ReviewStatus tone="warning">{copy.intent}</ReviewStatus>
+          <ReviewStatus>{copy.openEndpoint}</ReviewStatus>
+        </div>
       </div>
-      <svg
-        className="h-64 w-full rounded-lg border border-control bg-base-secondary"
-        aria-hidden
-        viewBox={`${viewport.x} ${viewport.y} ${width / viewport.zoom} ${height / viewport.zoom}`}
-      >
-        <defs>
-          <marker
-            id="cairn-arrow"
-            orient="auto"
-            markerWidth="6"
-            markerHeight="6"
-            refX="5"
-            refY="3"
-          >
-            <path d="M 0 0 L 6 3 L 0 6 Z" fill="currentColor" />
-          </marker>
-        </defs>
-        {graph.intents.map((edge) => {
-          const intent = byId.get(edge.cairn_id);
-          if (!intent) return null;
-          const target = edge.destination_id && byId.get(edge.destination_id);
-          return (
-            <g key={edge.cairn_id} className="text-muted" stroke="currentColor">
-              {edge.source_ids.slice(0, 12).map((id) => {
-                const source = byId.get(id);
-                return (
-                  source && (
-                    <line
-                      key={id}
-                      x1={source.x + 58}
-                      y1={source.y}
-                      x2={intent.x - 58}
-                      y2={intent.y}
-                      markerEnd="url(#cairn-arrow)"
-                    />
-                  )
-                );
-              })}
-              {target ? (
-                <path
-                  fill="none"
-                  d={`M ${intent.x + 58} ${intent.y} Q 580 ${intent.y + 17} ${target.x + 58} ${target.y + 7}`}
-                  markerEnd="url(#cairn-arrow)"
-                />
-              ) : (
-                <line
-                  x1={intent.x + 58}
-                  y1={intent.y}
-                  x2={560}
-                  y2={intent.y}
-                  strokeDasharray="4 4"
-                />
-              )}
-            </g>
-          );
-        })}
-        {nodes.map((node) => (
-          <g
-            key={node.key}
-            onClick={() => show(node.key)}
-            className="cursor-pointer text-foreground"
-          >
-            <rect
-              x={node.x - 58}
-              y={node.y - 10}
-              width="116"
+      {/* Dot grid and compact controls adapted from Strix AgentGraph.tsx at
+          6b7ae2ebe4d47037a927aade23265ff4e4f27e84 (Apache-2.0). */}
+      <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-surface-deep">
+        <div className="flex flex-wrap items-center gap-1 border-b border-border bg-surface p-2">
+          {(
+            [
+              [copy.zoomIn, Plus, () => zoom(0.75)],
+              [copy.zoomOut, Minus, () => zoom(-0.75)],
+              [copy.panLeft, ArrowLeft, () => pan(-0.15, 0)],
+              [copy.panRight, ArrowRight, () => pan(0.15, 0)],
+              [copy.panUp, ArrowUp, () => pan(0, -0.15)],
+              [copy.panDown, ArrowDown, () => pan(0, 0.15)],
+              [copy.fit, Maximize, () => setViewport({ x: 0, y: 0, zoom: 1 })],
+            ] as const
+          ).map(([title, Icon, action]) => (
+            <ChatActionTooltip key={title} tooltip={title} ariaLabel={title}>
+              <BrandButton
+                type="button"
+                variant="secondary"
+                ariaLabel={title}
+                onClick={action}
+              >
+                <Icon className="size-4" aria-hidden />
+              </BrandButton>
+            </ChatActionTooltip>
+          ))}
+        </div>
+        <svg
+          className="h-72 w-full"
+          aria-hidden
+          viewBox={`${viewport.x} ${viewport.y} ${width / viewport.zoom} ${height / viewport.zoom}`}
+        >
+          <defs>
+            <pattern
+              id={`${id}-grid`}
+              width="20"
               height="20"
-              rx={node.kind === copy.intent ? 10 : 2}
-              strokeDasharray={node.kind === copy.intent ? "3 2" : undefined}
-              stroke="currentColor"
-              strokeWidth={node.key === selected ? 3 : 1}
-              className="fill-base-secondary"
-            />
-            <text
-              x={node.x}
-              y={node.y + 4}
-              textAnchor="middle"
-              fill="currentColor"
-              fontSize="11"
+              patternUnits="userSpaceOnUse"
             >
-              {node.key}
-            </text>
-          </g>
-        ))}
-      </svg>
+              <circle cx="2" cy="2" r="0.9" className="fill-muted opacity-35" />
+            </pattern>
+            <marker
+              id={`${id}-arrow`}
+              orient="auto"
+              markerWidth="6"
+              markerHeight="6"
+              refX="5"
+              refY="3"
+            >
+              <path d="M 0 0 L 6 3 L 0 6 Z" fill="currentColor" />
+            </marker>
+          </defs>
+          <rect
+            x={viewport.x}
+            y={viewport.y}
+            width={width / viewport.zoom}
+            height={height / viewport.zoom}
+            fill={`url(#${id}-grid)`}
+          />
+          {graph.intents.map((edge) => {
+            const intent = byId.get(edge.cairn_id);
+            if (!intent) return null;
+            const target = edge.destination_id && byId.get(edge.destination_id);
+            return (
+              <g
+                key={edge.cairn_id}
+                className="text-muted"
+                stroke="currentColor"
+              >
+                {edge.source_ids.slice(0, 12).map((id) => {
+                  const source = byId.get(id);
+                  return (
+                    source && (
+                      <line
+                        key={id}
+                        x1={source.x + 58}
+                        y1={source.y}
+                        x2={intent.x - 58}
+                        y2={intent.y}
+                        markerEnd={`url(#${id}-arrow)`}
+                      />
+                    )
+                  );
+                })}
+                {target ? (
+                  <path
+                    fill="none"
+                    d={`M ${intent.x + 58} ${intent.y} Q 580 ${intent.y + 17} ${target.x + 58} ${target.y + 7}`}
+                    markerEnd={`url(#${id}-arrow)`}
+                  />
+                ) : (
+                  <line
+                    x1={intent.x + 58}
+                    y1={intent.y}
+                    x2={560}
+                    y2={intent.y}
+                    strokeDasharray="4 4"
+                  />
+                )}
+              </g>
+            );
+          })}
+          {nodes.map((node) => (
+            <g
+              key={node.key}
+              onClick={() => show(node.key)}
+              className={cn(
+                "cursor-pointer",
+                node.kind === copy.intent ? "text-warning" : "text-info",
+              )}
+            >
+              <rect
+                x={node.x - 58}
+                y={node.y - 14}
+                width="116"
+                height="28"
+                rx="6"
+                strokeDasharray={node.kind === copy.intent ? "3 2" : undefined}
+                stroke="currentColor"
+                strokeWidth={node.key === selected ? 3 : 1}
+                className={
+                  node.key === selected ? "fill-surface-raised" : "fill-surface"
+                }
+              />
+              <circle cx={node.x - 47} cy={node.y} r="3" fill="currentColor" />
+              <text
+                x={node.x}
+                y={node.y + 4}
+                textAnchor="middle"
+                fill="currentColor"
+                className="fill-contrast"
+                fontSize="11"
+              >
+                {node.key}
+              </text>
+            </g>
+          ))}
+        </svg>
+      </div>
       <label className="flex flex-col gap-1">
         {copy.graphNode}
         <select
