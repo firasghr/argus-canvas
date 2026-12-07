@@ -159,14 +159,15 @@ export const reviewCopy = {
   modelResponse: "Model response",
   usageUnavailable: "Token counts unavailable",
   discussionPending: "Generating a response…",
-  discussionCancelled: "Response stopped. The question was saved.",
+  discussionCancelled: "Response stopped. Your question was saved.",
   discussionInterrupted: "The service stopped before this response finished.",
   discussionFailed:
-    "The local model could not finish this response. The question was saved.",
-  discussionRejected:
-    "The question could not start. Check the selected run and try again.",
-  discussionBusy:
-    "Another response is generating or this session has reached its discussion limit.",
+    "Your question was saved, but ARGUS couldn't finish answering.",
+  discussionRejected: "Your message wasn't sent. Please try again.",
+  discussionUnknown:
+    "Couldn't confirm whether your question was sent. Check the conversation history before retrying.",
+  discussionSaved:
+    "Your question was saved. Check the conversation history for the response.",
   knowledge: "Project knowledge",
   objective: "Project goal",
   reportDraft: "Report draft",

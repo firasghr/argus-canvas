@@ -16,6 +16,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router";
 import {
   reviewApi,
+  ReviewApiError,
   reviewRecordPath,
   type DiscussionTurn,
   type ReviewSession,
@@ -399,6 +400,19 @@ function ReviewChat({
   });
   const [savedNote, setSavedNote] = React.useState(false);
   const [liveTurn, setLiveTurn] = React.useState<DiscussionTurn>();
+  const [receipt, setReceipt] = React.useState<{
+    id: string;
+    message: string;
+  }>();
+  const receiptMessage =
+    receipt &&
+    !history.messages.some(
+      (entry) =>
+        entry.kind === "turn" &&
+        entry.id === receipt.id &&
+        entry.status !== "pending",
+    ) &&
+    receipt.message;
   const [generating, setGenerating] = React.useState(false);
   const { autoScroll, hitBottom, onChatBodyScroll, scrollDomToBottom } =
     useScrollToBottom(scroll, generating && !searching);
@@ -468,8 +482,9 @@ function ReviewChat({
     const controller = new AbortController();
     abort.current = controller;
     setGenerating(true);
-    let started = false;
-    let rejected: string | undefined;
+    let acceptedId: string | undefined;
+    let rejected = false;
+    let feedback: string = reviewCopy.discussionSaved;
     try {
       await reviewApi.discuss(
         session.project_id,
@@ -479,7 +494,7 @@ function ReviewChat({
         sources.map(({ kind, id, version }) => ({ kind, id, version })),
         (event) => {
           if (event.type === "started") {
-            started = true;
+            acceptedId = event.id;
             setLiveTurn({
               kind: "turn",
               id: event.id,
@@ -501,22 +516,33 @@ function ReviewChat({
                 },
             );
           } else if (event.type === "error") {
-            rejected = started
-              ? reviewCopy.discussionRejected
-              : event.code === "budget_exhausted"
-                ? managementCopy.budgetExhausted
-                : reviewCopy.discussionBusy;
-            setError(rejected);
+            if (acceptedId && event.code === "provider_failed")
+              feedback = reviewCopy.discussionFailed;
+            else if (!acceptedId) rejected = event.code !== "provider_failed";
           }
         },
         controller.signal,
       );
-      if (rejected) throw new RangeError(rejected);
+      if (!acceptedId) throw new Error(reviewCopy.discussionUnknown);
     } catch (failure) {
-      if (!started || !controller.signal.aborted) throw failure;
+      if (!acceptedId) {
+        const rejectedBeforeAcceptance =
+          rejected ||
+          (failure instanceof ReviewApiError &&
+            [400, 401, 403, 404, 409, 415, 422, 429].includes(failure.status));
+        setError(
+          rejectedBeforeAcceptance
+            ? reviewCopy.discussionRejected
+            : reviewCopy.discussionUnknown,
+        );
+        throw failure;
+      }
     } finally {
       abort.current = null;
       await refreshHistory();
+      // Engine persists the turn before emitting started. A terminal history
+      // record owns the outcome, including cancellation after a disconnect.
+      if (acceptedId) setReceipt({ id: acceptedId, message: feedback });
       setLiveTurn(undefined);
       setGenerating(false);
     }
@@ -659,6 +685,11 @@ function ReviewChat({
               {error}
             </p>
           ) : null}
+          {receiptMessage && (
+            <p role="status" className="mb-2 text-xs text-muted">
+              {receiptMessage}
+            </p>
+          )}
           {savedNote && (
             <p role="status" className="mb-2 text-xs text-muted">
               {reviewCopy.noteSaved}
@@ -891,6 +922,7 @@ function ReviewChat({
               if (!searching) scrollDomToBottom();
               setError(undefined);
               setSavedNote(false);
+              setReceipt(undefined);
               if (asking) {
                 setMenu(undefined);
                 await discuss(run?.id, message);
@@ -913,15 +945,8 @@ function ReviewChat({
               setSavedNote(true);
             }}
             onFailure={(failure) => {
-              if (!(
-                failure instanceof RangeError ||
-                (failure instanceof Error && failure.name === "AbortError")
-              ))
-                setError(
-                  asking
-                    ? reviewCopy.discussionRejected
-                    : reviewCopy.noteFailed,
-                );
+              if (!asking && !(failure instanceof RangeError))
+                setError(reviewCopy.noteFailed);
             }}
           />
         </div>

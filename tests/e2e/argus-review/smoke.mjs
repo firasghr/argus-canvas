@@ -10,6 +10,7 @@ import { resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { chromium, expect } from "@playwright/test";
+import { exerciseDiscussionOutcomes } from "./discussion-outcomes.mjs";
 import { exerciseConversationLifecycle } from "./conversation-lifecycle.mjs";
 import {
   checkOperatorHealth,
@@ -634,7 +635,7 @@ try {
     await page.getByTestId("stop-button").click();
     await page.setViewportSize({ width: 1440, height: 1000 });
     await expect(discussionTurns.last()).toContainText(
-      "Response stopped. The question was saved.",
+      "Response stopped. Your question was saved.",
     );
     await expect(
       discussionTurns.last().getByTestId("agent-message"),
@@ -681,7 +682,7 @@ try {
       discussionTurns.first().getByTestId("agent-message"),
     ).toBeVisible();
     await expect(discussionTurns.last()).toContainText(
-      "Response stopped. The question was saved.",
+      "Response stopped. Your question was saved.",
     );
     await openChatContext(page);
     await page.getByRole("button", { name: "Resume discussion" }).click();
@@ -753,7 +754,7 @@ try {
       await page.goto(deepLink);
       await signIn(page, reviewKeys[1]);
       await expect(discussionTurns.last()).toContainText(
-        "The local model could not finish this response. The question was saved.",
+        "Your question was saved, but ARGUS couldn't finish answering.",
       );
       await expect(
         discussionTurns.last().getByTestId("agent-message"),
@@ -878,6 +879,25 @@ try {
   await verifyManagementRecovery(page, { model });
   await exerciseConversationLifecycle(page);
   assert.deepEqual(unexpected, []);
+  if (process.env.ARGUS_DISCUSSION_OUTCOMES_TEST === "1") {
+    assert.ok(
+      !model,
+      "the deterministic discussion fixture starts with AI disabled",
+    );
+    await exerciseDiscussionOutcomes(page, {
+      base,
+      conversation: deepLink,
+      project: first,
+      session,
+      key: reviewKeys[1],
+      signIn,
+      capture: saveScreenshot,
+      restart: async (providerPort) => {
+        await stopService();
+        await startService(reviewKeys[1], providerPort);
+      },
+    });
+  }
   console.log(
     "ARGUS browser smoke passed with Chromium, one SQLite owner, and separate review and Engine listeners.",
   );
