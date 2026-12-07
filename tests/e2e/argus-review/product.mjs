@@ -93,7 +93,10 @@ async function observe(page, state, filename, annotation, age) {
   await expect(coverage.getByLabel("Your explanation")).toHaveValue("");
 }
 
-export async function exerciseProduct(page, { output, mode, model }) {
+export async function exerciseProduct(
+  page,
+  { output, mode, model, operatorProjectId },
+) {
   await openProject(page, projectName);
   await expect(page.getByRole("region", { name: "Overview" })).toContainText(
     "Evidence coverage",
@@ -263,7 +266,7 @@ export async function exerciseProduct(page, { output, mode, model }) {
   const settings = page.getByTestId("app-settings-screen");
   await expect(settings).toBeVisible();
   const audited = settings.getByLabel("Choose a project");
-  await audited.selectOption({ label: "Synthetic operator fixture" });
+  await audited.selectOption(operatorProjectId);
   const approvals = page.getByRole("region", {
     name: "Approval history",
     exact: true,

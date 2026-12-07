@@ -36,13 +36,19 @@ with store.transaction() as db:
 knowledge = ReviewKnowledge(store)
 knowledge.link(project, source.id)
 knowledge.link(project, assessment.id)
+print(project)
 `;
 
 export function seedOperatorWorkspace(engine, database) {
-  execFileSync(resolve(engine, ".venv/bin/python"), ["-c", fixture, database], {
-    cwd: engine,
-    env: { ...process.env, PYTHONPATH: "src:." },
-  });
+  return execFileSync(
+    resolve(engine, ".venv/bin/python"),
+    ["-c", fixture, database],
+    {
+      cwd: engine,
+      env: { ...process.env, PYTHONPATH: "src:." },
+      encoding: "utf8",
+    },
+  ).trim();
 }
 
 async function screenshot(locator, output, mode, name) {

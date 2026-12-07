@@ -3,7 +3,6 @@ import { route } from "@react-router/dev/routes";
 const reviewPaths = new Set([
   "conversations",
   "conversations/:conversationId",
-  "conversations/:conversationId/panel",
   "projects",
   "projects/:projectId",
   "settings",
@@ -14,14 +13,16 @@ export function reviewRoutes([layout]: ReturnType<typeof route>[]) {
   const children = (layout.children ?? [])
     .filter((entry) => entry.index || reviewPaths.has(entry.path ?? ""))
     .map((entry) =>
-      entry.path === "settings"
-        ? {
-            ...entry,
-            children: entry.children?.filter(
-              (child) => child.index || child.path === "app",
-            ),
-          }
-        : entry,
+      entry.path === "conversations/:conversationId"
+        ? { ...entry, path: "conversations/:conversationId/panel?" }
+        : entry.path === "settings"
+          ? {
+              ...entry,
+              children: entry.children?.filter(
+                (child) => child.index || child.path === "app",
+              ),
+            }
+          : entry,
     );
   return [
     {

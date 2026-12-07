@@ -1,13 +1,21 @@
 import React from "react";
+import { create } from "zustand";
 import { ChatInputContainer } from "#/components/features/chat/components/chat-input-container";
 import { ChatInputGrip } from "#/components/features/chat/components/chat-input-grip";
 import { useGripResize } from "#/hooks/chat/use-grip-resize";
 import {
+  getTextContent,
   insertTextAtCaret,
   focusContentEditableAtEnd,
 } from "#/components/features/chat/utils/chat-input.utils";
 
+// Review drafts may contain private evidence. Keep them in renderer memory.
+const useReviewDrafts = create<ReadonlyMap<string, { text: string }>>(
+  () => new Map(),
+);
+
 export function ReviewComposer({
+  scope,
   placeholder,
   submitLabel,
   onSubmit,
@@ -18,6 +26,7 @@ export function ReviewComposer({
   context,
   submissionDisabled = false,
 }: {
+  scope?: { projectId: string; conversationId: string };
   placeholder: string;
   submitLabel: string;
   onSubmit: (message: string) => Promise<void>;
@@ -32,14 +41,37 @@ export function ReviewComposer({
   const container = React.useRef<HTMLDivElement>(null);
   const saving = React.useRef(false);
   const [pending, setPending] = React.useState(false);
-  const [hasText, setHasText] = React.useState(false);
+  const draftKey =
+    scope && JSON.stringify([scope.projectId, scope.conversationId]);
+  const savedDraft = useReviewDrafts((drafts) =>
+    draftKey ? drafts.get(draftKey) : undefined,
+  );
+  const [localText, setLocalText] = React.useState("");
+  const draftText = draftKey ? (savedDraft?.text ?? "") : localText;
+  const hasText = Boolean(draftText.trim());
   const { canResize, handleGripMouseDown, handleGripTouchStart, smartResize } =
     useGripResize(input, null);
 
-  const update = React.useCallback(() => {
-    setHasText(Boolean(input.current?.innerText.trim()));
+  React.useLayoutEffect(() => {
+    const element = input.current;
+    if (element && getTextContent(element) !== draftText)
+      element.textContent = draftText;
     smartResize();
-  }, [smartResize]);
+  }, [draftText, smartResize]);
+
+  const update = React.useCallback(() => {
+    const text = getTextContent(input.current);
+    if (!draftKey) {
+      setLocalText(text);
+      return;
+    }
+    useReviewDrafts.setState((current) => {
+      const next = new Map(current);
+      if (text.trim()) next.set(draftKey, { text });
+      else next.delete(draftKey);
+      return next;
+    }, true);
+  }, [draftKey]);
 
   const appliedSuggestion = React.useRef(suggestion);
   React.useEffect(() => {
@@ -58,14 +90,24 @@ export function ReviewComposer({
 
   const submit = async () => {
     const element = input.current;
-    const message = element?.innerText.trim();
+    const submittedDraft = draftKey && useReviewDrafts.getState().get(draftKey);
+    const message = getTextContent(element).trim();
     if (!element || !message || saving.current || submissionDisabled) return;
     saving.current = true;
     setPending(true);
     try {
       await onSubmit(message);
-      element.textContent = "";
-      update();
+      if (!draftKey) {
+        setLocalText("");
+        return;
+      }
+      useReviewDrafts.setState((current) => {
+        // An in-flight submission can finish after the composer remounts.
+        if (current.get(draftKey) !== submittedDraft) return current;
+        const next = new Map(current);
+        next.delete(draftKey);
+        return next;
+      }, true);
     } catch (error) {
       onFailure(error);
     } finally {

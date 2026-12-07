@@ -237,7 +237,7 @@ try {
     0,
     seed.stderr || String(seed.error ?? "Fixture setup failed"),
   );
-  seedOperatorWorkspace(engine, database);
+  const operatorProjectId = seedOperatorWorkspace(engine, database);
   seedIntelligence(engine, database);
   seedManagement(engine, database);
   await startService(reviewKeys[0]);
@@ -354,6 +354,8 @@ try {
   await signIn(page, reviewKeys[0]);
   await expect(page.getByTestId("user-message")).toHaveText(note);
   assert.equal(page.url(), deepLink);
+  const isolatedDraft = "A draft from the first project";
+  await page.getByTestId("chat-input").fill(isolatedDraft);
   await page.getByTestId("project-sidebar-name").click();
   await expect(page.getByTestId("project-card")).toHaveText(
     /Evidence discussion/,
@@ -374,6 +376,7 @@ try {
   await homeSessionDialog.getByLabel("Choose a project").selectOption(second);
   await homeSessionDialog.getByRole("button", { name: "New chat" }).click();
   await expect(page).toHaveTitle("Separate session | ARGUS");
+  await expect(page.getByTestId("chat-input")).toHaveText("");
   await expect(page.getByTestId("user-message")).toHaveCount(0);
   assert.equal(
     (
@@ -389,6 +392,8 @@ try {
   await page.getByRole("option", { name: /Evidence discussion/ }).click();
   await expect(page.getByTestId("user-message")).toHaveText(note);
   assert.equal(new URL(page.url()).pathname, `/conversations/${session}`);
+  await expect(page.getByTestId("chat-input")).toHaveText(isolatedDraft);
+  await page.getByTestId("chat-input").fill("");
   await page.getByTestId("right-panel-toggle").click();
   await expect(
     page.getByText("No evidence is linked to this conversation."),
@@ -428,6 +433,10 @@ try {
   await page.goBack();
   await expect(page).toHaveURL(deepLink);
   await page.setViewportSize({ width: 390, height: 844 });
+  const draftBox = page.getByTestId("chat-input");
+  const draft = "Independent synthetic draft 7842";
+  await draftBox.fill(draft);
+  await saveScreenshot(page, "draft-before-panel");
   await page.getByTestId("right-panel-toggle").click();
   await expect(page).toHaveURL(/\/panel$/);
   await expect(
@@ -437,7 +446,13 @@ try {
     page.getByText("synthetic-fixture-run", { exact: true }),
   ).toHaveCount(0);
   await page.getByTestId("conversation-mobile-panel-back").click();
-  await expect(page.getByTestId("chat-input")).toBeVisible();
+  await expect(draftBox).toBeVisible();
+  await expect(draftBox).toHaveText(draft);
+  await saveScreenshot(page, "draft-after-panel");
+  await page.getByTestId("right-panel-toggle").click();
+  await expect(page).toHaveURL(/\/panel$/);
+  await page.goBack();
+  await expect(draftBox).toHaveText(draft);
   await expect
     .poll(
       async () => (await page.getByTestId("chat-input").boundingBox())?.y ?? 0,
@@ -450,6 +465,14 @@ try {
   await saveScreenshot(page, "mobile");
   await page.getByTestId("sidebar-mobile-drawer-close").click();
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page
+    .getByTestId("sidebar-projects-link")
+    .filter({ visible: true })
+    .click();
+  await expect(page.getByTestId("projects-list")).toBeVisible();
+  await page.goBack();
+  await expect(draftBox).toHaveText(draft);
+  await draftBox.fill("");
 
   const objective = "Record how the synthetic digest was confirmed.";
   const projectNote = "Operator reviewed the fixture provenance.";
@@ -562,6 +585,12 @@ try {
     await expect(runOption).toHaveCount(1);
     const runId = await runOption.getAttribute("value");
     await picker.selectOption(runId);
+    const invalidQuestion = "q".repeat(2001);
+    await ask(page, invalidQuestion);
+    await expect(
+      page.getByText("Use up to 2,000 characters per question."),
+    ).toBeVisible();
+    await expect(draftBox).toHaveText(invalidQuestion);
     await ask(
       page,
       "What does this synthetic receipt establish, and what would confirm a defensive fix?",
@@ -584,10 +613,12 @@ try {
     await expect(
       discussionTurns.first().getByTestId("agent-message"),
     ).toContainText(/synthetic|digest|evidence|fix/i);
+    await expect(draftBox).toHaveText("");
     await saveScreenshot(page, "discussion", [
       page.getByTestId("agent-message"),
     ]);
 
+    await page.setViewportSize({ width: 390, height: 844 });
     await ask(
       page,
       "Describe the limits of this receipt and give a thorough defensive verification checklist.",
@@ -595,7 +626,13 @@ try {
     await expect(
       discussionTurns.last().getByText("Generating a response…"),
     ).toBeVisible();
+    await page.getByTestId("right-panel-toggle").click();
+    await expect(
+      page.getByRole("heading", { name: "Conversation evidence" }),
+    ).toBeVisible();
+    await page.getByTestId("conversation-mobile-panel-back").click();
     await page.getByTestId("stop-button").click();
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await expect(discussionTurns.last()).toContainText(
       "Response stopped. The question was saved.",
     );
@@ -663,6 +700,7 @@ try {
       model,
     });
     recoveredDirectory = await exerciseManagement(page, {
+      operatorProjectId,
       mode: "browser",
       output: evidence,
       model,
@@ -825,6 +863,7 @@ try {
   if (!model)
     await exerciseIntelligence(page, { mode: "browser", output: evidence });
   recoveredDirectory ??= await exerciseManagement(page, {
+    operatorProjectId,
     mode: "browser",
     output: evidence,
   });

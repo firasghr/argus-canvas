@@ -500,9 +500,10 @@ function ReviewChat({
                   answer: (current.answer ?? "") + event.text,
                 },
             );
-          } else if (event.type === "error" && !started) {
-            rejected =
-              event.code === "budget_exhausted"
+          } else if (event.type === "error") {
+            rejected = started
+              ? reviewCopy.discussionRejected
+              : event.code === "budget_exhausted"
                 ? managementCopy.budgetExhausted
                 : reviewCopy.discussionBusy;
             setError(rejected);
@@ -512,7 +513,7 @@ function ReviewChat({
       );
       if (rejected) throw new RangeError(rejected);
     } catch (failure) {
-      if (!started) throw failure;
+      if (!started || !controller.signal.aborted) throw failure;
     } finally {
       abort.current = null;
       await refreshHistory();
@@ -664,6 +665,10 @@ function ReviewChat({
             </p>
           )}
           <ReviewComposer
+            scope={{
+              projectId: session.project_id,
+              conversationId: session.id,
+            }}
             suggestion={suggestion}
             submissionDisabled={blocked || addFile.isPending}
             context={
@@ -1056,16 +1061,9 @@ function ReviewConversationScreen({
       </div>
     );
 
-  if (isMobilePanel && loaded)
-    return (
-      <ConversationMobilePanelPage
-        reviewPanel={panel}
-        onNavigateBack={() => navigate(reviewConversationPath(loaded.id))}
-      />
-    );
   if (!session)
     return <ConversationMain review={{ header, chat, panel: null }} />;
-  return (
+  const workspace = (
     <ReviewWorkspaceLayout
       contained
       toolbar={
@@ -1096,7 +1094,9 @@ function ReviewConversationScreen({
         />
       }
     >
-      <ConversationMain review={{ chat, panel: loaded ? panel : null }} />
+      <ConversationMain
+        review={{ chat, panel: isMobilePanel ? null : panel }}
+      />
       <p className="sr-only" role="status">
         {feedback}
       </p>
@@ -1114,5 +1114,18 @@ function ReviewConversationScreen({
           />
         )}
     </ReviewWorkspaceLayout>
+  );
+  return (
+    <>
+      {isMobilePanel && loaded && (
+        <ConversationMobilePanelPage
+          reviewPanel={panel}
+          onNavigateBack={() => navigate(reviewConversationPath(loaded.id))}
+        />
+      )}
+      <div className={isMobilePanel && loaded ? "hidden" : "contents"}>
+        {workspace}
+      </div>
+    </>
   );
 }

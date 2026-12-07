@@ -161,7 +161,10 @@ try {
     process.env.ARGUS_ENGINE_DIR ??
       fileURLToPath(new URL("../../../../engine/", import.meta.url)),
   );
-  seedOperatorWorkspace(engine, join(state, "argus.sqlite3"));
+  const operatorProjectId = seedOperatorWorkspace(
+    engine,
+    join(state, "argus.sqlite3"),
+  );
   seedIntelligence(engine, join(state, "argus.sqlite3"));
   seedManagement(engine, join(state, "argus.sqlite3"));
   let page = await launch();
@@ -220,10 +223,21 @@ try {
   await expect(
     page.getByRole("list", { name: "Selected context" }),
   ).toHaveCount(0);
+  const draftBox = page.getByTestId("chat-input");
+  await draftBox.fill(note);
   await chooseChatMode(page, "Add a note");
-  await page.getByTestId("chat-input").fill(note);
+  await expect(draftBox).toHaveText(note);
+  const invalidNote = "n".repeat(8001);
+  await draftBox.fill(invalidNote);
+  await draftBox.press("Enter");
+  await expect(
+    page.getByText("Use up to 8,000 characters and 16,000 bytes per note."),
+  ).toBeVisible();
+  await expect(draftBox).toHaveText(invalidNote);
+  await draftBox.fill(note);
   await page.getByTestId("chat-input").press("Enter");
   await expect(page.getByTestId("user-message")).toHaveText(note);
+  await expect(draftBox).toHaveText("");
   const conversation = new URL(page.url()).pathname;
   await capture(page, "review");
 
@@ -305,6 +319,7 @@ try {
     model: modelPort,
   });
   const recoveredDirectory = await exerciseManagement(page, {
+    operatorProjectId,
     mode: "desktop",
     output: shots,
     model: modelPort ? "gemma3:1b" : undefined,

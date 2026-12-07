@@ -140,7 +140,7 @@ async function capture(locator, output, mode, type) {
 
 export async function exerciseManagement(
   page,
-  { mode, output, model, exported },
+  { mode, output, model, exported, operatorProjectId },
 ) {
   if (model) {
     await settings(page);
@@ -235,7 +235,7 @@ export async function exerciseManagement(
   }
 
   await settings(page);
-  await exerciseProduct(page, { output, mode, model });
+  await exerciseProduct(page, { output, mode, model, operatorProjectId });
   const data = page.getByRole("region", {
     name: "Backups and recovery",
   });
