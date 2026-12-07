@@ -10,6 +10,7 @@ import { AgentCanvasUpdateCard } from "#/components/features/settings/agent-canv
 import { BackendSyncedSettingsBadge } from "#/components/features/settings/backend-synced-settings-badge";
 import { CloudSettingsLink } from "#/components/features/settings/cloud-settings-link";
 import { IntegrationsSettingsLink } from "#/components/features/settings/integrations-settings-link";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
 
 interface SettingsDesktopSidebarProps {
   navigationItems: SettingsNavRenderedItem[];
@@ -37,12 +38,16 @@ export function SettingsDesktopSidebar({
         {t(I18nKey.SETTINGS$TITLE)}
       </Typography.Text>
       <SettingsNavigationLinks navigationItems={navigationItems} />
-      <div className="flex flex-col gap-2 px-2 pt-3">
-        <AgentCanvasUpdateCard />
-      </div>
-      <div className="px-2 pt-3">
-        <BackendSyncedSettingsBadge />
-      </div>
+      {!ARGUS_REVIEW && (
+        <>
+          <div className="flex flex-col gap-2 px-2 pt-3">
+            <AgentCanvasUpdateCard />
+          </div>
+          <div className="px-2 pt-3">
+            <BackendSyncedSettingsBadge />
+          </div>
+        </>
+      )}
     </aside>
   );
 }
@@ -66,8 +71,8 @@ function SettingsNavigationLinks({
           icon={renderedItem.item.icon}
         />
       ))}
-      <IntegrationsSettingsLink />
-      <CloudSettingsLink />
+      {!ARGUS_REVIEW && <IntegrationsSettingsLink />}
+      {!ARGUS_REVIEW && <CloudSettingsLink />}
     </div>
   );
 }

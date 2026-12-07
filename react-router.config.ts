@@ -13,7 +13,11 @@ const normalizeBasePath = (value?: string) => {
   return `${withLeadingSlash.replace(/\/+$/, "")}/`;
 };
 
-const basename = normalizeBasePath(process.env.VITE_BASE_PATH);
+const reviewBuild = process.env.VITE_ARGUS_REVIEW === "true";
+const basename = normalizeBasePath(
+  reviewBuild ? undefined : process.env.VITE_BASE_PATH,
+);
+const buildDirectory = reviewBuild ? "dist-argus" : "build";
 
 /**
  * This script is used to unpack the client directory from the frontend build directory.
@@ -49,7 +53,7 @@ const moveBuildEntry = async (
 };
 
 const unpackClientDirectoryOnce = async () => {
-  if (process.env.VERCEL) {
+  if (process.env.VERCEL && !reviewBuild) {
     // Vercel's React Router builder reads static assets from build/client.
     return;
   }
@@ -60,7 +64,7 @@ const unpackClientDirectoryOnce = async () => {
   // React Router v8 loads this config as ESM, where `__dirname` is not defined.
   const buildDir = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
-    "build",
+    buildDirectory,
   );
   const clientDir = path.resolve(buildDir, "client");
 
@@ -83,6 +87,14 @@ const unpackClientDirectoryOnce = async () => {
   }
 
   await fs.promises.rm(clientDir, { recursive: true, force: true });
+  if (reviewBuild) {
+    // SPA prerender uses this bundle at build time. The review service serves
+    // only browser assets from its static directory.
+    await fs.promises.rm(path.resolve(buildDir, "server"), {
+      recursive: true,
+      force: true,
+    });
+  }
 };
 
 const unpackClientDirectory = async () => {
@@ -95,8 +107,9 @@ const unpackClientDirectory = async () => {
 
 export default {
   appDirectory: "src",
+  buildDirectory,
   ...(basename ? { basename } : {}),
   buildEnd: unpackClientDirectory,
-  presets: [vercelPreset()],
+  presets: reviewBuild ? [] : [vercelPreset()],
   ssr: false,
 } satisfies Config;

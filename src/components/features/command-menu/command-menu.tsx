@@ -1,6 +1,6 @@
 import React from "react";
 import { AppearancePortal } from "#/components/shared/appearance-portal";
-import { Search, X } from "lucide-react";
+import { FileText, FolderKanban, MessageSquare, Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { useNavigation } from "#/context/navigation-context";
@@ -14,6 +14,15 @@ import { useCommandMenuStore } from "#/stores/command-menu-store";
 import { useSidebarStore } from "#/stores/sidebar-store";
 import { cn } from "#/utils/utils";
 import { buildAgentCanvasPath } from "#/utils/base-path";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { reviewCopy } from "#/api/review/review-copy";
+import { useReviewSessions } from "#/hooks/query/use-review";
+import { useProjects } from "#/hooks/query/use-projects";
+import { PROJECTS_PATH, projectPath } from "#/utils/project-paths";
+import {
+  REVIEW_RECORDS_PATH,
+  reviewConversationPath,
+} from "#/utils/review-paths";
 import {
   COMMAND_MENU_GROUP_LABELS,
   COMMAND_MENU_GROUP_ORDER,
@@ -33,6 +42,18 @@ const COMMAND_MENU_ARROW_UP_KEY = "ArrowUp";
 const COMMAND_MENU_ENTER_KEY = "Enter";
 const EMPTY_QUERY = "";
 const EMPTY_RESULTS_ACTIVE_INDEX = -1;
+
+function useReviewCommandSearch(enabled: boolean) {
+  const { data: reviewProjects } = useProjects({ enabled });
+  const { data: reviewSessions } = useReviewSessions(enabled);
+  return { reviewProjects, reviewSessions };
+}
+
+// The build mode is fixed for the lifetime of this module. Standard Canvas
+// renders the menu without a review query client, including during SSR.
+const useCommandSearch = ARGUS_REVIEW
+  ? useReviewCommandSearch
+  : () => ({ reviewProjects: undefined, reviewSessions: undefined });
 
 function getOptionId(item: CommandMenuItemDefinition) {
   return `${COMMAND_MENU_OPTION_ID_PREFIX}-${item.id}`;
@@ -76,6 +97,8 @@ export function CommandMenu() {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const optionRefs = React.useRef(new Map<string, HTMLElement>());
   const isSidebarRailHidden = useBreakpoint(SIDEBAR_RAIL_COLLAPSE_MAX_WIDTH);
+  const searchReview = ARGUS_REVIEW && isOpen && Boolean(query.trim());
+  const { reviewProjects, reviewSessions } = useCommandSearch(searchReview);
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -117,21 +140,86 @@ export function CommandMenu() {
     };
   }, [isOpen]);
 
-  const items = React.useMemo(
-    () =>
-      createCommandMenuItems({
-        toggleSidebar: () => useSidebarStore.getState().toggleCollapsed(),
-        backendKind: backend.kind,
-        includeDesktopSidebarToggle: !isSidebarRailHidden,
-      }),
-    [backend.kind, isSidebarRailHidden],
-  );
+  const items = React.useMemo(() => {
+    const commands = createCommandMenuItems({
+      toggleSidebar: () => useSidebarStore.getState().toggleCollapsed(),
+      backendKind: backend.kind,
+      includeDesktopSidebarToggle: !isSidebarRailHidden,
+    });
+    if (!ARGUS_REVIEW) return commands;
+    const projectsById = new Map(
+      reviewProjects?.map(({ id, name }) => [id, name]),
+    );
+    const reviewCommands: CommandMenuItemDefinition[] = [
+      {
+        id: "review-projects",
+        group: "navigation",
+        titleKey: I18nKey.PROJECTS$TITLE,
+        icon: <FolderKanban size={18} />,
+        to: PROJECTS_PATH,
+      },
+      {
+        id: "review-records",
+        group: "navigation",
+        title: reviewCopy.records,
+        icon: <FileText size={18} />,
+        to: REVIEW_RECORDS_PATH,
+      },
+    ];
+    if (searchReview) {
+      reviewProjects?.forEach(({ id, name }) =>
+        reviewCommands.push({
+          id: `review-project-${id}`,
+          group: "navigation",
+          title: name,
+          icon: <FolderKanban size={18} />,
+          to: projectPath(id),
+        }),
+      );
+      reviewSessions
+        ?.filter((session) => !session.archived_at)
+        .forEach((session) =>
+          reviewCommands.push({
+            id: `review-session-${session.id}`,
+            group: "navigation",
+            title: session.title,
+            description: projectsById.get(session.project_id),
+            icon: <MessageSquare size={18} />,
+            to: reviewConversationPath(session.id),
+          }),
+        );
+    }
+    return [
+      ...commands
+        .filter(
+          ({ id }) =>
+            id === "new-chat" ||
+            id === "settings" ||
+            id === "app-settings" ||
+            id === "toggle-sidebar",
+        )
+        .map((command) =>
+          command.id === "new-chat"
+            ? { ...command, title: reviewCopy.newSession }
+            : command,
+        ),
+      ...reviewCommands,
+    ];
+  }, [
+    backend.kind,
+    isSidebarRailHidden,
+    reviewProjects,
+    reviewSessions,
+    searchReview,
+  ]);
 
   const filteredItems = React.useMemo(
     () =>
-      items.filter((item) =>
-        matchesQuery({ item, query, translate: (key) => t(key) }),
-      ),
+      items
+        .filter((item) =>
+          matchesQuery({ item, query, translate: (key) => t(key) }),
+        )
+        .slice(0, ARGUS_REVIEW ? 40 : undefined),
     [items, query, t],
   );
 

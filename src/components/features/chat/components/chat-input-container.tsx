@@ -10,6 +10,8 @@ import { cn } from "#/utils/utils";
 import { SlashCommandItem } from "#/hooks/chat/use-slash-command";
 import { ConversationMentionItem } from "#/hooks/chat/use-conversation-mention-picker";
 import { insertTextAtCaret } from "../utils/chat-input.utils";
+import { ChatSendButton } from "../chat-send-button";
+import { ChatStopButton } from "../chat-stop-button";
 
 interface ChatInputContainerProps {
   chatContainerRef: React.RefObject<HTMLDivElement | null>;
@@ -22,11 +24,11 @@ interface ChatInputContainerProps {
   buttonClassName: string;
   chatInputRef: React.RefObject<HTMLDivElement | null>;
   placeholder?: string;
-  handleFileIconClick: (isDisabled: boolean) => void;
+  handleFileIconClick?: (isDisabled: boolean) => void;
   handleSubmit: () => void;
-  onDragOver: (e: React.DragEvent, isDisabled: boolean) => void;
-  onDragLeave: (e: React.DragEvent, isDisabled: boolean) => void;
-  onDrop: (e: React.DragEvent, isDisabled: boolean) => void;
+  onDragOver?: (e: React.DragEvent, isDisabled: boolean) => void;
+  onDragLeave?: (e: React.DragEvent, isDisabled: boolean) => void;
+  onDrop?: (e: React.DragEvent, isDisabled: boolean) => void;
   onInput: () => void;
   onPaste: (e: React.ClipboardEvent) => void;
   onKeyDown: (e: React.KeyboardEvent) => void;
@@ -40,6 +42,10 @@ interface ChatInputContainerProps {
   mentionItems?: ConversationMentionItem[];
   mentionSelectedIndex?: number;
   onMentionSelect?: (item: ConversationMentionItem) => void;
+  textOnlySubmitLabel?: string;
+  textOnlyToolbar?: React.ReactNode;
+  textOnlyContext?: React.ReactNode;
+  onStopTextOnly?: () => void;
 }
 
 export function ChatInputContainer({
@@ -71,6 +77,10 @@ export function ChatInputContainer({
   mentionItems = [],
   mentionSelectedIndex = 0,
   onMentionSelect,
+  textOnlySubmitLabel,
+  textOnlyToolbar,
+  textOnlyContext,
+  onStopTextOnly,
 }: ChatInputContainerProps) {
   const conversationMode = useConversationStore(
     (state) => state.conversationMode,
@@ -83,14 +93,15 @@ export function ChatInputContainer({
         "bg-surface box-border content-stretch flex flex-col items-start justify-center p-4 relative rounded-composer w-full",
         conversationMode === "plan" && "border border-[#597FF4]",
       )}
-      onDragOver={(e) => onDragOver(e, disabled)}
-      onDragLeave={(e) => onDragLeave(e, disabled)}
-      onDrop={(e) => onDrop(e, disabled)}
+      onDragOver={(e) => onDragOver?.(e, disabled)}
+      onDragLeave={(e) => onDragLeave?.(e, disabled)}
+      onDrop={(e) => onDrop?.(e, disabled)}
     >
       {/* Drag Over UI */}
       {isDragOver && <DragOver />}
 
-      <UploadedFiles />
+      {textOnlySubmitLabel ? null : <UploadedFiles />}
+      {textOnlyContext}
 
       {/* Wrapper so the slash menu anchors just above the input row,
           not above the entire (possibly resized) container */}
@@ -122,19 +133,38 @@ export function ChatInputContainer({
         />
       </div>
 
-      <ChatInputActions
-        disabled={disabled}
-        canSubmit={canSubmit}
-        hasStartedConversation={hasStartedConversation}
-        onAddFileClick={() => handleFileIconClick(disabled)}
-        showButton={showButton}
-        buttonClassName={buttonClassName}
-        handleSubmit={handleSubmit}
-        onDictationTranscript={(text) =>
-          insertTextAtCaret(chatInputRef.current, text)
-        }
-        isDictationDisabled={isNewConversationPending}
-      />
+      {textOnlySubmitLabel ? (
+        <div className="flex w-full items-center gap-2">
+          {textOnlyToolbar}
+          <div className="ml-auto shrink-0">
+            {onStopTextOnly ? (
+              <ChatStopButton handleStop={onStopTextOnly} />
+            ) : (
+              <ChatSendButton
+                ariaLabel={textOnlySubmitLabel}
+                buttonClassName={buttonClassName}
+                handleSubmit={handleSubmit}
+                disabled={disabled || !canSubmit}
+                isPending={isNewConversationPending}
+              />
+            )}
+          </div>
+        </div>
+      ) : (
+        <ChatInputActions
+          disabled={disabled}
+          canSubmit={canSubmit}
+          hasStartedConversation={hasStartedConversation}
+          onAddFileClick={() => handleFileIconClick?.(disabled)}
+          showButton={showButton}
+          buttonClassName={buttonClassName}
+          handleSubmit={handleSubmit}
+          onDictationTranscript={(text) =>
+            insertTextAtCaret(chatInputRef.current, text)
+          }
+          isDictationDisabled={isNewConversationPending}
+        />
+      )}
     </div>
   );
 }

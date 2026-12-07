@@ -1,5 +1,12 @@
 <a name="readme-top"></a>
 
+## ARGUS Local Review
+
+Build the Apple Silicon ARGUS app with `npm run build:argus:desktop`. For
+browser development, `npm run build:argus` builds Canvas for the authenticated
+Engine review service. The [ARGUS product guide](docs/ARGUS_NATIVE_REVIEW.md)
+covers the paired checkouts, runtime requirements, model setup, and verification.
+
 <div align="center">
   <img src="https://assets.openhands.dev/logo-whitebackground.png" alt="OpenHands logo" width="340">
   <h1 align="center" style="border-bottom: none">Agent Canvas</h1>

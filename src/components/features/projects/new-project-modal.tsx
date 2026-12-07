@@ -12,7 +12,11 @@ import ProjectsService, {
 import { useAgentProfiles } from "#/hooks/query/use-agent-profiles";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { projectsQueryRoot } from "#/hooks/query/use-projects";
-import { displayApiErrorToast } from "#/utils/custom-toast-handlers";
+import { ReviewEditDialog } from "#/components/features/review/review-edit-dialog";
+import {
+  displaySuccessToast,
+  displayApiErrorToast,
+} from "#/utils/custom-toast-handlers";
 import {
   formControlFieldClassName,
   formControlMultilineFieldClassName,
@@ -22,6 +26,7 @@ import { useLocalWorkspaces } from "#/hooks/query/use-local-workspaces";
 import { resolveNewConversationWorkspace } from "#/api/conversation-workspace";
 import { buildConversationLaunchPolicies } from "#/api/agent-server-adapter";
 import SettingsService from "#/api/settings-service/settings-service.api";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
 
 interface NewProjectModalProps {
   onClose: () => void;
@@ -33,19 +38,30 @@ interface NewProjectModalProps {
  * conversations the coordinator starts. The Agent Server creates the
  * project's coordinator conversation with it.
  */
+function useProjectRuntimeInputs() {
+  const { data: profiles } = useAgentProfiles();
+  const { data: workspaces } = useLocalWorkspaces();
+  return { profiles, workspaces };
+}
+
+const useProjectInputs = ARGUS_REVIEW
+  ? () => ({ profiles: undefined, workspaces: undefined })
+  : useProjectRuntimeInputs;
+
 export function NewProjectModal({ onClose, onCreated }: NewProjectModalProps) {
   const { t } = useTranslation("openhands");
   const queryClient = useQueryClient();
   const { backend } = useActiveBackend();
-  const { data: profiles } = useAgentProfiles();
+  const { profiles, workspaces } = useProjectInputs();
   const [name, setName] = React.useState("");
   const [goal, setGoal] = React.useState("");
   const [workerProfileId, setWorkerProfileId] = React.useState("");
   const [workspace, setWorkspace] = React.useState("");
-  const { data: workspaces } = useLocalWorkspaces();
 
   const { mutate: create, isPending } = useMutation({
     mutationFn: async () => {
+      if (ARGUS_REVIEW)
+        return ProjectsService.createProject({ name: name.trim() });
       // The coordinator is a normal conversation, so it needs a workspace:
       // the one picked, or a new folder like any new conversation gets.
       // It also asks for approval as the user's settings say, like any chat;
@@ -73,6 +89,7 @@ export function NewProjectModal({ onClose, onCreated }: NewProjectModalProps) {
     meta: { disableToast: true },
     onSuccess: (project) => {
       queryClient.invalidateQueries({ queryKey: projectsQueryRoot(backend) });
+      if (ARGUS_REVIEW) displaySuccessToast("Project created.");
       onCreated(project);
     },
     onError: (error) =>
@@ -81,36 +98,34 @@ export function NewProjectModal({ onClose, onCreated }: NewProjectModalProps) {
 
   const canCreate = name.trim().length > 0 && !isPending;
 
-  return (
-    <ModalBackdrop onClose={onClose} aria-label={t(I18nKey.PROJECTS$NEW)}>
-      <ModalBody
-        width="md"
-        testID="new-project-modal"
-        className="items-stretch"
-      >
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (canCreate) create();
-          }}
-        >
-          <h2 className="text-lg font-medium text-foreground">
-            {t(I18nKey.PROJECTS$NEW)}
-          </h2>
-          <label className="flex flex-col gap-1.5 text-sm text-foreground">
-            {t(I18nKey.PROJECTS$NAME)}
-            <input
-              data-testid="new-project-name"
-              className={formControlFieldClassName}
-              value={name}
-              maxLength={256}
-              required
-              // eslint-disable-next-line jsx-a11y/no-autofocus
-              autoFocus
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
+  const form = (requestClose: () => void) => (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canCreate) create();
+      }}
+    >
+      {!ARGUS_REVIEW && (
+        <h2 className="text-lg font-medium text-foreground">
+          {t(I18nKey.PROJECTS$NEW)}
+        </h2>
+      )}
+      <label className="flex flex-col gap-1.5 text-sm text-foreground">
+        {t(I18nKey.PROJECTS$NAME)}
+        <input
+          data-testid="new-project-name"
+          className={formControlFieldClassName}
+          value={name}
+          maxLength={ARGUS_REVIEW ? 160 : 256}
+          required
+          // eslint-disable-next-line jsx-a11y/no-autofocus
+          autoFocus
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
+      {!ARGUS_REVIEW && (
+        <>
           <label className="flex flex-col gap-1.5 text-sm text-foreground">
             {t(I18nKey.PROJECTS$GOAL)}
             <textarea
@@ -171,21 +186,44 @@ export function NewProjectModal({ onClose, onCreated }: NewProjectModalProps) {
           <p className="text-xs text-muted">
             {t(I18nKey.PROJECTS$COORDINATOR_CREATED_HINT)}
           </p>
-          <div className="flex justify-end gap-2">
-            <BrandButton type="button" variant="secondary" onClick={onClose}>
-              {t(I18nKey.BUTTON$CANCEL)}
-            </BrandButton>
-            <BrandButton
-              testId="new-project-create"
-              type="submit"
-              variant="primary"
-              isDisabled={!canCreate}
-              aria-busy={isPending}
-            >
-              {t(I18nKey.PROJECTS$CREATE)}
-            </BrandButton>
-          </div>
-        </form>
+        </>
+      )}
+      <div className="flex justify-end gap-2">
+        <BrandButton type="button" variant="secondary" onClick={requestClose}>
+          {t(I18nKey.BUTTON$CANCEL)}
+        </BrandButton>
+        <BrandButton
+          testId="new-project-create"
+          type="submit"
+          variant="primary"
+          isDisabled={!canCreate}
+          aria-busy={isPending}
+        >
+          {t(I18nKey.PROJECTS$CREATE)}
+        </BrandButton>
+      </div>
+    </form>
+  );
+  if (ARGUS_REVIEW)
+    return (
+      <ReviewEditDialog
+        title={t(I18nKey.PROJECTS$NEW)}
+        testId="new-project-modal"
+        busy={isPending}
+        dirty={Boolean(name.trim())}
+        onClose={onClose}
+      >
+        {form}
+      </ReviewEditDialog>
+    );
+  return (
+    <ModalBackdrop onClose={onClose} aria-label={t(I18nKey.PROJECTS$NEW)}>
+      <ModalBody
+        width="md"
+        testID="new-project-modal"
+        className="items-stretch"
+      >
+        {form(onClose)}
       </ModalBody>
     </ModalBackdrop>
   );

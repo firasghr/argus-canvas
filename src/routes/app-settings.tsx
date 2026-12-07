@@ -27,6 +27,8 @@ import { useFreeModels } from "#/hooks/query/use-free-models";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { formatModelNameForDisplay } from "#/utils/format-model-name";
 import { getLockedCloudHost } from "#/api/agent-server-config";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { ReviewAppSettings } from "#/components/features/review/review-app-settings";
 
 const AUTOMATIC_TITLE_LLM_PROFILE_KEY = "__automatic__";
 
@@ -38,6 +40,10 @@ const AUTOMATIC_TITLE_LLM_PROFILE_KEY = "__automatic__";
  * active backend's values and drops unsaved edits made on the previous one.
  */
 export function AppSettingsScreen() {
+  return ARGUS_REVIEW ? <ReviewAppSettings /> : <OpenHandsAppSettings />;
+}
+
+function OpenHandsAppSettings() {
   const { backend, orgId } = useActiveBackend();
   return <AppSettingsForm key={`${backend.id}:${orgId ?? ""}`} />;
 }

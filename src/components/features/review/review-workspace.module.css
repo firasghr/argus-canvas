@@ -1,0 +1,330 @@
+/* Scoped review chrome. ARTEX globals/sidebar/table use distinct surface roles,
+   soft separators and compact rows. Strix viewer uses a persistent reading rail.
+   Resolve those roles through Canvas appearance tokens for every selected theme. */
+:is(.review-workspace, .review-workspace-sidebar) {
+  --review-surface: var(--oh-color-base);
+  --review-subtle: color-mix(
+    in srgb,
+    var(--oh-surface) 48%,
+    var(--review-surface)
+  );
+  --review-rule: color-mix(
+    in srgb,
+    var(--oh-contrast) 12%,
+    var(--review-surface)
+  );
+  --review-hover: color-mix(
+    in srgb,
+    var(--oh-contrast) 4%,
+    var(--review-surface)
+  );
+  --review-selected: color-mix(
+    in srgb,
+    var(--oh-accent) 10%,
+    var(--review-surface)
+  );
+  --review-radius: 8px;
+}
+
+.review-workspace {
+  background: var(--review-surface);
+}
+:where([data-color-scheme="light"]) .review-workspace {
+  color-scheme: light;
+}
+:where([data-color-scheme="dark"]) .review-workspace {
+  color-scheme: dark;
+}
+.review-workspace-sidebar {
+  background: var(--review-subtle);
+  border-color: var(--review-rule);
+}
+.review-workspace-header,
+.review-workspace-tabs {
+  border-color: var(--review-rule);
+  background: var(--review-surface);
+}
+.review-workspace-header {
+  border-bottom: 1px solid var(--review-rule);
+}
+.review-workspace-tabs {
+  border-top: 1px solid var(--review-rule);
+  scrollbar-width: thin;
+}
+.review-workspace-tabs > a {
+  flex-shrink: 0;
+}
+.review-workspace-sidebar .review-brand-row {
+  min-height: 52px;
+}
+.review-workspace-sidebar .review-brand-link {
+  width: auto;
+  gap: 8px;
+}
+.review-workspace-sidebar .review-brand-link > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--oh-accent);
+}
+.review-workspace-sidebar .review-wordmark {
+  display: inline;
+  color: var(--oh-contrast);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+}
+.review-project-links a {
+  height: 32px;
+  min-height: 32px;
+  padding-inline: 8px;
+  font-size: 13px;
+}
+.review-project-links a[aria-current="page"],
+.review-workspace-tabs a[aria-current="page"] {
+  color: var(--oh-contrast);
+  background: var(--review-selected);
+  font-weight: 600;
+}
+.review-project-links a:not([aria-current="page"]):hover {
+  background: var(--review-hover);
+}
+
+:is(.review-workspace, .review-workspace-sidebar) .review-control {
+  height: 32px;
+  min-height: 32px;
+  border-radius: var(--review-radius);
+}
+:is(.review-workspace, .review-workspace-sidebar)
+  :is(a, button, input, select, summary):focus-visible {
+  outline: 2px solid var(--oh-focus, var(--oh-accent));
+  outline-offset: 2px;
+}
+.review-workspace .review-outline {
+  border: 1px solid var(--review-rule);
+  border-radius: var(--review-radius);
+  background: var(--review-surface);
+}
+.review-workspace .review-rule {
+  border-color: var(--review-rule);
+}
+.review-workspace .review-soft {
+  background: var(--review-subtle);
+}
+.review-metrics > div + div {
+  border-inline-start: 1px solid var(--review-rule);
+}
+.review-metrics > div {
+  min-width: 0;
+}
+
+.review-table-viewport {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.review-findings-table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+}
+.review-findings-table th {
+  height: 36px;
+  font-weight: 500;
+}
+.review-findings-table td {
+  height: 56px;
+}
+.review-findings-table :is(th, td) {
+  padding: 8px 12px;
+  vertical-align: middle;
+}
+.review-findings-table tbody tr {
+  border-top: 1px solid var(--review-rule);
+}
+.review-findings-table tbody tr:hover {
+  background: var(--review-hover);
+}
+.review-findings-table tbody tr[data-selected] {
+  background: var(--review-selected);
+}
+.review-findings-table :is(th, td):nth-child(1) {
+  width: 92px;
+}
+.review-findings-table :is(th, td):nth-child(2) {
+  width: auto;
+}
+.review-findings-table :is(th, td):nth-child(3) {
+  width: 18%;
+}
+.review-findings-table :is(th, td):nth-child(4) {
+  width: 122px;
+}
+.review-findings-table :is(th, td):nth-child(5) {
+  width: 128px;
+  white-space: nowrap;
+}
+.review-findings-table :is(th, td):nth-child(6) {
+  width: 92px;
+}
+.review-record-button {
+  width: 100%;
+  text-align: left;
+}
+.review-record-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.review-record-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.review-finding-panel {
+  background: var(--review-subtle);
+}
+
+.review-workspace [data-review-severity] {
+  --review-severity: light-dark(#4d5969, #b5c1d0);
+}
+.review-workspace [data-review-severity="critical"] {
+  --review-severity: light-dark(#a41542, #ff9ab4);
+}
+.review-workspace [data-review-severity="high"] {
+  --review-severity: light-dark(#a73713, #ffa987);
+}
+.review-workspace [data-review-severity="medium"] {
+  --review-severity: light-dark(#805400, #efc16d);
+}
+.review-workspace [data-review-severity="low"] {
+  --review-severity: light-dark(#1a569e, #95c6ff);
+}
+.review-workspace .review-severity-badge {
+  color: var(--review-severity);
+  background: color-mix(
+    in srgb,
+    var(--review-severity) 11%,
+    var(--review-surface)
+  );
+}
+.review-workspace .review-severity-ink {
+  color: var(--review-severity);
+}
+.review-workspace [data-review-severity] > .review-severity-dot {
+  background: var(--review-severity);
+}
+.review-workspace rect[data-review-severity] {
+  fill: var(--review-severity);
+}
+
+@media (max-width: 1199px) {
+  .review-findings-table :is(th, td):nth-child(3),
+  .review-findings-table :is(th, td):nth-child(5) {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .review-findings-table :is(th, td) {
+    padding-inline: 8px;
+  }
+  .review-findings-table :is(th, td):nth-child(1) {
+    width: 76px;
+  }
+  .review-findings-table :is(th, td):nth-child(4) {
+    width: 96px;
+  }
+  .review-findings-table :is(th, td):nth-child(6) {
+    display: none;
+  }
+}
+
+.review-severity-filter {
+  max-width: 100%;
+  scrollbar-width: none;
+}
+@media (max-width: 639px) {
+  .review-findings-metrics > div:nth-child(4) {
+    border-inline-start: 0;
+  }
+  .review-findings-metrics > div:nth-child(n + 4) {
+    border-top: 1px solid var(--review-rule);
+  }
+}
+.review-with-selection .review-finding-panel {
+  border-inline-start: 1px solid var(--review-rule);
+}
+@media (min-width: 1024px) {
+  .review-with-selection {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 336px;
+  }
+  .review-with-selection
+    .review-findings-table
+    :is(th, td):is(:nth-child(5), :nth-child(6)) {
+    display: none;
+  }
+  .review-finding-panel {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: min(74dvh, 536px);
+  }
+}
+@media (max-width: 1023px) {
+  .review-finding-panel {
+    position: fixed;
+    z-index: 30;
+    inset: auto 8px 8px;
+    max-height: min(74dvh, 520px);
+    border: 1px solid var(--review-rule);
+    border-radius: var(--review-radius);
+    box-shadow: 0 8px 24px
+      color-mix(in srgb, var(--oh-contrast) 14%, transparent);
+  }
+  .review-finding-panel > :first-child {
+    flex-shrink: 0;
+  }
+}
+
+.review-overview-secondary {
+  border-radius: var(--review-radius);
+  padding: 16px;
+  background: var(--review-subtle);
+}
+@media (min-width: 1024px) {
+  .review-overview-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 32%);
+  }
+}
+@media (max-width: 639px) {
+  .review-overview-metrics > div:nth-child(3) {
+    border-inline-start: 0;
+  }
+  .review-overview-metrics > div:nth-child(n + 3) {
+    border-top: 1px solid var(--review-rule);
+  }
+}
+
+.review-workspace .review-data-table {
+  background: var(--review-surface);
+  border: 1px solid var(--review-rule);
+  border-radius: var(--review-radius);
+}
+.review-data-table table {
+  white-space: normal;
+}
+.review-workspace .review-data-table thead {
+  background: var(--review-subtle);
+  border-color: var(--review-rule);
+}
+.review-workspace .review-data-table th {
+  height: 36px;
+  padding: 8px 12px;
+}
+.review-workspace .review-data-table td {
+  height: 56px;
+  padding: 8px 12px;
+}
+.review-workspace .review-data-table tbody tr {
+  border-color: var(--review-rule);
+}
+.review-workspace .review-data-table tbody tr:hover {
+  background: var(--review-hover);
+}

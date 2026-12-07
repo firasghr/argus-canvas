@@ -1,3 +1,4 @@
+import styles from "../review/review-workspace.module.css";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -8,6 +9,7 @@ import {
   Server,
   Settings,
   FolderKanban,
+  FileText,
 } from "lucide-react";
 import { OpenHandsLogoButton } from "#/components/shared/buttons/openhands-logo-button";
 import { NavigationLink } from "#/components/shared/navigation-link";
@@ -53,10 +55,16 @@ import { useProjectsEnabled } from "#/hooks/query/use-projects";
 import { useProjectView } from "#/hooks/query/use-conversation-project";
 import { NEW_PROJECT_PATH, PROJECTS_PATH } from "#/utils/project-paths";
 import { useNavigation } from "#/context/navigation-context";
+import { ARGUS_REVIEW } from "#/utils/review-mode";
+import { reviewCopy } from "#/api/review/review-copy";
+import { REVIEW_RECORDS_PATH } from "#/utils/review-paths";
 
 const ICON_SIZE = 18;
 const SIDEBAR_LOGO_WIDTH = 34;
 const SIDEBAR_LOGO_HEIGHT = Math.round((SIDEBAR_LOGO_WIDTH * 30) / 46);
+const useSidebarFactories = ARGUS_REVIEW
+  ? () => ({ isSupported: false })
+  : useFactoriesSupported;
 
 export interface SidebarRailBodyProps {
   collapsed: boolean;
@@ -111,7 +119,7 @@ export function SidebarRailBody({
   const backendCloseTimerRef = collapsedBackendCloseTimer;
   const { isPinnedRoute, togglePinnedRoute } = usePinnedHomeRoute();
   const [backendMenuOpen, setBackendMenuOpen] = React.useState(false);
-  const { isSupported: isFactoriesSupported } = useFactoriesSupported();
+  const { isSupported: isFactoriesSupported } = useSidebarFactories();
   // Setup and detail pages opened from a factory keep Factories selected.
   const inFactoryFlow = useFactoryContext() !== null && isFactoriesSupported;
 
@@ -143,7 +151,12 @@ export function SidebarRailBody({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className={sidebarHeaderRowClassName(collapsed)}>
+      <div
+        className={cn(
+          sidebarHeaderRowClassName(collapsed),
+          ARGUS_REVIEW && styles["review-brand-row"],
+        )}
+      >
         <div
           className={cn(
             collapsed && showCollapseToggle
@@ -164,6 +177,7 @@ export function SidebarRailBody({
               logoHeight={SIDEBAR_LOGO_HEIGHT}
               logoClassName="max-w-none"
               className={cn(SIDEBAR_ICON_SLOT_CLASS, "overflow-visible")}
+              showReviewWordmark={!collapsed}
             />
           </div>
           {collapsed && showCollapseToggle ? (
@@ -235,52 +249,58 @@ export function SidebarRailBody({
             <SidebarNavLink
               to="/conversations"
               end
-              label={t(I18nKey.SIDEBAR$NEW_CHAT)}
+              label={
+                ARGUS_REVIEW
+                  ? reviewCopy.newSession
+                  : t(I18nKey.SIDEBAR$NEW_CHAT)
+              }
               testId="sidebar-conversations-link"
               collapsed={collapsed}
               icon={<Plus width={ICON_SIZE} height={ICON_SIZE} />}
             />
-            <SidebarNavLink
-              to={CUSTOMIZE_PATH}
-              label={t(I18nKey.NAV$CUSTOMIZE)}
-              testId="sidebar-skills-link"
-              collapsed={collapsed}
-              forceActive={isExtensionsActive}
-              pinAction={buildPinAction(
-                CUSTOMIZE_PATH,
-                "sidebar-pin-home-toggle-customize",
-              )}
-              icon={
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width={ICON_SIZE}
-                  height={ICON_SIZE}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z" />
-                  <path d="m7 16.5-4.74-2.85" />
-                  <path d="m7 16.5 5-3" />
-                  <path d="M7 16.5v5.17" />
-                  <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z" />
-                  <path d="m17 16.5-5-3" />
-                  <path d="m17 16.5 4.74-2.85" />
-                  <path d="m17 16.5v5.17" />
-                  <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z" />
-                  <path d="M12 8 7.26 5.15" />
-                  <path d="m12 8 4.74-2.85" />
-                  <path d="M12 13.5V8" />
-                </svg>
-              }
-            />
+            {!ARGUS_REVIEW && (
+              <SidebarNavLink
+                to={CUSTOMIZE_PATH}
+                label={t(I18nKey.NAV$CUSTOMIZE)}
+                testId="sidebar-skills-link"
+                collapsed={collapsed}
+                forceActive={isExtensionsActive}
+                pinAction={buildPinAction(
+                  CUSTOMIZE_PATH,
+                  "sidebar-pin-home-toggle-customize",
+                )}
+                icon={
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width={ICON_SIZE}
+                    height={ICON_SIZE}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z" />
+                    <path d="m7 16.5-4.74-2.85" />
+                    <path d="m7 16.5 5-3" />
+                    <path d="M7 16.5v5.17" />
+                    <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z" />
+                    <path d="m17 16.5-5-3" />
+                    <path d="m17 16.5 4.74-2.85" />
+                    <path d="m17 16.5v5.17" />
+                    <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z" />
+                    <path d="M12 8 7.26 5.15" />
+                    <path d="m12 8 4.74-2.85" />
+                    <path d="M12 13.5V8" />
+                  </svg>
+                }
+              />
+            )}
             {/* The interface manifest owns this entry's label, so an absent
               manifest leaves the rail without it rather than with host copy. */}
-            {hasAutomationInterface() && (
+            {!ARGUS_REVIEW && hasAutomationInterface() && (
               <SidebarNavLink
                 to={automationListPath()}
                 label={getInterfaceCopy().sidebarLabel}
@@ -308,16 +328,27 @@ export function SidebarRailBody({
                 }}
               />
             )}
-            {hasAutomationInterface() && isFactoriesSupported && (
+            {ARGUS_REVIEW && (
               <SidebarNavLink
-                to={FACTORIES_PATH}
-                label={t(I18nKey.FACTORIES$NAV_LABEL)}
-                testId="sidebar-factories-link"
+                to={REVIEW_RECORDS_PATH}
+                label={reviewCopy.records}
+                testId="sidebar-records-link"
                 collapsed={collapsed}
-                forceActive={inFactoryFlow}
-                icon={<Factory width={ICON_SIZE} height={ICON_SIZE} />}
+                icon={<FileText size={ICON_SIZE} />}
               />
             )}
+            {!ARGUS_REVIEW &&
+              hasAutomationInterface() &&
+              isFactoriesSupported && (
+                <SidebarNavLink
+                  to={FACTORIES_PATH}
+                  label={t(I18nKey.FACTORIES$NAV_LABEL)}
+                  testId="sidebar-factories-link"
+                  collapsed={collapsed}
+                  forceActive={inFactoryFlow}
+                  icon={<Factory width={ICON_SIZE} height={ICON_SIZE} />}
+                />
+              )}
             {canvasExtensionPages.map((page) => (
               <SidebarNavLink
                 key={`${page.extension.name}:${page.contribution.id}`}
@@ -384,72 +415,88 @@ export function SidebarRailBody({
               </NavigationLink>
             )}
           </StyledTooltip>
-          <div
-            className="relative"
-            ref={collapsedBackendPopoverRef}
-            onMouseEnter={() => {
-              if (backendCloseTimerRef.current) {
-                clearTimeout(backendCloseTimerRef.current);
-                backendCloseTimerRef.current = null;
-              }
-              setCollapsedBackendPopoverOpen(true);
-            }}
-            onMouseLeave={() => {
-              backendCloseTimerRef.current = setTimeout(
-                () => setCollapsedBackendPopoverOpen(false),
-                150,
-              );
-            }}
-          >
-            <button
-              type="button"
-              data-testid="collapsed-backend-selector-link"
-              aria-label={t(I18nKey.BACKEND$MANAGE)}
-              aria-expanded={collapsedBackendPopoverOpen}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
+          {!ARGUS_REVIEW && (
+            <div
+              className="relative"
+              ref={collapsedBackendPopoverRef}
+              onMouseEnter={() => {
+                if (backendCloseTimerRef.current) {
+                  clearTimeout(backendCloseTimerRef.current);
+                  backendCloseTimerRef.current = null;
+                }
+                setCollapsedBackendPopoverOpen(true);
               }}
-              onMouseUp={(event) => event.stopPropagation()}
-              className={cn(
-                sidebarNavRowClassName({ collapsed: true }),
-                "relative",
-              )}
+              onMouseLeave={() => {
+                backendCloseTimerRef.current = setTimeout(
+                  () => setCollapsedBackendPopoverOpen(false),
+                  150,
+                );
+              }}
             >
-              <SidebarCollapsedIconSlot active={collapsedBackendPopoverOpen}>
-                <span className="relative inline-flex size-4.5 shrink-0 items-center justify-center">
-                  <BackendStatusDot
-                    isConnected={activeBackendHealth?.isConnected ?? null}
-                    className="absolute -left-0.5 -top-0.5 z-1 pointer-events-none"
-                  />
-                  <Server width={ICON_SIZE} height={ICON_SIZE} />
-                </span>
-              </SidebarCollapsedIconSlot>
-              <span className={sidebarNavLabelClassName(true)}>
-                {t(I18nKey.BACKEND$MANAGE)}
-              </span>
-            </button>
-            {collapsedBackendPopoverOpen ? (
-              <div
-                className="absolute bottom-[-4px] left-full pl-2.5 z-40 w-68"
-                onClick={(event) => event.stopPropagation()}
+              <button
+                type="button"
+                data-testid="collapsed-backend-selector-link"
+                aria-label={t(I18nKey.BACKEND$MANAGE)}
+                aria-expanded={collapsedBackendPopoverOpen}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                }}
+                onMouseUp={(event) => event.stopPropagation()}
+                className={cn(
+                  sidebarNavRowClassName({ collapsed: true }),
+                  "relative",
+                )}
               >
-                <BackendSelector
-                  sidebarCollapsed={collapsed}
-                  hideTrigger
-                  defaultOpen
-                  openUpward
-                  onSelectOption={() => setCollapsedBackendPopoverOpen(false)}
-                  onOpenAddBackend={onOpenAddBackend}
-                  onOpenManageBackends={onOpenManageBackends}
-                />
-              </div>
-            ) : null}
-          </div>
+                <SidebarCollapsedIconSlot active={collapsedBackendPopoverOpen}>
+                  <span className="relative inline-flex size-4.5 shrink-0 items-center justify-center">
+                    <BackendStatusDot
+                      isConnected={activeBackendHealth?.isConnected ?? null}
+                      className="absolute -left-0.5 -top-0.5 z-1 pointer-events-none"
+                    />
+                    <Server width={ICON_SIZE} height={ICON_SIZE} />
+                  </span>
+                </SidebarCollapsedIconSlot>
+                <span className={sidebarNavLabelClassName(true)}>
+                  {t(I18nKey.BACKEND$MANAGE)}
+                </span>
+              </button>
+              {collapsedBackendPopoverOpen ? (
+                <div
+                  className="absolute bottom-[-4px] left-full pl-2.5 z-40 w-68"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <BackendSelector
+                    sidebarCollapsed={collapsed}
+                    hideTrigger
+                    defaultOpen
+                    openUpward
+                    onSelectOption={() => setCollapsedBackendPopoverOpen(false)}
+                    onOpenAddBackend={onOpenAddBackend}
+                    onOpenManageBackends={onOpenManageBackends}
+                  />
+                </div>
+              ) : null}
+            </div>
+          )}
         </nav>
       ) : null}
 
-      {!collapsed ? (
+      {!collapsed && ARGUS_REVIEW ? (
+        <nav
+          className={cn(
+            sidebarNavListClassName(false),
+            "border-t border-border pt-2",
+          )}
+        >
+          <SidebarNavLink
+            to="/settings"
+            label={t(I18nKey.SIDEBAR$SETTINGS)}
+            testId="review-settings-link"
+            icon={<Settings size={ICON_SIZE} />}
+          />
+        </nav>
+      ) : !collapsed ? (
         <>
           {/* Keep the card's space while the backend menu covers it, so the
               list above doesn't jump when the menu opens on hover. */}

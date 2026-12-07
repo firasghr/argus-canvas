@@ -319,7 +319,28 @@ describe("vite library build", () => {
     expect(css).toContain("[data-agent-server-ui] .flex{display:flex}");
     expect(css).not.toMatch(/(^|[{},])\.flex\{/);
     expect(css).toContain("[data-agent-server-ui] .xterm");
-    expect(css).toContain("fonts.googleapis.com");
+    expect(css.includes("fonts.googleapis.com")).toBe(false);
+    const bundledFonts = new Set<string>();
+    stylesheet.walkAtRules("font-face", (rule) => {
+      let family = "";
+      let local = false;
+      rule.walkDecls("font-family", ({ value }) => {
+        family = value.replace(/^["']|["']$/g, "");
+      });
+      rule.walkDecls("src", ({ value }) => {
+        local = value.startsWith("url(data:font/ttf;base64,");
+      });
+      if (local) bundledFonts.add(family);
+    });
+    for (const [family, notice] of [
+      ["Outfit", "outfit-OFL.txt"],
+      ["IBM Plex Mono", "ibm-plex-mono-OFL.txt"],
+    ]) {
+      expect(bundledFonts.has(family), `Bundled font: ${family}`).toBe(true);
+      expect(file(`assets/${notice}`)).toContain(
+        "SIL OPEN FONT LICENSE Version 1.1",
+      );
+    }
 
     // Inset recipes retain direction, absolute pixels and public color hooks.
     expect(

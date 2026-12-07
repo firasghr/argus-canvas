@@ -20,6 +20,33 @@ vi.mock("#/hooks/query/use-experimental-features", async (importOriginal) => ({
 }));
 
 describe("MarkdownRenderer", () => {
+  it("formats inert review replies without active HTML, links, images or diagrams", () => {
+    const md = [
+      "[Source](https://evidence.invalid) and ![Evidence preview](https://evidence.invalid/image.png)",
+      "",
+      "[Conversation](conversation:example) <video src='https://evidence.invalid/video'>",
+      "",
+      "| Record | State |",
+      "| --- | --- |",
+      "| Review | Pending |",
+      "",
+      "```mermaid",
+      "graph TD",
+      "  A --> B",
+      "```",
+    ].join("\n");
+    const { container } = render(
+      <MarkdownRenderer inert>{md}</MarkdownRenderer>,
+    );
+    expect(screen.getByText("Source").tagName).toBe("SPAN");
+    expect(screen.getByText("Evidence preview")).toBeVisible();
+    expect(screen.getByRole("table")).toHaveTextContent("Pending");
+    expect(container.querySelector("code")).toHaveTextContent("graph TD");
+    expect(
+      container.querySelector("a, img, video, iframe, svg[id]"),
+    ).toBeNull();
+  });
+
   it("renders GFM tables (a GFM-only feature)", () => {
     const md = [
       "| Col A | Col B |",
