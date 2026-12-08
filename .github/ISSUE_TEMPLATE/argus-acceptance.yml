@@ -1,0 +1,30 @@
+name: ARGUS acceptance or release follow-up
+description: Track a verification, independent review, external prerequisite, or distribution requirement.
+title: "[ARGUS acceptance] "
+labels: ["documentation"]
+body:
+  - type: dropdown
+    id: gate
+    attributes:
+      label: Gate
+      options:
+        - Functional verification
+        - Native verification
+        - Independent review
+        - Hosted infrastructure
+        - Distribution
+    validations:
+      required: true
+  - type: input
+    id: exact_reference
+    attributes:
+      label: Exact candidate or evidence revision
+    validations:
+      required: true
+  - type: textarea
+    id: completion
+    attributes:
+      label: Existing prerequisites and qualifying evidence
+      description: State the current observation, relevant blocker and the specific evidence required. Use sanitized links.
+    validations:
+      required: true

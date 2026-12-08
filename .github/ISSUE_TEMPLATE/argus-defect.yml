@@ -1,0 +1,25 @@
+name: ARGUS product defect
+description: Report a reproducible problem in the local ARGUS product.
+title: "[ARGUS defect] "
+labels: ["bug"]
+body:
+  - type: input
+    id: candidate
+    attributes:
+      label: Exact Engine and Canvas revisions
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Environment and reproduction
+      description: Include the platform, local configuration with values redacted, and the smallest safe synthetic reproduction.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed result
+      description: Include sanitized evidence and distinguish missing prerequisites from product failure.
+    validations:
+      required: true
