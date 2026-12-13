@@ -88,3 +88,7 @@ Retired head | Additional references | Next action
 `feat/m4-phase-03-operator-workspace` | Inventory only | Archive review
 `feat/m4-phase-04-persistent-intelligence` | Inventory only | Archive review
 `feat/m4-phase-05-models-reports-data` | Inventory only | Archive review
+
+## Hosted verification limitation
+
+GitHub recorded automatic push events for [Engine develop](https://github.com/firasghr/argus-agentic-security/actions/runs/49148284984) and [the initial maintenance publication](https://github.com/firasghr/argus-agentic-security/actions/runs/49148310617). Both returned `startup_failure` with path `BuildFailed` and zero jobs despite the main-only quality push filter. The cause remains unverified. Canvas returned no develop runs. Treat subsequent documentation pushes as subject to the same Engine limitation. No retries or workflow changes. This leaves hosted acceptance outstanding under [Engine #39](https://github.com/firasghr/argus-agentic-security/issues/39) and does not affect the Git object comparison.
