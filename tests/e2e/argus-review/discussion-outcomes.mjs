@@ -158,8 +158,22 @@ export async function exerciseDiscussionOutcomes(
       "Response stopped. Your question was saved.",
     );
     await expect(editor).toHaveText("");
+    // A restart must preserve all three outcomes without repeating a provider call.
+    await restart(String(provider.address().port));
+    await page.goto(conversation);
+    await signIn(page, key);
+    const outcomes = ["failed", "complete", "cancelled"];
+    await expect(turns).toHaveCount(outcomes.length);
+    for (const [index, status] of outcomes.entries()) {
+      await expect(turns.nth(index)).toHaveAttribute(
+        "data-discussion-status",
+        status,
+      );
+    }
+    await expect(turns.nth(1)).toContainText("Synthetic answer.");
+    assert.equal(attempts, 3);
     console.log(
-      "Discussion outcomes passed: rejection, unknown delivery, accepted provider failure, successful response and Stop.",
+      "Discussion outcomes passed: restart without replay, rejection, unknown delivery, accepted provider failure, successful response and Stop.",
     );
   } finally {
     provider.closeAllConnections();
