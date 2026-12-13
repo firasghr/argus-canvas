@@ -433,7 +433,15 @@ try {
 
   await page.goBack();
   await expect(page).toHaveURL(deepLink);
+  // History can update before the conversation and its resize listeners mount.
+  await expect(page.getByTestId("user-message")).toHaveText(note);
+  await expect(page.getByTestId("right-panel-toggle")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId("sidebar-mobile-menu-toggle")).toBeVisible();
+  await expect(page.getByTestId("right-panel-toggle")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   const draftBox = page.getByTestId("chat-input");
   const draft = "Independent synthetic draft 7842";
   await draftBox.fill(draft);
