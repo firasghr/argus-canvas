@@ -1,5 +1,14 @@
 <a name="readme-top"></a>
 
+## Where to develop
+
+Start new work on [Canvas `develop`](https://github.com/firasghr/argus-canvas/tree/develop). Fetch origin, run `git switch -c topic/short-description origin/develop` from a clean checkout, then target `develop` explicitly in the PR. Link the scope and record both tested SHAs. Keep `main` as the stable default. Existing stacks and checkpoint branches remain for review and reproduction.
+
+- [Engine develop](https://github.com/firasghr/argus-agentic-security/tree/develop) starts from [#78](https://github.com/firasghr/argus-agentic-security/pull/78) at [`e742d3622f55d2a274e36895c21f46d8c163c25e`](https://github.com/firasghr/argus-agentic-security/commit/e742d3622f55d2a274e36895c21f46d8c163c25e), tree `9c0e8674cf698bfb1250e76b0c683fa0c1fa0017`.
+- [Canvas develop](https://github.com/firasghr/argus-canvas/tree/develop) starts from [#14](https://github.com/firasghr/argus-canvas/pull/14) at [`f0497568120faac781986cc9f32a675bd152dab5`](https://github.com/firasghr/argus-canvas/commit/f0497568120faac781986cc9f32a675bd152dab5), tree `46951092c38a603ff12bd73a58c2e5b859b0b816`.
+
+These are historical local engineering references. M2 native remains **NO-GO at 0/4**. M3, combined integration, hosted verification and distribution are pending. See [Mission 08](docs/maintenance/MISSION_08.md) for the open gates and recovery records.
+
 ## ARGUS Local Review
 
 Build the Apple Silicon ARGUS app with `npm run build:argus:desktop`. For
