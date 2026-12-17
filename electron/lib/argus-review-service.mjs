@@ -88,11 +88,35 @@ export function reviewConfiguration(path) {
   return config;
 }
 
+const failures = new Map([
+  [
+    "database_in_use",
+    "The review database is open in another ARGUS process. Close it and try again.",
+  ],
+  [
+    "database_error",
+    "Cannot open the review database. Check free space and restore a verified backup if damaged.",
+  ],
+  [
+    "private_state",
+    "Check that the database and sidecar files belong to you, are private and have no links.",
+  ],
+  [
+    "invalid_ledger",
+    "Cannot open the read-only Cairn ledger. Check its path, permissions and WAL format in desktop.json.",
+  ],
+  [
+    "invalid_configuration",
+    "Check the local model settings and Canvas build. Keep the database outside the build directory.",
+  ],
+]);
+
 export function startReview({ python, site, canvas, data }) {
   const config = reviewConfiguration(join(data, "desktop.json"));
   const token = randomBytes(32).toString("hex");
   const args = [
     "-s",
+    "-P", // Never import code from the private data directory.
     "-m",
     "argus.review_server",
     "--managed",
@@ -131,7 +155,11 @@ export function startReview({ python, site, canvas, data }) {
       active = false;
       resolve();
     };
-    child.once("exit", ended);
+    child.once("exit", () => {
+      active = false;
+    });
+    // Read the final startup diagnostic before rejecting readiness.
+    child.once("close", ended);
     child.once("error", ended);
   });
   const ready = new Promise((resolve, reject) => {
@@ -146,18 +174,17 @@ export function startReview({ python, site, canvas, data }) {
     }
     finished.then(() =>
       settle(
-        new Error(reportedFailure ?? "Local review stopped during startup."),
+        new Error(
+          reportedFailure ??
+            "Local review could not start. Check Python dependencies and private data permissions, then retry.",
+        ),
       ),
     );
     pipe.on("line", (line) => {
       try {
         const message = JSON.parse(line);
-        if (
-          message.event === "startup_failed" &&
-          message.code === "database_in_use"
-        ) {
-          reportedFailure =
-            "The review database is open in another ARGUS process. Close it and try again.";
+        if (message.event === "startup_failed") {
+          reportedFailure = failures.get(message.code);
         }
         if (
           message.event === "ready" &&
