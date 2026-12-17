@@ -11,9 +11,10 @@ These are historical local engineering references. M2 native remains **NO-GO at 
 
 ## ARGUS Local Review
 
-For source development on macOS or Linux, follow the [Mission 12 setup](docs/MISSION_12.md)
-and run `ARGUS_ENGINE_DIR=/absolute/path/to/engine npm run dev:argus`.
-The desktop owns a private review service and keeps development data separate.
+For the [Mission 13 desktop alpha](docs/MISSION_13.md), place Engine in
+`../engine` or export `ARGUS_ENGINE_DIR`. Run `npm run setup:argus` once,
+then `npm run start:argus`. The private review service starts automatically.
+Use `npm run dev:argus` to rebuild and launch after UI changes.
 
 Build the Apple Silicon ARGUS app with `npm run build:argus:desktop`. For
 browser development, `npm run build:argus` builds Canvas for the authenticated
