@@ -52,6 +52,12 @@ it("keeps the note when the decision conflicts", async () => {
   show();
   const note = screen.getByLabelText("Rationale and next steps");
   fireEvent.change(note, { target: { value: "Check the revision" } });
+  expect(
+    screen.getByRole("button", { name: "Record decision" }),
+  ).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Review decision"), {
+    target: { value: "unsupported" },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Record decision" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Decision not saved",
@@ -59,7 +65,7 @@ it("keeps the note when the decision conflicts", async () => {
   expect(note).toHaveValue("Check the revision");
   expect(reviewApi.decideClaim).toHaveBeenCalledWith("local", "sample", {
     revision: 0,
-    disposition: "investigate",
+    disposition: "unsupported",
     note: "Check the revision",
   });
 });

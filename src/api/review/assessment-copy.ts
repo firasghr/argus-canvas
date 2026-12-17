@@ -27,11 +27,12 @@ export const assessmentCopy = {
   searchFor: ", add context and search for",
   excerpts: ". Only selected excerpts are sent.",
   decision: "Review decision",
+  chooseDecision: "Choose a decision",
   rationale: "Rationale and next steps",
   save: "Record decision",
   saveFailed:
     "Decision not saved. Keep your note and reload to check for newer decisions or an archived project.",
-  heading: "Imported assessments ·",
+  heading: "Imported claims ·",
   caution:
     "Imported claims are unverified. Review decisions never grant execution permission or confirm a finding.",
   loading: "Loading assessment history…",

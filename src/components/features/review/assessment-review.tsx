@@ -192,7 +192,7 @@ function ClaimDetail({
 }) {
   const refresh = useRefresh(project);
   const [note, setNote] = useState("");
-  const [disposition, setDisposition] = useState("investigate");
+  const [disposition, setDisposition] = useState("");
   const save = useMutation({
     meta: { disableToast: true },
     mutationFn: () =>
@@ -204,11 +204,12 @@ function ClaimDetail({
     onSuccess: async () => {
       await refresh();
       setNote("");
+      setDisposition("");
     },
   });
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate();
+    if (disposition && !save.isPending) save.mutate();
   }
   return (
     <div className="space-y-3 break-words px-4 pb-4">
@@ -280,10 +281,15 @@ function ClaimDetail({
             {" "}
             {words.decision}{" "}
             <select
+              required
+              disabled={save.isPending}
               value={disposition}
               onChange={(e) => setDisposition(e.target.value)}
               className={field}
             >
+              <option value="" disabled>
+                {words.chooseDecision}
+              </option>
               {Object.entries(labels).map(([id, text]) => (
                 <option key={id} value={id}>
                   {text}
@@ -298,6 +304,7 @@ function ClaimDetail({
               required
               maxLength={1000}
               className={field}
+              disabled={save.isPending}
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
@@ -305,7 +312,7 @@ function ClaimDetail({
           <BrandButton
             variant="primary"
             type="submit"
-            isDisabled={save.isPending || !note.trim()}
+            isDisabled={save.isPending || !disposition || !note.trim()}
           >
             {" "}
             {words.save}{" "}
