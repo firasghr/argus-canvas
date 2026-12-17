@@ -1,3 +1,4 @@
+import { ReviewDigest } from "./review-digest";
 import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { reviewApi, type ReviewDisposition } from "#/api/review/review-api";
@@ -81,13 +82,20 @@ export function ReviewRunReport({
             type="button"
             variant="secondary"
             className={styles["review-control"]}
-            isDisabled={download.isPending}
+            isDisabled={
+              download.isPending || decision.isPending || report.isError
+            }
             onClick={() => download.mutate()}
           >
-            {copy.reportExport}
+            {download.isPending ? copy.preparingHtml : copy.reportExport}
           </BrandButton>
         )}
       </div>
+      {report.isPending && (
+        <p role="status" className="text-muted">
+          {copy.reportLoading}
+        </p>
+      )}
       {report.isError && (
         <div className="space-y-2">
           <ErrorAlert>{copy.reportLoadFailed}</ErrorAlert>
@@ -196,7 +204,8 @@ export function ReviewRunReport({
                     <summary className="cursor-pointer">
                       {productCopy.technicalDetails}
                     </summary>
-                    <code className="break-all">{`${productCopy.digest} ${item.sha256}`}</code>
+                    <p>{productCopy.digest}</p>
+                    <ReviewDigest digest={item.sha256} />
                   </details>
                 </li>
               ))}

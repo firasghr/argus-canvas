@@ -1,5 +1,13 @@
 // Product copy for the local review profile. Shared controls use Canvas i18n.
 export const reviewCopy = {
+  noMessageMatches: "No saved messages match this search.",
+  showAllMessages: "Show all messages",
+  switchNotes: "Switch to notes",
+  filterProjects: "Filter projects",
+  projectFilterHint: "Filter by project name or summary",
+  clearProjectFilter: "Clear filter",
+  noProjectMatches:
+    "No matching projects. Try a shorter name or clear the filter.",
   oneMatch: "1 match",
   matches: "matches",
   back: "Go back",

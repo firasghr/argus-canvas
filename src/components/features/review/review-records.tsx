@@ -6,7 +6,7 @@ import {
   ReviewContextLink,
   useReviewContextReturn,
 } from "./review-history-navigation";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import {
   reviewApi,
   reviewRecordPath,
@@ -263,13 +263,18 @@ function RecordDetail({
   onBack: () => void;
 }) {
   const { t } = useTranslation("openhands");
-  const [params] = useSearchParams();
-  const initial = params.get("tab");
-  const [selected, setSelected] = React.useState<(typeof tabs)[number]["id"]>(
-    initial === "report" || initial === "activity" ? initial : "evidence",
-  );
+  const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
+  const selected =
+    tabs.find((tab) => tab.id === params.get("tab"))?.id ?? "evidence";
+  const setSelected = (tab: (typeof tabs)[number]["id"]) => {
+    const next = new URLSearchParams(params);
+    if (tab === "evidence") next.delete("tab");
+    else next.set("tab", tab);
+    setParams(next, { replace: true, state, preventScrollReset: true });
+  };
   const tabRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
-  const { data, isError } = useQuery({
+  const { data, isError, refetch } = useQuery({
     ...queryOptions,
     queryKey: ["argus-review", "record", project, runId],
     queryFn: ({ signal }) => reviewApi.record(runId, signal, project),
@@ -385,7 +390,20 @@ function RecordDetail({
           role={isError ? "alert" : "status"}
           className={isError ? "text-sm text-danger" : "text-sm text-muted"}
         >
-          {isError ? reviewCopy.recordsFailed : t(I18nKey.PROJECTS$LOADING)}
+          {isError ? (
+            <>
+              {reviewCopy.recordsFailed}{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => void refetch()}
+              >
+                {reviewCopy.retry}
+              </button>
+            </>
+          ) : (
+            t(I18nKey.PROJECTS$LOADING)
+          )}
         </p>
       )}
     </div>
@@ -416,8 +434,9 @@ function RecordedRuns({
       runId={runId}
       project={project}
       onBack={() => {
-        if (linkedRun) onClearLink();
+        if (linkedRun) return onClearLink();
         setRunId(undefined);
+        onClearLink();
       }}
     />
   ) : (

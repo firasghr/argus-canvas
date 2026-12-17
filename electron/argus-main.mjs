@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, session } from "electron";
+import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -13,14 +14,22 @@ import {
 } from "./lib/argus-review-service.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const icon = join(here, "build-resources", "icon.png");
+const icon = app.isPackaged
+  ? join(here, "build-resources", "icon.png")
+  : undefined;
 const retryUrl = pathToFileURL(join(here, "retry-local-review")).href;
+const quitUrl = pathToFileURL(join(here, "quit-local-review")).href;
 let view;
 let splash;
 let review;
 let draining;
 let restarting = false;
 let quitting = false;
+
+function connectionStatus(label) {
+  const item = Menu.getApplicationMenu()?.getMenuItemById("review-status");
+  if (item) item.label = label;
+}
 
 function splashStatus(message, failed = false) {
   return splash?.webContents
@@ -54,15 +63,24 @@ async function showSplash() {
   splash.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   splash.webContents.on("will-navigate", (event, url) => {
     event.preventDefault();
+    if (url === quitUrl) app.quit();
     if (url === retryUrl) void restartReview();
   });
-  await splash.loadFile(join(here, "loading.html"));
-  splash.show();
+  const current = splash;
+  current.on("closed", () => {
+    if (current === splash) {
+      splash = undefined;
+      app.quit();
+    }
+  });
+  await current.loadFile(join(here, "loading.html"));
+  if (current === splash) current.show();
 }
 
 function closeSplash() {
-  splash?.destroy();
+  const old = splash;
   splash = undefined;
+  old?.destroy();
 }
 
 function closeView() {
@@ -139,6 +157,7 @@ async function openCanvas(origin, owner) {
 
 async function reportFailure(message) {
   if (quitting) return;
+  connectionStatus("Local Engine disconnected");
   await showSplash();
   await splashStatus(message, true);
 }
@@ -146,6 +165,7 @@ async function reportFailure(message) {
 async function restartReview() {
   if (restarting || quitting) return;
   restarting = true;
+  connectionStatus("Connecting to local Engine…");
   const previous = review;
   review = undefined;
   closeView();
@@ -158,9 +178,13 @@ async function restartReview() {
     const root = process.resourcesPath;
     const child = startReview({
       data: app.getPath("userData"),
-      python: join(root, "python", "bin", "python3.13"),
-      site: join(root, "engine-site"),
-      canvas: join(root, "canvas-review"),
+      ...(app.isPackaged
+        ? {
+            python: join(root, "python", "bin", "python3.13"),
+            site: join(root, "engine-site"),
+            canvas: join(root, "canvas-review"),
+          }
+        : JSON.parse(readFileSync(join(here, "development.json"), "utf8"))),
     });
     review = child;
     child.finished.then(() => {
@@ -178,14 +202,21 @@ async function restartReview() {
     if (!probe.ok) throw new Error("Local review could not authenticate.");
     await probe.body?.cancel();
     await splashStatus("Opening Canvas…");
-    if (!quitting) await openCanvas(origin, child);
+    if (!quitting) {
+      await openCanvas(origin, child);
+      connectionStatus("Local Engine connected · Review only");
+    }
   } catch (error) {
     const child = review;
     review = undefined;
     closeView();
     draining = child?.stop();
     await draining;
-    await reportFailure(error.message);
+    await reportFailure(
+      error.message === "fetch failed" || error.name === "TimeoutError"
+        ? "The local Engine did not respond. Retry local review or quit and check the Engine installation."
+        : error.message,
+    );
   } finally {
     draining = undefined;
     restarting = false;
@@ -197,7 +228,10 @@ try {
     "userData",
     privateDataDirectory(
       process.env.ARGUS_DESKTOP_DATA_DIR ??
-        join(app.getPath("appData"), "ARGUS"),
+        join(
+          app.getPath("appData"),
+          app.isPackaged ? "ARGUS" : "ARGUS Development",
+        ),
     ),
   );
 } catch {
@@ -233,9 +267,15 @@ else {
         {
           label: "ARGUS",
           submenu: [
+            {
+              id: "review-status",
+              enabled: false,
+              label: "Connecting to local Engine…",
+            },
             { role: "about" },
             { type: "separator" },
             {
+              id: "restart-review",
               label: "Restart Local Review",
               click: () => void restartReview(),
             },

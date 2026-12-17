@@ -143,6 +143,19 @@ export async function exerciseProduct(
   await expect(
     evidence.getByRole("link", { name: /Open linked finding/ }),
   ).toBeVisible();
+  const details = evidence
+    .locator("details")
+    .filter({ hasText: "Compare SHA-256 locally" })
+    .first();
+  await details.locator("summary").click();
+  const digest = await details.locator("code").last().innerText();
+  const compareDigest = details.getByLabel("Compare SHA-256 locally");
+  await compareDigest.fill("invalid");
+  await expect(details).toContainText("Enter 64 hexadecimal characters.");
+  await compareDigest.fill("0".repeat(64));
+  await expect(details).toContainText("Digests differ.");
+  await compareDigest.fill(digest.toUpperCase());
+  await expect(details).toContainText("Digests match.");
   await capture(page, output, mode, "evidence-full");
   await evidence.getByRole("link", { name: "Open originating report" }).click();
   await expect(
@@ -242,6 +255,14 @@ export async function exerciseProduct(
   });
   await graph.getByLabel("Inspect graph node").selectOption("origin");
   await expect(graph).toContainText("Changed digest");
+  await graph.getByRole("button", { name: "Go to i001" }).click();
+  await expect(graph.getByLabel("Inspect graph node")).toHaveValue("i001");
+  await graph.getByRole("button", { name: "Go to origin" }).click();
+  const marker = await graph.locator("svg marker").getAttribute("id");
+  await expect(graph.locator("line[marker-end]").first()).toHaveAttribute(
+    "marker-end",
+    `url(#${marker})`,
+  );
   await expect(graph).toContainText("Superseded observation");
   await graph.getByRole("button", { name: "Zoom in", exact: true }).click();
   await graph.getByRole("button", { name: "Pan left", exact: true }).click();
