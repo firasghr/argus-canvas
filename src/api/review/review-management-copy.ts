@@ -1,4 +1,19 @@
 export const managementCopy = {
+  ollamaProvider: "Ollama",
+  checkingModels: "Checking local models…",
+  modelCheckFailed: "Check failed",
+  offlineProvider: "Offline",
+  modelMissing: "Selected model missing",
+  settingsReadError:
+    "Cannot read Engine settings. Check the review connection and refresh.",
+  offlineHelp:
+    "Start Ollama on the configured port, then refresh. Notes and saved records remain available.",
+  emptyInventory:
+    "No eligible models found. Install a local text model in Ollama, then refresh.",
+  missingHelp:
+    "Choose an installed model or turn AI off. Your saved conversations will stay here.",
+  preparingHtml: "Preparing HTML…",
+  reportLoading: "Loading report and evidence references…",
   modelSetupHelp:
     "Choose an installed Ollama model to ask ARGUS about selected project records. You can save notes without an AI model.",
   usageSettingsHelp: "Set daily message limits in each project.",
@@ -7,7 +22,8 @@ export const managementCopy = {
   reportLoadFailed: "Could not open this report.",
   reportExportFailed: "Could not export this report. Try exporting again.",
   localModel: "Local AI model",
-  modelHelp: "Choose a model already installed in Ollama on this Mac.",
+  modelHelp:
+    "Only installed local models are listed. Questions and selected records go to the local Ollama service.",
   modelSave: "Save AI model",
   modelUnavailable: "Local model inventory is unavailable.",
   refreshModels: "Refresh AI models",

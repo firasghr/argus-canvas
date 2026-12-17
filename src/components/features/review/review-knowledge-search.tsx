@@ -30,6 +30,8 @@ function sourcePath(
   if (source.kind === "evidence_receipts" && source.run_id) {
     return reviewRecordPath(source.run_id, project);
   }
+  if (source.kind === "assessment")
+    return `${projectPath(project)}?view=findings&claim=${encodeURIComponent(source.id)}`;
   if (source.session_id) {
     const anchor =
       source.kind === "conversation_note" ? "review-note" : "review-turn";
@@ -230,17 +232,27 @@ export function ReviewDiscussionSources({
     ),
   );
   const supplied = new Set(sources.map((source) => source.number));
+  const partial = sources.some((source) => source.truncated);
+  const uncited = complete && !written.some((number) => supplied.has(number));
   const unknown = written.filter((number) => !supplied.has(number));
   return (
     <details className="min-w-0 max-w-full" data-testid="review-references">
       <summary className="cursor-pointer hover:text-contrast">
         {sources.length}{" "}
         {sources.length === 1 ? copy.reference : copy.references}
+        {partial && (
+          <span className="ml-2 text-warning">{copy.partialContext}</span>
+        )}
+        {uncited && (
+          <span className="ml-2 text-warning">{copy.noSourceNumbers}</span>
+        )}
       </summary>
       <div className="mt-2 space-y-2 rounded-lg bg-surface-raised p-3 text-muted">
         <p className="font-medium text-contrast">
           {complete ? copy.providedSources : copy.selectedSources}
         </p>
+        {partial && <p>{copy.truncatedContextHelp}</p>}
+        {uncited && <p>{copy.checkSourcesHelp}</p>}
         {unknown.length > 0 && (
           <p>
             {copy.unmatchedReferences(

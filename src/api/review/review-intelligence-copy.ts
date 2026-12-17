@@ -22,6 +22,12 @@ export const intelligenceCopy = {
   sourceLabel: "Selected project sources",
   reference: "reference",
   references: "references",
+  partialContext: "Partial source text",
+  truncatedContextHelp:
+    "Only excerpts of the marked sources were sent. Review the original text before relying on the answer.",
+  noSourceNumbers: "No matching bracketed citations",
+  checkSourcesHelp:
+    "Open the supplied records to check the answer. A matching citation alone would not verify a claim.",
   providedSources: "Provided to ARGUS",
   selectedSources: "Selected for this question",
   modelMention: "Mentioned in the answer",
@@ -62,6 +68,7 @@ export const knowledgeKindLabels = {
   note: "Project note",
   remediation: "Fix record",
   attachment: "Unverified text attachment",
+  assessment: "Imported claim",
   conversation_note: "Conversation note",
   discussion_question: "Question for ARGUS",
   model_response: "Model-generated suggestion",

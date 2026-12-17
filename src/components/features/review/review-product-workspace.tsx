@@ -1,3 +1,5 @@
+import { AssessmentExport } from "./assessment-review";
+import { ReviewDigest } from "./review-digest";
 import styles from "./review-workspace.module.css";
 import { FileText } from "lucide-react";
 import {
@@ -334,7 +336,7 @@ export function ReviewCatalogView({
                         <div>
                           <dt>{copy.digest}</dt>
                           <dd>
-                            <code className="break-all">{item.sha256}</code>
+                            <ReviewDigest digest={item.sha256} />
                           </dd>
                         </div>
                       )}
@@ -747,6 +749,7 @@ export function ReviewOperations({
       <ReviewWorkspaceHeading
         title={title}
         description={reports ? copy.reportHelp : undefined}
+        actions={reports ? <AssessmentExport project={project} /> : undefined}
       />
       <ReviewListToolbar
         search={copy.search}

@@ -1,3 +1,4 @@
+import { AssessmentReview } from "./assessment-review";
 import styles from "./review-workspace.module.css";
 import { useRef, type ReactNode } from "react";
 import {
@@ -332,6 +333,8 @@ export function ReviewFindingsScreen({
           </BrandButton>
         }
       />
+      <AssessmentReview key={project} project={project} />
+      <h3 className="font-medium">{copy.recordedEngine}</h3>
       {data && <FindingsSummary counts={data.severity_counts} />}
       <div className={`${styles["review-outline"]} min-w-0`}>
         <form
