@@ -1,3 +1,4 @@
+import { createServer as createProvider } from "node:http";
 import { chooseChatMode, openChatContext } from "./chat-controls.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -35,6 +36,7 @@ import {
   verifyManagementRecovery,
 } from "./management.mjs";
 
+let dev;
 const bundle = resolve(
   process.env.ARGUS_DESKTOP_APP ?? "dist-argus-desktop/mac-arm64/ARGUS.app",
 );
@@ -73,14 +75,19 @@ async function canvasWindow() {
   return window;
 }
 
-async function launch(data = state) {
+async function start(data = state) {
   app = await electron.launch({
-    executablePath: join(bundle, "Contents/MacOS/ARGUS"),
-    args: [],
+    executablePath: dev?.executablePath ?? join(bundle, "Contents/MacOS/ARGUS"),
+    args: dev?.args ?? [],
+    chromiumSandbox: true,
     cwd: data,
     env: { ...process.env, ARGUS_DESKTOP_DATA_DIR: data },
   });
   assert.equal(await app.evaluate(({ app: running }) => running.name), "ARGUS");
+}
+
+async function launch(data = state) {
+  await start(data);
   return canvasWindow();
 }
 
@@ -115,6 +122,13 @@ async function processGone(pid) {
 }
 
 async function verifyPrivateConnection(page) {
+  assert.equal(
+    await app.evaluate(
+      ({ Menu }) =>
+        Menu.getApplicationMenu().getMenuItemById("review-status").label,
+    ),
+    "Local Engine connected · Review only",
+  );
   const origin = new URL(page.url()).origin;
   const plain = await fetch(`${origin}/review-api/projects`);
   assert.equal(plain.status, 401);
@@ -143,9 +157,106 @@ async function verifyPrivateConnection(page) {
   });
   assert.doesNotMatch(renderer.stores.join(" "), /[a-f0-9]{64}/i);
   await expect(page.getByLabel("Review credential")).toHaveCount(0);
-  await expect(page.getByTestId("titlebar-drag-region")).toBeAttached();
+  await expect(page.getByTestId("titlebar-drag-region")).toHaveCount(
+    process.platform === "darwin" ? 1 : 0,
+  );
   assert.equal((await stat(state)).mode & 0o777, 0o700);
   assert.equal((await stat(join(state, "argus.sqlite3"))).mode & 0o777, 0o600);
+}
+
+async function exerciseDesktopTasks(config) {
+  let requests = 0;
+  const model = "acceptance-fixture:local";
+  const provider = createProvider((request, response) => {
+    if (request.url === "/api/tags") {
+      response.setHeader("Content-Type", "application/json");
+      response.end(
+        JSON.stringify({ models: [{ name: model, size: 1000000 }] }),
+      );
+      return;
+    }
+    assert.equal(request.url, "/api/chat");
+    request.resume();
+    request.once("end", () => {
+      requests++;
+      response.writeHead(200, { "Content-Type": "application/x-ndjson" });
+      response.write(
+        JSON.stringify({
+          done: false,
+          message: { content: "Synthetic answer." },
+        }) + "\n",
+      );
+      // Leave the second request streaming until the operator stops it.
+      if (requests === 1)
+        response.end(
+          JSON.stringify({ done: true, prompt_eval_count: 4, eval_count: 2 }) +
+            "\n",
+        );
+    });
+  });
+  provider.listen(0, "127.0.0.1");
+  await once(provider, "listening");
+  try {
+    await writeFile(
+      config,
+      JSON.stringify({ model, ollamaPort: provider.address().port }),
+      { mode: 0o600 },
+    );
+    const restart = async () => {
+      const previous = reviewPid();
+      await app.evaluate(({ Menu }) =>
+        Menu.getApplicationMenu().getMenuItemById("restart-review").click(),
+      );
+      await processGone(previous);
+      return canvasWindow();
+    };
+    let page = await restart();
+    await expect(page.getByTestId("user-message")).toHaveText(note);
+    await openChatContext(page);
+    await page.getByLabel("Choose a local text file").setInputFiles({
+      name: "synthetic.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Synthetic local fixture."),
+    });
+    const editor = page.getByTestId("chat-input");
+    const send = page.getByRole("button", { name: "Ask ARGUS", exact: true });
+    const turns = page.getByTestId("review-discussion-turn");
+    await editor.fill("Summarize the synthetic local fixture.");
+    await send.click();
+    await expect(turns.first()).toHaveAttribute(
+      "data-discussion-status",
+      "complete",
+    );
+    await expect(turns.first()).toContainText("Synthetic answer.");
+    await editor.fill("Repeat the summary for a stop check.");
+    await send.click();
+    await expect(turns.last()).toHaveAttribute(
+      "data-discussion-status",
+      "pending",
+    );
+    await expect.poll(() => requests).toBe(2);
+    await page.getByTestId("stop-button").click();
+    await expect(turns.last()).toHaveAttribute(
+      "data-discussion-status",
+      "cancelled",
+    );
+    await rm(config);
+    page = await restart();
+    const history = page.getByTestId("review-discussion-turn");
+    await expect(history.first()).toHaveAttribute(
+      "data-discussion-status",
+      "complete",
+    );
+    await expect(history.last()).toHaveAttribute(
+      "data-discussion-status",
+      "cancelled",
+    );
+    assert.equal(requests, 2);
+    await capture(page, "tasks");
+  } finally {
+    provider.close();
+    provider.closeAllConnections();
+  }
 }
 
 async function capture(page, name) {
@@ -161,12 +272,38 @@ try {
     process.env.ARGUS_ENGINE_DIR ??
       fileURLToPath(new URL("../../../../engine/", import.meta.url)),
   );
+  if (process.env.ARGUS_DESKTOP_DEV === "1") {
+    const { developmentShell } = await import("../../../scripts/dev-argus.mjs");
+    dev = developmentShell(engine);
+  }
   const operatorProjectId = seedOperatorWorkspace(
     engine,
     join(state, "argus.sqlite3"),
   );
   seedIntelligence(engine, join(state, "argus.sqlite3"));
   seedManagement(engine, join(state, "argus.sqlite3"));
+  const configFile = join(state, "desktop.json");
+  if (dev) {
+    await writeFile(
+      configFile,
+      JSON.stringify({
+        cairnLedger: join(state, "missing.sqlite3"),
+        cairnWorkspaceRoots: [state],
+      }),
+      { mode: 0o600 },
+    );
+    await start();
+    const failure = await findWindow((url) => url.endsWith("/loading.html"));
+    await expect(
+      failure.getByText(/Cannot open the read-only Cairn ledger/),
+    ).toBeVisible();
+    await capture(failure, "startup-error");
+    const exited = once(app.process(), "exit");
+    await failure.getByRole("link", { name: "Quit", exact: true }).click();
+    assert.equal((await exited)[0], 0);
+    app = undefined;
+    await rm(configFile);
+  }
   let page = await launch();
   await verifyPrivateConnection(page);
   await page.getByTestId("sidebar-projects-link").click();
@@ -282,6 +419,9 @@ try {
   await page.getByTestId("review-settings-link").click();
   await expect(page.getByLabel("AI model status")).toHaveValue("AI is off");
   await capture(page, "model-disabled");
+  if (dev) {
+    await exerciseDesktopTasks(configFile);
+  }
   owned = reviewPid();
   app.process().kill("SIGKILL");
   await processGone(owned);
@@ -292,10 +432,10 @@ try {
     cairnWorkspaceRoots: [join(state, "fixture")],
     ...(modelPort ? { model: "gemma3:1b", ollamaPort: modelPort } : {}),
   };
-  const configFile = join(state, "desktop.json");
+
   await writeFile(configFile, JSON.stringify(configuration), { mode: 0o600 });
   page = await launch();
-  await expect(page.getByTestId("user-message")).toHaveText(note);
+  await expect(page.getByTestId("user-message").first()).toHaveText(note);
   await page.getByTestId("project-sidebar-name").click();
   await expect(page.getByRole("textbox", { name: "Project goal" })).toHaveValue(
     objective,
@@ -433,7 +573,7 @@ try {
   await processGone(owned);
   app = undefined;
   console.log(
-    "Packaged ARM64 ARGUS passed review auth, budgets, reports, private recovery, model-disabled operation, retry, and process cleanup.",
+    "ARGUS desktop passed review auth, budgets, reports, private recovery, model-disabled operation, retry, and process cleanup.",
   );
   if (process.env.ARGUS_KEEP_SYNTHETIC_DESKTOP_STATE === "1") {
     await writeFile(configFile, JSON.stringify(configuration), { mode: 0o600 });
@@ -442,5 +582,6 @@ try {
   }
 } finally {
   await app?.close().catch(() => {});
+  dev?.cleanup();
   if (!keepFixture) await rm(state, { recursive: true, force: true });
 }
