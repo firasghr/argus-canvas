@@ -54,6 +54,7 @@ export type ProjectSourceKind =
   | "note"
   | "remediation"
   | "attachment"
+  | "assessment"
   | "conversation_note";
 export interface ProjectSource {
   kind: ProjectSourceKind;
@@ -317,6 +318,36 @@ export interface ReviewSystemStatus {
   }[];
 }
 
+export interface ImportedClaim {
+  id: string;
+  ordinal: number;
+  rule: string;
+  message: string;
+  path: string | null;
+  line: number | null;
+  severity: string;
+  level: string;
+  confidence: string;
+  verification: "unverified";
+  duplicate_of: string | null;
+  history: {
+    revision: number;
+    disposition: string;
+    note: string;
+    created_at: string;
+  }[];
+}
+export interface Assessment {
+  id: string;
+  asset: ReviewAsset;
+  tool: string;
+  revision: string;
+  sha256: string;
+  collected_at: string;
+  imported_at: string;
+  synthetic: number;
+  claims: ImportedClaim[];
+}
 export interface ReviewAsset {
   id: string;
   name: string;
@@ -517,6 +548,37 @@ export const reviewApi = {
     }),
   systemStatus: (signal?: AbortSignal) =>
     request<ReviewSystemStatus>("/system-status", { signal }),
+  assessments: (id: string, signal?: AbortSignal) =>
+    request<{ project: ReviewProject; imports: Assessment[] }>(
+      `${projectPath(id)}/assessments`,
+      { signal },
+    ),
+  importAssessment: (
+    id: string,
+    body: {
+      sarif: string;
+      asset_id: string;
+      asset_revision: number;
+      revision: string;
+      collected_at: string;
+      synthetic: boolean;
+    },
+  ) =>
+    request<{ id: string; reused: boolean }>(`${projectPath(id)}/assessments`, {
+      body,
+    }),
+  decideClaim: (
+    id: string,
+    claim: string,
+    body: { revision: number; disposition: string; note: string },
+  ) =>
+    request(
+      `${projectPath(id)}/assessments/${encodeURIComponent(claim)}/decisions`,
+      { body },
+    ),
+  async exportAssessments(id: string) {
+    return (await responseFor(`${projectPath(id)}/assessments/export`)).blob();
+  },
   assets: (id: string, signal?: AbortSignal) =>
     request<ReviewAsset[]>(`${projectPath(id)}/assets`, { signal }),
   saveAsset: (

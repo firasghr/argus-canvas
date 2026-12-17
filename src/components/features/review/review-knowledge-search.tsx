@@ -30,6 +30,8 @@ function sourcePath(
   if (source.kind === "evidence_receipts" && source.run_id) {
     return reviewRecordPath(source.run_id, project);
   }
+  if (source.kind === "assessment")
+    return `${projectPath(project)}?view=findings&claim=${encodeURIComponent(source.id)}`;
   if (source.session_id) {
     const anchor =
       source.kind === "conversation_note" ? "review-note" : "review-turn";

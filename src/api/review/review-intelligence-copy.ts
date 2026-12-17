@@ -68,6 +68,7 @@ export const knowledgeKindLabels = {
   note: "Project note",
   remediation: "Fix record",
   attachment: "Unverified text attachment",
+  assessment: "Imported claim",
   conversation_note: "Conversation note",
   discussion_question: "Question for ARGUS",
   model_response: "Model-generated suggestion",

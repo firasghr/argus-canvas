@@ -1,3 +1,4 @@
+import { AssessmentExport } from "./assessment-review";
 import { ReviewDigest } from "./review-digest";
 import styles from "./review-workspace.module.css";
 import { FileText } from "lucide-react";
@@ -748,6 +749,7 @@ export function ReviewOperations({
       <ReviewWorkspaceHeading
         title={title}
         description={reports ? copy.reportHelp : undefined}
+        actions={reports ? <AssessmentExport project={project} /> : undefined}
       />
       <ReviewListToolbar
         search={copy.search}

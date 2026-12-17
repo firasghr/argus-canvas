@@ -12,6 +12,7 @@ export const productCopy = {
   chat: "Chat",
   operations: "Activity",
   findings: "Findings",
+  recordedEngine: "Recorded Engine findings",
   totalFindings: "Total findings",
   searchFindings: "Search findings",
   allVerification: "All verification states",
