@@ -7,9 +7,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import electron from "electron";
+import { engineDirectory } from "./check-argus.mjs";
 import { stageShell } from "./stage-argus.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -45,9 +46,7 @@ export function developmentShell(engine) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const shell = developmentShell(
-    resolve(process.env.ARGUS_ENGINE_DIR ?? join(root, "../engine")),
-  );
+  const shell = developmentShell(engineDirectory);
   process.once("exit", shell.cleanup);
   const child = spawn(shell.executablePath, shell.args, { stdio: "inherit" });
   for (const signal of ["SIGINT", "SIGTERM"])

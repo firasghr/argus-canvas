@@ -461,6 +461,9 @@ function ReviewChat({
 
   const refreshHistory = () =>
     Promise.all([
+      client.invalidateQueries({
+        queryKey: ["argus-review", "model-settings"],
+      }),
       client.invalidateQueries({ queryKey, exact: true }),
       client.invalidateQueries({
         queryKey: reviewKnowledgeKey(session.project_id),
@@ -592,6 +595,18 @@ function ReviewChat({
           CHAT_SCROLL_BOTTOM_PADDING_CLASS_NAME,
         )}
       >
+        {term && !visibleMessages.length && !liveTurn && (
+          <div className="my-auto text-center text-sm text-muted">
+            <p>{reviewCopy.noMessageMatches}</p>
+            <button
+              type="button"
+              className="mt-2 text-accent underline"
+              onClick={() => setSearch("")}
+            >
+              {reviewCopy.showAllMessages}
+            </button>
+          </div>
+        )}
         {!count && !searching && (
           <div className="my-auto">
             <ReviewChatWelcome
@@ -661,6 +676,16 @@ function ReviewChat({
           {asking && !modelReady && !model.isPending && (
             <p className="px-1 text-xs text-muted">
               {reviewCopy.modelNotReady}{" "}
+              <button
+                type="button"
+                className="mr-3 text-accent underline"
+                onClick={() => {
+                  setMode("note");
+                  setError(undefined);
+                }}
+              >
+                {reviewCopy.switchNotes}
+              </button>
               <ReviewContextLink
                 className="text-accent underline"
                 to="/settings#review-models"

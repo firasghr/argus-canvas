@@ -1,5 +1,5 @@
 import { createServer as createProvider } from "node:http";
-import { chooseChatMode, openChatContext } from "./chat-controls.mjs";
+import { openChatContext } from "./chat-controls.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
@@ -307,6 +307,13 @@ try {
   let page = await launch();
   await verifyPrivateConnection(page);
   await page.getByTestId("sidebar-projects-link").click();
+  const filter = page.getByRole("searchbox", { name: "Filter projects" });
+  await filter.fill("no matching synthetic data");
+  await expect(page.getByText(/No matching projects/)).toBeVisible();
+  await filter.fill("operator fixture");
+  await expect(page.getByTestId("project-row")).toHaveCount(1);
+  await capture(page, "project-filter");
+  await page.getByRole("button", { name: "Clear filter" }).click();
   await page.getByTestId("new-project-button").click();
   await page.getByTestId("new-project-name").fill(project);
   await page.getByTestId("new-project-create").click();
@@ -362,7 +369,7 @@ try {
   ).toHaveCount(0);
   const draftBox = page.getByTestId("chat-input");
   await draftBox.fill(note);
-  await chooseChatMode(page, "Add a note");
+  await page.getByRole("button", { name: "Switch to notes" }).click();
   await expect(draftBox).toHaveText(note);
   const invalidNote = "n".repeat(8001);
   await draftBox.fill(invalidNote);

@@ -125,6 +125,68 @@ function ProjectRow({
   );
 }
 
+function ProjectList({
+  items,
+  archived = false,
+}: {
+  items: Project[];
+  archived?: boolean;
+}) {
+  const [query, setQuery] = React.useState("");
+  const term = query.trim().toLocaleLowerCase();
+  const rows = [...items]
+    .reverse()
+    .filter(
+      (item) =>
+        !term ||
+        [item.name, item.description].some((text) =>
+          text?.toLocaleLowerCase().includes(term),
+        ),
+    );
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="search"
+          className="min-w-0 flex-1 rounded-lg border border-control bg-base-secondary px-3 py-2 text-sm"
+          aria-label={reviewCopy.filterProjects}
+          placeholder={reviewCopy.projectFilterHint}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <span role="status" className="text-xs tabular-nums text-muted">
+          {rows.length} / {items.length}
+        </span>
+        {query && (
+          <button
+            type="button"
+            className="text-sm text-accent underline"
+            onClick={() => setQuery("")}
+          >
+            {reviewCopy.clearProjectFilter}
+          </button>
+        )}
+      </div>
+      {!rows.length && (
+        <p className="text-sm text-muted">{reviewCopy.noProjectMatches}</p>
+      )}
+      <ul
+        className="flex flex-col gap-2"
+        aria-label={
+          archived ? operatorCopy.archivedProjects : operatorCopy.activeProjects
+        }
+        data-testid="projects-list"
+      >
+        {rows.map((item) => (
+          <li key={item.id}>
+            <ProjectRow project={item} archived={archived} />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function ArchivedProjects() {
   const archive = useQuery({
     queryKey: ["argus-review", "archived-projects"],
@@ -149,16 +211,7 @@ function ArchivedProjects() {
       <p className="text-sm text-muted">{operatorCopy.noArchivedProjects}</p>
     );
   return (
-    <ul
-      className="flex flex-col gap-2"
-      aria-label={operatorCopy.archivedProjects}
-    >
-      {[...archive.data].reverse().map((item) => (
-        <li key={item.id}>
-          <ProjectRow project={asProject(item)} archived />
-        </li>
-      ))}
-    </ul>
+    <ProjectList items={archive.data.map((item) => asProject(item))} archived />
   );
 }
 
@@ -200,6 +253,8 @@ export default function ProjectsPage() {
         {ARGUS_REVIEW ? reviewCopy.firstUseNext : t(I18nKey.PROJECTS$EMPTY)}
       </p>
     );
+  } else if (ARGUS_REVIEW) {
+    body = <ProjectList items={projects} />;
   } else {
     body = (
       <ul className="flex flex-col gap-2" data-testid="projects-list">
