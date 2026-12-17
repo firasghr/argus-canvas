@@ -67,6 +67,11 @@ export function LocalModelPicker() {
       await client.invalidateQueries({ queryKey: ["argus-review"] });
     },
   });
+  const models = inventory.data?.inventory;
+  const missing =
+    inventory.data?.selected &&
+    models &&
+    !models.includes(inventory.data.selected);
   const selected = inventory.data?.selected ?? disabledModel;
   const items = [
     { key: disabledModel, label: reviewCopy.modelDisabled },
@@ -85,6 +90,34 @@ export function LocalModelPicker() {
         if (edit) save.mutate(edit);
       }}
     >
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs"
+        role="status"
+      >
+        <strong>
+          {copy.ollamaProvider}
+          {inventory.data?.ollama_port && (
+            <span className="ml-2 font-mono font-normal text-muted">
+              127.0.0.1:{inventory.data.ollama_port}
+            </span>
+          )}
+        </strong>
+        <span className="flex items-center gap-2">
+          <span
+            aria-hidden
+            className={`size-2 rounded-full ${inventory.isFetching ? "bg-muted" : inventory.isError || !models || missing ? "bg-warning" : "bg-success"}`}
+          />
+          {inventory.isFetching
+            ? copy.checkingModels
+            : inventory.isError
+              ? copy.modelCheckFailed
+              : !models
+                ? copy.offlineProvider
+                : missing
+                  ? copy.modelMissing
+                  : `${models.length} installed`}
+        </span>
+      </div>
       <SettingsDropdownInput
         testId="local-review-model"
         label={copy.localModel}
@@ -102,11 +135,17 @@ export function LocalModelPicker() {
         }}
       />
       <p className="text-xs text-muted">{copy.modelHelp}</p>
-      {(inventory.isError || inventory.data?.inventory === null) && (
-        <p role="status" className="text-xs text-muted">
-          {copy.modelUnavailable}
+      {inventory.isError ? (
+        <p role="alert">{copy.settingsReadError}</p>
+      ) : models === null ? (
+        <p className="text-sm">
+          {copy.modelUnavailable} {copy.offlineHelp}
         </p>
-      )}
+      ) : models?.length === 0 ? (
+        <p className="text-sm">{copy.emptyInventory}</p>
+      ) : missing ? (
+        <p className="text-sm">{copy.missingHelp}</p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <BrandButton
           type="submit"
@@ -118,11 +157,21 @@ export function LocalModelPicker() {
         <BrandButton
           type="button"
           variant="secondary"
-          isDisabled={inventory.isFetching}
+          isDisabled={inventory.isFetching || save.isPending}
           onClick={() => {
             setEdit(undefined);
             save.reset();
-            void inventory.refetch();
+            for (const section of [
+              "local-models",
+              "model-settings",
+              "model-profiles",
+              "capabilities",
+              "system-status",
+            ]) {
+              void client.invalidateQueries({
+                queryKey: ["argus-review", section],
+              });
+            }
           }}
         >
           {copy.refreshModels}

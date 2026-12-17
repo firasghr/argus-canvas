@@ -116,6 +116,7 @@ async function openReport(page) {
     .getByRole("link", { name: /synthetic-management-run/ })
     .click();
   await page.getByRole("tab", { name: "Report metadata", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]tab=report/);
   const report = page.getByRole("region", { name: "Recorded review report" });
   await expect(report).toContainText("Recorded integrity checks passed");
   await expect(report).toContainText("Synthetic evidence");

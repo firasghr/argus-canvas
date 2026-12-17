@@ -242,6 +242,7 @@ export interface LocalModelConfiguration {
   selected: string | null;
   revision: number;
   inventory: string[] | null;
+  ollama_port?: number;
 }
 export interface ReviewBudget {
   revision: number;

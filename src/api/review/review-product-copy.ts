@@ -1,4 +1,6 @@
 export const productCopy = {
+  goToNode: "Go to",
+  clearNode: "Clear selection",
   findingsLoadFailed: "Could not load findings.",
   evidenceLoadFailed: "Could not load evidence.",
   catalogExportFailed: "Could not export this list. Try exporting again.",
@@ -26,6 +28,11 @@ export const productCopy = {
   searchEvidence: "Search evidence",
   technicalDetails: "Technical details",
   digest: "SHA-256",
+  compareDigest: "Compare SHA-256 locally",
+  digestHint: "Paste a digest",
+  digestInvalid: "Enter 64 hexadecimal characters.",
+  digestMatches: "Digests match. Source authenticity remains unchecked.",
+  digestDoesNotMatch: "Digests differ. Check the source and file version.",
   allRunStates: "All run states",
   cairnWorkspace: "Knowledge graph",
   cairnLinkedRun: "Choose a linked run",

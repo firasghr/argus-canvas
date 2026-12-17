@@ -47,7 +47,37 @@ export function ReviewCairnGraph({ graph }: { graph: Graph }) {
     (fact) => fact.cairn_id === selected,
   );
   const relationship = graph.intents.find((item) => item.cairn_id === selected);
-  const show = (value: string) => setSelected(value);
+  const related = new Set<string>();
+  for (const edge of graph.intents) {
+    if (edge.cairn_id === selected) {
+      for (const source of edge.source_ids) related.add(source);
+      if (edge.destination_id) related.add(edge.destination_id);
+    } else if (
+      edge.source_ids.includes(selected) ||
+      edge.destination_id === selected
+    )
+      related.add(edge.cairn_id);
+  }
+  const show = (value: string) => {
+    setSelected(value);
+    const node = byId.get(value);
+    if (!node) {
+      setViewport({ x: 0, y: 0, zoom: 1 });
+      return;
+    }
+    const scale = Math.max(1, Math.min(16, height / 350));
+    setViewport({
+      x: Math.max(
+        0,
+        Math.min(width - width / scale, node.x - width / (2 * scale)),
+      ),
+      y: Math.max(
+        0,
+        Math.min(height - height / scale, node.y - height / (2 * scale)),
+      ),
+      zoom: scale,
+    });
+  };
   const pan = (x: number, y: number) =>
     setViewport((previous) => ({
       ...previous,
@@ -143,12 +173,12 @@ export function ReviewCairnGraph({ graph }: { graph: Graph }) {
                 className="text-muted"
                 stroke="currentColor"
               >
-                {edge.source_ids.slice(0, 12).map((id) => {
-                  const source = byId.get(id);
+                {edge.source_ids.slice(0, 12).map((sourceId) => {
+                  const source = byId.get(sourceId);
                   return (
                     source && (
                       <line
-                        key={id}
+                        key={sourceId}
                         x1={source.x + 58}
                         y1={source.y}
                         x2={intent.x - 58}
@@ -179,6 +209,11 @@ export function ReviewCairnGraph({ graph }: { graph: Graph }) {
           {nodes.map((node) => (
             <g
               key={node.key}
+              opacity={
+                !focused || node.key === selected || related.has(node.key)
+                  ? 1
+                  : 0.38
+              }
               onClick={() => show(node.key)}
               className={cn(
                 "cursor-pointer",
@@ -238,6 +273,27 @@ export function ReviewCairnGraph({ graph }: { graph: Graph }) {
           <strong>{`${focused.kind} · ${focused.key} · ${graph.receipt.verification ?? "unverified"}`}</strong>
           <p>{`${graph.receipt.project_id} · #${graph.receipt.sequence} · ${new Date(graph.receipt.recorded_at).toLocaleString()}`}</p>
           <code className="break-all">{`${copy.original} · SHA-256 ${focused.digest}`}</code>
+          <div className="flex flex-wrap items-center gap-2 py-2">
+            {Array.from(related)
+              .filter((key) => byId.has(key))
+              .map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="rounded-md border border-control px-2 py-1 text-accent"
+                  onClick={() => show(key)}
+                >
+                  {copy.goToNode} {key}
+                </button>
+              ))}
+            <button
+              className="underline"
+              type="button"
+              onClick={() => show("")}
+            >
+              {copy.clearNode}
+            </button>
+          </div>
           {previous && (
             <code className="break-all">{`${copy.superseded} · SHA-256 ${previous.description_sha256}`}</code>
           )}
